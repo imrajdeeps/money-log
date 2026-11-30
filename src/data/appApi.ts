@@ -77,6 +77,7 @@ export interface AppApi {
   entries: Entry[]; // this account's own payments, not deleted (shared ones included, at their full amount)
   allEntries: Entry[]; // this account's own payments including deleted ones, for backups
   groupEntries: Entry[]; // every live shared expense this device holds, whoever made it
+  deletedGroupEntries: Entry[]; // the deleted ones, to tell a share added by hand of one that is gone
   groups: Group[];
   members: Member[];
   groupRepeats: GroupRepeat[]; // 2.2: the repeats of every group this account is in, stopped ones included (for the notes)

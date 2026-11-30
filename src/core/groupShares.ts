@@ -3,10 +3,12 @@
 // counts by itself, FROM A DAY ON (the day the switch was turned on, or the day this first ran for a group that counts by default), so no
 // past month changes by itself. The rule that keeps it honest: an expense you already added a share of by hand is never counted twice.
 // Pure: no DOM, no storage.
-import { myShare } from './logic.ts';
-import type { Entry } from './logic.ts';
+import { monthLabel, shortDate } from './format.ts';
+import { fmtINR, monthOf, myShare } from './logic.ts';
+import type { Entry, NewEntryInput } from './logic.ts';
 import type { Group } from './groups.ts';
 import type { GroupKind } from './groupKinds.ts';
+import { tr } from './i18n.ts';
 
 export interface ShareChoice { on: boolean; from: string } // the person's own choice for one group, and the day it applies from
 export type ShareSwitches = Record<string, ShareChoice>; // by group id; no entry = the default for the kind
@@ -67,4 +69,55 @@ export function shareEntries(
     out.push({ ...e, id: `share:${e.id}`, owner_id: me, group_id: null, paid_by: null, shares: null, amount: a, share_of: e.id, kind: 'out' });
   }
   return out;
+}
+
+// ---------------------------------------------------------------- a share added by hand whose expense changed since (2.3.5)
+/**
+ * "Add my share to my budget" makes a payment of your own, which stays as it was when the expense it came from is changed afterwards, and
+ * while it exists the expense is not counted by itself. So the app says when the two no longer match; it never changes the payment itself.
+ * moved: the expense is in another month now (another day of the same month changes no total). amount: your share is another figure. gone:
+ * the expense was deleted, or you no longer share in it.
+ */
+export interface StaleShare { mine: Entry; of: Entry; share: number; moved: boolean; amount: boolean; gone: boolean }
+
+/** What "Leave it as it is" remembers: the payment as it is against the expense as it is, so a later change of either is asked about again. */
+export const keptKey = (s: StaleShare): string => [s.mine.id, s.mine.entry_date, s.mine.amount, s.of.entry_date, s.share].join('|');
+
+function compareShare(mine: Entry, of: Entry, me: string): StaleShare | null {
+  const share = of.deleted_at ? 0 : myShare(of, me);
+  const gone = share <= 0;
+  const moved = !gone && monthOf(of.entry_date) !== monthOf(mine.entry_date);
+  const amount = !gone && share !== mine.amount;
+  return gone || moved || amount ? { mine, of, share, moved, amount, gone } : null;
+}
+
+/** Your own payments, added from a friend's expense, that no longer match it, the newest first; not those you chose to leave. */
+export function staleShares(mine: readonly Entry[], shared: readonly Entry[], me: string | null, kept: readonly string[] = []): StaleShare[] {
+  if (!me) return [];
+  const byId = new Map(shared.map((e) => [e.id, e]));
+  const left = new Set(kept);
+  return mine
+    .flatMap((e) => {
+      const of = e.share_of && !e.group_id && !e.deleted_at ? byId.get(e.share_of) : undefined;
+      return (of && compareShare(e, of, me)) ?? [];
+    })
+    .filter((s) => !left.has(keptKey(s)))
+    .sort((a, b) => b.mine.entry_date.localeCompare(a.mine.entry_date) || a.mine.id.localeCompare(b.mine.id));
+}
+
+/** What "Update my share" changes in your payment: the figure, and the day only when the expense is in another month. */
+export const shareFix = (s: StaleShare): Partial<NewEntryInput> => ({ amount: s.share, ...(s.moved ? { date: s.of.entry_date } : {}) });
+
+/** What the expense is called: the first part of its note, or its category. */
+const shareName = (e: Entry): string => e.note.split(' · ')[0] || e.category;
+
+/** In words: what changed, and what your budget still has. */
+export function staleText(s: StaleShare): string {
+  const name = shareName(s.of);
+  const has = fmtINR(s.mine.amount);
+  if (s.gone) return tr('{0} was deleted, or you no longer share in it. Your budget still has {1} of it.', name, has);
+  if (!s.moved) return tr('Your share of {0} is {1} now. Your budget has {2}.', name, fmtINR(s.share), has);
+  const month = monthLabel(monthOf(s.mine.entry_date));
+  if (!s.amount) return tr('{0} is on {1} now. Your {2} of it is still in {3}.', name, shortDate(s.of.entry_date), has, month);
+  return tr('{0} is on {1} now and your share is {2}. Your budget has {3} in {4}.', name, shortDate(s.of.entry_date), fmtINR(s.share), has, month);
 }

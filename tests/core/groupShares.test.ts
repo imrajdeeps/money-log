@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanShareSwitches, countsByDefault, countsShare, fromChoice, monthStart, shareEntries, shareFrom } from '../../src/core/groupShares.ts';
+import { cleanShareSwitches, countsByDefault, countsShare, fromChoice, keptKey, monthStart, shareEntries, shareFix, shareFrom, staleShares, staleText } from '../../src/core/groupShares.ts';
+import type { StaleShare } from '../../src/core/groupShares.ts';
+import { shortDate } from '../../src/core/format.ts';
+import { editEntry, restoreEntry } from '../../src/core/logic.ts';
 import { budgetEntries, makeEntry } from '../../src/core/logic.ts';
 import type { Entry } from '../../src/core/logic.ts';
 
@@ -77,4 +80,80 @@ test('turning it on counts from the start of this month; the chips name the day 
   assert.equal(fromChoice('2026-11-27', '2026-11-27'), 'today');
   assert.equal(fromChoice('2026-10-15', '2026-11-27'), 'pick', 'a day of an earlier month is another day');
   assert.equal(fromChoice('2026-11-01', '2026-11-01'), 'month', 'on the 1st, the start of the month wins');
+});
+
+// ---- a share added by hand whose expense changed since (2.3.5)
+const T5 = '2026-11-29T10:00:00.000Z';
+const rentOf = (over: Partial<Entry> = {}): Entry => shared('r1', PRIYA, FLAT, 9000, { [ME]: 3000, [PRIYA]: 6000 }, { entry_date: '2026-11-29', note: 'Room rent · flat', ...over });
+const handShare = (over: Partial<Entry> = {}): Entry =>
+  ({ ...makeEntry({ amount: 3000, category: 'Rent', date: '2026-11-29', method: null, note: 'my share', shareOf: 'r1' }, T5), id: 'm1', owner_id: ME, ...over });
+const found = (of: Entry, mine: Entry = handShare(), kept: string[] = []): StaleShare[] => staleShares([mine], [of], ME, kept);
+
+test('a share added by hand that matches its expense is never asked about, nor is another day of the same month', () => {
+  assert.deepEqual(found(rentOf()), []);
+  assert.deepEqual(found(rentOf({ entry_date: '2026-11-01' })), [], 'no total changes');
+  assert.deepEqual(found(rentOf({ amount: 9100, shares: { [ME]: 3000, [PRIYA]: 6100 } })), [], 'the total changed, your share did not');
+  assert.deepEqual(found(rentOf({ note: 'Rent', category: 'Bills' })), [], 'its words are the friend\'s');
+});
+
+test('moved to another month, another figure, both, or gone: each is found', () => {
+  const what = (s: StaleShare[]) => s.map((x) => [x.moved, x.amount, x.gone, x.share]);
+  assert.deepEqual(what(found(rentOf({ entry_date: '2026-12-01' }))), [[true, false, false, 3000]]);
+  assert.deepEqual(what(found(rentOf({ entry_date: '2026-10-31' }))), [[true, false, false, 3000]], 'an earlier month too');
+  assert.deepEqual(what(found(rentOf({ entry_date: '2027-11-29' }))), [[true, false, false, 3000]], 'the same month of another year');
+  assert.deepEqual(what(found(rentOf({ shares: { [ME]: 3500, [PRIYA]: 5500 } }))), [[false, true, false, 3500]]);
+  assert.deepEqual(what(found(rentOf({ entry_date: '2026-12-01', shares: { [ME]: 3500, [PRIYA]: 5500 } }))), [[true, true, false, 3500]]);
+  assert.deepEqual(what(found(rentOf({ shares: { [PRIYA]: 9000 } }))), [[false, false, true, 0]], 'you are no longer in it');
+  assert.deepEqual(what(found(rentOf({ deleted_at: T5 }))), [[false, false, true, 0]], 'deleted');
+  assert.deepEqual(what(found(rentOf({ deleted_at: T5, entry_date: '2026-12-01' }))), [[false, false, true, 0]], 'deleted after it was moved: gone, nothing else');
+});
+
+test('only your own live payments that came from an expense held here are looked at', () => {
+  const moved = rentOf({ entry_date: '2026-12-01' });
+  assert.equal(found(moved).length, 1);
+  assert.deepEqual(found(moved, handShare({ deleted_at: T5 })), [], 'deleted');
+  assert.deepEqual(found(moved, handShare({ share_of: null })), [], 'an ordinary payment');
+  assert.deepEqual(found(moved, handShare({ share_of: 'other' })), [], 'its expense is not here (you left the group, or it is not pulled yet)');
+  assert.deepEqual(found(moved, handShare({ group_id: FLAT })), []);
+  assert.deepEqual(staleShares([handShare()], [moved], null), [], 'signed out');
+  const two = staleShares([handShare({ id: 'a', entry_date: '2026-10-01' }), handShare({ id: 'c' }), handShare({ id: 'b' })], [moved], ME);
+  assert.deepEqual(two.map((s) => s.mine.id), ['b', 'c', 'a'], 'the newest first');
+});
+
+test('Leave it as it is holds until the payment or the expense changes again', () => {
+  const moved = rentOf({ entry_date: '2026-12-01' });
+  const kept = [keptKey(found(moved)[0]!)];
+  assert.deepEqual(found(moved, handShare(), kept), []);
+  assert.equal(found(rentOf({ entry_date: '2027-01-01' }), handShare(), kept).length, 1, 'moved again');
+  assert.equal(found(rentOf({ entry_date: '2026-12-01', shares: { [ME]: 3500, [PRIYA]: 5500 } }), handShare(), kept).length, 1, 'your share changed');
+  assert.equal(found({ ...moved, deleted_at: T5 }, handShare(), kept).length, 1, 'deleted');
+  assert.equal(found(moved, handShare({ amount: 2000 }), kept).length, 1, 'your payment changed');
+  assert.equal(found(moved, handShare({ entry_date: '2026-10-29' }), kept).length, 1, 'its day changed');
+  assert.equal(found(moved, handShare({ id: 'm2' }), kept).length, 1, 'another payment');
+});
+
+test('Update my share makes it match: the figure, and the day only when the month differs; December then has it once', () => {
+  const fixed = (of: Entry) => { const s = found(of)[0]!; return editEntry(s.mine, shareFix(s), T5); };
+  const dec = fixed(rentOf({ entry_date: '2026-12-01' }));
+  assert.deepEqual([dec.amount, dec.entry_date, dec.share_of, dec.category, dec.note, dec.dirty], [3000, '2026-12-01', 'r1', 'Rent', 'my share', 1]);
+  assert.deepEqual(found(rentOf({ entry_date: '2026-12-01' }), dec), []);
+  const amount = fixed(rentOf({ entry_date: '2026-11-03', shares: { [ME]: 3500, [PRIYA]: 5500 } }));
+  assert.deepEqual([amount.amount, amount.entry_date], [3500, '2026-11-29'], 'the day stays when the month is the same');
+  assert.deepEqual(shareFix(found(rentOf({ entry_date: '2026-11-03', shares: { [ME]: 3500, [PRIYA]: 5500 } }))[0]!), { amount: 3500 });
+  assert.deepEqual([fixed(rentOf({ entry_date: '2026-12-01', shares: { [ME]: 3500, [PRIYA]: 5500 } }))].map((e) => [e.amount, e.entry_date]), [[3500, '2026-12-01']]);
+  // counted once, in December
+  const moved = rentOf({ entry_date: '2026-12-01' });
+  assert.deepEqual(budgetEntries([dec, ...shareEntries([moved], [dec], groups, {}, ME, FROM)], ME).map((e) => [e.entry_date, e.amount]), [['2026-12-01', 3000]]);
+  // Undo
+  const back = restoreEntry(dec, handShare(), T5);
+  assert.deepEqual([back.entry_date, back.amount, back.share_of], ['2026-11-29', 3000, 'r1']);
+  assert.equal(found(moved, back).length, 1, 'asked about again');
+});
+
+test('the words say what changed and what the budget still has', () => {
+  const says = (of: Entry) => staleText(found(of)[0]!);
+  assert.equal(says(rentOf({ entry_date: '2026-12-01' })), `Room rent is on ${shortDate('2026-12-01')} now. Your ₹3,000 of it is still in November 2026.`);
+  assert.equal(says(rentOf({ shares: { [ME]: 3500, [PRIYA]: 5500 } })), 'Your share of Room rent is ₹3,500 now. Your budget has ₹3,000.');
+  assert.equal(says(rentOf({ entry_date: '2026-12-01', shares: { [ME]: 3500, [PRIYA]: 5500 } })), `Room rent is on ${shortDate('2026-12-01')} now and your share is ₹3,500. Your budget has ₹3,000 in November 2026.`);
+  assert.equal(says(rentOf({ deleted_at: T5, note: '' })), 'Rent was deleted, or you no longer share in it. Your budget still has ₹3,000 of it.');
 });

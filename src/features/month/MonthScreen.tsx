@@ -6,6 +6,7 @@ import { useSpendEntries } from '../../data/useSpendEntries.ts';
 import { monthLabel } from '../../core/format.ts';
 import { BudgetLine as Line } from '../../ui/BudgetLine.tsx';
 import { budgetText } from '../../ui/budgetMeter.ts';
+import { StaleSharesCard } from '../payments/index.ts';
 import { BudgetsDialog } from './BudgetsDialog.tsx';
 import { CategoryActions } from './CategoryActions.tsx';
 import { planForMonth } from '../../core/categories.ts';
@@ -130,6 +131,8 @@ export function MonthScreen({ group, onGroup, onAddExpense, onInsights, onCashFl
           <button type="button" className={MONTH_BTN} aria-label={tr('Next month')} disabled={month >= latest} onClick={() => setMonth(shiftMonth(month, 1))}><Icon name="chevron" size={20} stroke={2} /></button>
         </div>
       </div>
+
+      <StaleSharesCard month={month} />
 
       <GroupTiles s={s} group={group} over={monthIsOver} onGroup={onGroup} />
 
