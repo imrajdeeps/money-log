@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dayProblem, latestDay, readBasics, repeatPart } from '../../../src/features/payments/formChecks.ts';
 import { upcomingNote } from '../../../src/features/payments/quickLog.ts';
-import { lastMonthWith, makeEntry, summarizeMonth, untilDay } from '../../../src/core/logic.ts';
+import { budgetEntries, lastMonthWith, makeEntry, summarizeMonth, untilDay } from '../../../src/core/logic.ts';
 import type { Entry } from '../../../src/core/logic.ts';
 import { groupsNet } from '../../../src/core/worth.ts';
 import { groupBalances } from '../../../src/core/groups.ts';
@@ -12,7 +12,8 @@ import { firstPayments } from '../../../src/core/paymentSort.ts';
 import { standOf } from '../../../src/core/recurring.ts';
 import type { PlanData } from '../../../src/core/logic.ts';
 import type { Settlement } from '../../../src/core/groups.ts';
-import { NO_SETTINGS, cashMoves, settingsField, workAccounts } from '../../../src/core/accounts.ts';
+import { cashFlow, upcomingFlow, upcomingText } from '../../../src/core/income.ts';
+import { NO_SETTINGS, aheadText, cashMoves, recordedAhead, settingsField, whyItMoved, workAccounts } from '../../../src/core/accounts.ts';
 import type { Goals, WorthItem } from '../../../src/core/goals.ts';
 
 const TODAY = '2026-11-30';
@@ -24,23 +25,22 @@ let n = 10;
 const pay = (date: string, amount = 100, extra: Partial<Entry> = {}): Entry =>
   ({ ...makeEntry({ amount, category: 'Groceries', method: 'UPI', note: '', date }, '2026-11-30T10:00:00.000Z', U(++n)), owner_id: ME, ...extra });
 
-test('an expense can be for a later day, up to a year from today; money received cannot', () => {
-  assert.deepEqual(readBasics('500', 'Rent', '2026-12-15', TODAY, 'out'), { amt: 500, date: '2026-12-15' });
-  assert.deepEqual(readBasics('500', 'Rent', '2027-11-30', TODAY, 'out'), { amt: 500, date: '2027-11-30' });
-  assert.ok('problem' in readBasics('500', 'Rent', '2027-12-01', TODAY, 'out'));
-  assert.ok('problem' in readBasics('500', 'Salary', '2026-12-01', TODAY, 'in'));
-  assert.deepEqual(readBasics('500', 'Salary', null, TODAY, 'in'), { amt: 500, date: TODAY }, 'no date is today');
-  assert.deepEqual(readBasics('500', 'Rent', '2026-11-01', TODAY, 'out'), { amt: 500, date: '2026-11-01' }, 'an earlier day, as before');
+test('an expense, or money received, can be for a later day, up to a year from today', () => {
+  assert.deepEqual(readBasics('500', 'Rent', '2026-12-15', TODAY), { amt: 500, date: '2026-12-15' });
+  assert.deepEqual(readBasics('500', 'Rent', '2027-11-30', TODAY), { amt: 500, date: '2027-11-30' });
+  assert.ok('problem' in readBasics('500', 'Rent', '2027-12-01', TODAY));
+  assert.deepEqual(readBasics('500', 'Salary', '2026-12-01', TODAY), { amt: 500, date: '2026-12-01' }, 'money received too (2.3.7)');
+  assert.deepEqual(readBasics('500', 'Salary', null, TODAY), { amt: 500, date: TODAY }, 'no date is today');
+  assert.deepEqual(readBasics('500', 'Rent', '2026-11-01', TODAY), { amt: 500, date: '2026-11-01' }, 'an earlier day, as before');
 });
 
-test('the latest day: today for money received, a year on for an expense (29 February has no next year)', () => {
-  assert.equal(latestDay(TODAY, 'in'), TODAY);
-  assert.equal(latestDay(TODAY, 'out'), '2027-11-30');
-  assert.equal(latestDay('2028-02-29', 'out'), '2029-02-28');
-  assert.equal(dayProblem('2026-12-15', TODAY, 'out'), null);
-  assert.equal(dayProblem('2026-02-30', TODAY, 'out'), 'Pick a valid date.');
-  assert.equal(dayProblem('', TODAY, 'out'), 'Pick a valid date.');
-  assert.equal(dayProblem('2026-12-01', TODAY, 'in'), 'Money received cannot be dated in the future.');
+test('the latest day is a year on (29 February has no next year)', () => {
+  assert.equal(latestDay(TODAY), '2027-11-30');
+  assert.equal(latestDay('2028-02-29'), '2029-02-28');
+  assert.equal(dayProblem('2026-12-15', TODAY), null);
+  assert.equal(dayProblem('2026-02-30', TODAY), 'Pick a valid date.');
+  assert.equal(dayProblem('', TODAY), 'Pick a valid date.');
+  assert.equal(dayProblem('2027-12-01', TODAY), 'The date can be at most a year from today.');
 });
 
 test('a private repeat can start in a later month; a shared one is stopped before anything is saved', () => {
@@ -158,3 +158,56 @@ test('net worth as a whole does not move when it is recorded, nor on its day: th
   assert.equal(workAccounts(items, [owed], ME, '2026-12-04', cashMoves([paid('2026-12-05')], items, ME))[bank]!.value, 10000);
   assert.equal(workAccounts(items, [owed], ME, '2026-12-05', cashMoves([paid('2026-12-05')], items, ME))[bank]!.value, 9600);
 });
+
+// ---- money received for a later day (2.3.7)
+test('a salary for a later day: in its month\'s cash flow at once, in no total of spending, in the bank from its day', () => {
+  const salary = pay('2026-12-01', 50000, { kind: 'in', category: 'Salary', method: null });
+  const groupOf = () => 'Spending' as const;
+  assert.equal(cashFlow([salary], ME, groupOf, '2026-11').income, 0);
+  assert.deepEqual([cashFlow([salary], ME, groupOf, '2026-12').income, cashFlow([salary], ME, groupOf, '2026-12').out], [50000, 0]);
+  assert.equal(summarizeMonth(budgetEntries([salary], ME), null, '2026-12').totalSpent, 0);
+  assert.equal(lastMonthWith(budgetEntries([salary], ME), '2026-11'), '2026-11', 'the Month page is about spending');
+  const bank = U(901);
+  const items: Goals = { [bank]: { id: bank, k: 'w', n: 'Bank', s: 'a', c: 'liquid', a: 10000, d: '2026-11-01', p: null, pd: '', e: 0, r: 0, x: 0, t: '2026-11-01T10:00:00.000Z', w: settingsField({ ...NO_SETTINGS, pay: ['UPI'], inc: true }) } satisfies WorthItem };
+  const at = (day: string) => workAccounts(items, [salary], ME, day)[bank]!.value;
+  assert.deepEqual([at(TODAY), at('2026-12-01')], [10000, 60000]);
+  assert.equal(whyItMoved(items, [salary], ME, 0, '2026-10-31', TODAY).came, 0, 'not saved before it comes');
+  assert.equal(whyItMoved(items, [salary], ME, 0, '2026-11-30', '2026-12-01').came, 50000);
+});
+
+test('the cash flow says what of it is still to come, this month and later', () => {
+  const inc = (date: string, amount: number, over: Partial<Entry> = {}) => pay(date, amount, { kind: 'in', category: 'Salary', method: null, ...over });
+  const D = '2026-12-10';
+  const groupOf = (c: string) => (c === 'SIP' ? 'Saving' as const : 'Spending' as const);
+  const list = [inc('2026-12-01', 1), inc(D, 2), inc('2026-12-11', 100), inc('2026-12-31', 50), inc('2027-01-01', 700), inc('2027-03-01', 70), pay('2026-12-09', 3), pay('2026-12-20', 40), pay('2027-01-05', 9), pay('2026-12-21', 5000, { category: 'SIP' }), pay('2026-12-22', 9000, { owner_id: RAVI }), inc('2026-12-22', 9000, { owner_id: RAVI }), inc('2026-12-25', 999, { deleted_at: '2026-11-30T10:00:00.000Z' })];
+  assert.deepEqual(upcomingFlow(list, ME, groupOf, D), { in: 150, out: 40, laterIn: 770 });
+  assert.deepEqual(upcomingFlow([], ME, groupOf, D), { in: 0, out: 0, laterIn: 0 });
+  assert.equal(upcomingText({ in: 0, out: 0, laterIn: 0 }), null);
+  assert.equal(upcomingText({ in: 150, out: 40, laterIn: 770 }), '₹150 of what came in and ₹40 of what went out is upcoming. ₹770 to come in is recorded for later months.');
+  assert.equal(upcomingText({ in: 150, out: 0, laterIn: 0 }), '₹150 of what came in is upcoming.');
+  assert.equal(upcomingText({ in: 0, out: 40, laterIn: 0 }), '₹40 of what went out is upcoming.');
+  assert.equal(upcomingText({ in: 0, out: 0, laterIn: 770 }), '₹770 to come in is recorded for later months.');
+});
+
+test('the check-in names what is dated today, was recorded before today, and is really in an account\'s figure; each once', () => {
+  const D = '2026-12-01';
+  const early = { created_at: '2026-11-29T10:00:00.000Z' };
+  const today = { created_at: '2026-12-01T12:00:00.000Z' };
+  const acc = (id: string, over: object, w: object): WorthItem => ({ id, k: 'w', n: 'A', s: 'a', c: 'liquid', a: 10000, d: '2026-11-01', p: null, pd: '', e: 0, r: 0, x: 0, t: T9, w: settingsField({ ...NO_SETTINGS, ...w }), ...over });
+  const [bank, fund] = [U(910), U(911)];
+  const items: Goals = { [bank]: acc(bank, {}, { pay: ['UPI'], inc: true }), [fund]: acc(fund, { c: 'invest' }, { cat: ['SIP'] }) };
+  const salary = pay(D, 50000, { kind: 'in', category: 'Salary', method: null, ...early });
+  const rent = pay(D, 1000, { group_id: G, paid_by: ME, shares: { [ME]: 600, [RAVI]: 400 }, note: 'Rent · flat', ...early });
+  const sip = pay(D, 11, { category: 'SIP', ...early }); // out of one account, into the other: named once
+  const list = [salary, rent, sip, pay(D, 5, today), pay('2026-11-30', 6, early), pay('2026-12-02', 7, early), pay(D, 8, { ...early, deleted_at: T9 }), pay(D, 9, { ...early, group_id: G, paid_by: RAVI, shares: { [ME]: 9 } }), pay(D, 10, { ...early, share_of: U(5) }), pay(D, 900, { ...early, method: 'Card' })];
+  const st = [{ ...paid(D), ...early }, { ...paid(D, RAVI, ME, 70), ...early }, { ...paid('2026-12-02'), ...early }, { ...paid(D, ME, RAVI, 1), ...today }, { ...paid(D, RAVI, U(7), 2), ...early }, { ...paid(D, ME, RAVI, 3), ...early, deleted_at: T9 }];
+  const worked = (g: Goals) => workAccounts(g, list, ME, D, cashMoves(st, g, ME));
+  const names = (g: Goals, only?: string) => recordedAhead(only ? [worked(g)[only]!] : Object.values(worked(g)), list, st, ME, D).map((a) => `${a.label} ${a.amount}`);
+  assert.deepEqual(names(items), ['Salary 50000', 'Rent 1000', 'SIP 11', 'You paid back 400', 'Paid back to you 70'], 'the card payment has no account');
+  assert.deepEqual(names(items, fund), ['SIP 11'], 'one account: only its own');
+  assert.deepEqual(names({ [bank]: acc(bank, {}, { pay: ['Cash'] }) }), ['You paid back 400', 'Paid back to you 70'], 'no account for the salary or UPI');
+  assert.deepEqual(names({ [bank]: acc(bank, { d: D }, { pay: ['UPI'], inc: true, at: '2026-12-01T11:00:00.000Z' }) }), [], 'confirmed today: nothing recorded earlier is counted any more');
+  assert.equal(aheadText([]), null);
+  assert.equal(aheadText([{ label: 'Salary', amount: 50000 }, { label: 'Rent', amount: 1000 }]), 'Already counted, dated today: Salary ₹50,000, Rent ₹1,000. If it has not happened yet, check in after it has.');
+});
+const T9 = '2026-11-30T10:00:00.000Z';

@@ -4,33 +4,31 @@ import { computeShares } from '../../core/groups.ts';
 import type { Member } from '../../core/groups.ts';
 import { checkRecurInput } from '../../core/recurring.ts';
 import { isValidDate, monthOf, parseAmount } from '../../core/logic.ts';
-import type { EntryKind, Method, NewEntryInput } from '../../core/logic.ts';
+import type { Method, NewEntryInput } from '../../core/logic.ts';
 import type { SplitState } from './SplitEditor.tsx';
 import { tr } from '../../core/i18n.ts';
 
-/** The latest day a payment can have: an expense, up to a year from today (2.3.1); money received, today (it has not come in before its day). */
-export function latestDay(today: string, kind: EntryKind): string {
-  if (kind === 'in') return today;
+/** The latest day a payment can have, spent or received: a year from today (2.3.1; money received since 2.3.7). */
+export function latestDay(today: string): string {
   const day = today.slice(4);
   return `${Number(today.slice(0, 4)) + 1}${day === '-02-29' ? '-02-28' : day}`; // the year after a leap year has no 29 February
 }
 
 /** What is wrong with the day of a payment, or null. */
-export function dayProblem(date: string, today: string, kind: EntryKind): string | null {
+export function dayProblem(date: string, today: string): string | null {
   if (!isValidDate(date)) return tr('Pick a valid date.');
-  if (date <= latestDay(today, kind)) return null;
-  return kind === 'in' ? tr('Money received cannot be dated in the future.') : tr('The date can be at most a year from today.');
+  return date <= latestDay(today) ? null : tr('The date can be at most a year from today.');
 }
 
 export type Basics = { amt: number; date: string } | { problem: string };
 
 /** The amount, category and date typed, or the first thing wrong with them. A date left empty is today. */
-export function readBasics(amountText: string, category: string, date: string | null, today: string, kind: EntryKind): Basics {
+export function readBasics(amountText: string, category: string, date: string | null, today: string): Basics {
   const amt = parseAmount(amountText);
   if (amt === null) return { problem: amountText.trim() === '' ? tr('Enter an amount.') : tr('Amount must be a positive number with at most 2 decimals.') };
   if (!category) return { problem: tr('Pick a category.') };
   const d = date ?? today;
-  const problem = dayProblem(d, today, kind);
+  const problem = dayProblem(d, today);
   return problem ? { problem } : { amt, date: d };
 }
 
