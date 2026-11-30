@@ -7,19 +7,19 @@ import { cleanEntry, mergeRemote } from '../../src/core/logic.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ME = U(1);
-const AAKASH = U(2);
+const AARAV = U(2);
 const RIA = U(3);
 const G = U(10);
 const T = '2026-11-01T10:00:00.000Z';
 
 const rent = (over: Partial<GroupRepeat> = {}): GroupRepeat => ({
-  id: U(20), group_id: G, category: 'Rent', note: '', amount: 15000, day: 1, paid_by: ME, shares: { [ME]: 9000, [AAKASH]: 6000 },
+  id: U(20), group_id: G, category: 'Rent', note: '', amount: 18000, day: 1, paid_by: ME, shares: { [ME]: 10000, [AARAV]: 8000 },
   done_through: '2026-11', created_by: ME, created_at: T, change: 'add', change_month: null, changed_by: ME, changed_at: T, stopped_at: null, ...over,
 });
 
-const logged = (month: string, by = AAKASH, over: Partial<Entry> = {}): Entry => ({
-  id: U(30), owner_id: by, entry_date: `${month}-01`, kind: 'out', category: 'Rent', amount: 15000, note: '', method: null, created_at: T, updated_at: T,
-  deleted_at: null, exported_at: null, group_id: G, paid_by: ME, shares: { [ME]: 9000, [AAKASH]: 6000 }, share_of: null, repeat_id: U(20), repeat_month: month, dirty: 0, ...over,
+const logged = (month: string, by = AARAV, over: Partial<Entry> = {}): Entry => ({
+  id: U(30), owner_id: by, entry_date: `${month}-01`, kind: 'out', category: 'Rent', amount: 18000, note: '', method: null, created_at: T, updated_at: T,
+  deleted_at: null, exported_at: null, group_id: G, paid_by: ME, shares: { [ME]: 10000, [AARAV]: 8000 }, share_of: null, repeat_id: U(20), repeat_month: month, dirty: 0, ...over,
 });
 
 test('months roll over the year, and a day the month does not have moves to its last day', () => {
@@ -50,8 +50,8 @@ test('a done month says whether it was logged (with its expense), skipped (and b
   assert.deepEqual(repeatState(r, '2026-12-03', [e]), { kind: 'logged', month: '2026-12', entry: e, next: '2027-01-01' });
   // a deleted expense is not the month's log; the month stays done
   assert.deepEqual(repeatState(r, '2026-12-03', [{ ...e, deleted_at: T }]), { kind: 'done', month: '2026-12', next: '2027-01-01' });
-  const skipped = rent({ done_through: '2026-12', change: 'skip', change_month: '2026-12', changed_by: AAKASH });
-  assert.deepEqual(repeatState(skipped, '2026-12-03', []), { kind: 'skipped', month: '2026-12', by: AAKASH, next: '2027-01-01' });
+  const skipped = rent({ done_through: '2026-12', change: 'skip', change_month: '2026-12', changed_by: AARAV });
+  assert.deepEqual(repeatState(skipped, '2026-12-03', []), { kind: 'skipped', month: '2026-12', by: AARAV, next: '2027-01-01' });
   // next month skipped ahead too: the next one after that
   const ahead = rent({ done_through: '2027-01', change: 'skip', change_month: '2027-01' });
   assert.deepEqual(repeatState(ahead, '2026-12-03', [e]), { kind: 'logged', month: '2026-12', entry: e, next: '2027-02-01' });
@@ -69,7 +69,7 @@ test('Skip is for this month while it is open, then next month, then nothing; a 
 
 test('only the people in it act on it; the group page lists the ones still going by their day', () => {
   const r = rent();
-  assert.ok(inRepeat(r, ME) && inRepeat(r, AAKASH));
+  assert.ok(inRepeat(r, ME) && inRepeat(r, AARAV));
   assert.ok(!inRepeat(r, RIA) && !inRepeat(r, null));
   assert.ok(inRepeat(rent({ paid_by: RIA }), RIA));
   const list = [rent({ id: U(21), day: 10, category: 'Wifi' }), rent({ id: U(22), stopped_at: T }), rent({ id: U(23), group_id: U(11) }), rent()];
@@ -77,22 +77,22 @@ test('only the people in it act on it; the group page lists the ones still going
 });
 
 test('a new amount scales the shares in proportion, in paise that add up exactly', () => {
-  assert.deepEqual(scaleShares({ [ME]: 9000, [AAKASH]: 6000 }, 16000), { [ME]: 9600, [AAKASH]: 6400 });
-  const odd = scaleShares({ [ME]: 1, [AAKASH]: 1, [RIA]: 1 }, 100);
+  assert.deepEqual(scaleShares({ [ME]: 10000, [AARAV]: 8000 }, 19800), { [ME]: 11000, [AARAV]: 8800 });
+  const odd = scaleShares({ [ME]: 1, [AARAV]: 1, [RIA]: 1 }, 100);
   assert.equal(sharesTotal(odd), 100);
   assert.deepEqual(Object.values(odd).sort(), [33.33, 33.33, 33.34]);
-  assert.deepEqual(scaleShares({ [ME]: 0, [AAKASH]: 0 }, 50), { [ME]: 50, [AAKASH]: 0 });
+  assert.deepEqual(scaleShares({ [ME]: 0, [AARAV]: 0 }, 50), { [ME]: 50, [AARAV]: 0 });
   assert.deepEqual(scaleShares({}, 50), {});
 });
 
 test('rows from the server are checked and anything malformed is dropped', () => {
-  const row = { ...rent(), amount: '15000.00', shares: { [ME]: 9000, [AAKASH]: 6000 }, synced_at: T };
+  const row = { ...rent(), amount: '18000.00', shares: { [ME]: 10000, [AARAV]: 8000 }, synced_at: T };
   const ok = cleanGroupRepeat(row);
   assert.ok(ok);
-  assert.equal(ok.amount, 15000);
+  assert.equal(ok.amount, 18000);
   assert.equal(cleanGroupRepeat({ ...row, id: 'nope' }), null);
   assert.equal(cleanGroupRepeat({ ...row, amount: 0 }), null);
-  assert.equal(cleanGroupRepeat({ ...row, shares: { [ME]: 9000, [AAKASH]: 5000 } }), null, 'shares that do not add up');
+  assert.equal(cleanGroupRepeat({ ...row, shares: { [ME]: 10000, [AARAV]: 7000 } }), null, 'shares that do not add up');
   assert.equal(cleanGroupRepeat({ ...row, day: 32 }), null);
   assert.equal(cleanGroupRepeat({ ...row, done_through: '2026-13' }), null);
   assert.equal(cleanGroupRepeat({ ...row, change: 'log' }), null);

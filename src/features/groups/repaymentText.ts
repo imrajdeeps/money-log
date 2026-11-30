@@ -30,7 +30,7 @@ export function pairLine(d: PairDebt): string {
 
 const plus = (items: readonly string[]): string => items.reduce((a, b) => tr('{0}, plus {1}', a, b));
 
-/** "₹732 you owe Aakash, plus ₹160 you owe Meera." / "Simplified, you pay the same ₹892 in all: ₹892 to Aakash." */
+/** "₹732 you owe Aarav, plus ₹160 you owe Meera." / "Simplified, you pay the same ₹892 in all: ₹892 to Aarav." */
 export function whyLines(w: MyWhy, me: string, nameOf: (uid: string) => string): string[] {
   const owe = w.pairs.filter((d) => d.from === me).map((d) => tr('{0} you owe {1}', fmtINR(d.amount), nameOf(d.to)));
   const owed = w.pairs.filter((d) => d.to === me).map((d) => tr('{0} owes you {1}', nameOf(d.from), fmtINR(d.amount)));

@@ -231,19 +231,20 @@ export function snapshotWorth(items: Goals, net: number, todayIso: string, nowIs
 
 /**
  * 2.3: today's point in the history from the figure worked out as payments come in (source 'w'). At most one such point a week: while the
- * latest point is a worked-out one from the last six days, it moves to today; a point already today (a check-in) is updated in place.
- * So the history (at most MAX_NET_UPDATES points) lasts years, and check-ins are never overwritten by an older day's figure.
+ * latest point is a worked-out one from the same week of the same month (or dated ahead, by a wrong clock), it moves to today; a point already today (a check-in) is updated
+ * in place. So the history (at most MAX_NET_UPDATES points) lasts years, check-ins are never overwritten by an older day's figure, and a
+ * month's last figure stays: the next month is measured from it. (Weeks of a month: 1 to 7, 8 to 14, 15 to 21, 22 to 28, 29 on.)
  */
 export function recordWorked(items: Goals, net: number, todayIso: string, nowIso: string): Goals {
   const ups = netUpdates(items);
   const today = ups.find((u) => u.d === todayIso);
   if (today) return today.a === net ? items : { ...items, [today.id]: { ...today, a: net, t: laterThan(today.t, nowIso) } };
   const last = ups[0];
-  if (last?.s === 'w' && daysApart(last.d, todayIso) < 7) return { ...items, [last.id]: { ...last, a: net, d: todayIso, t: laterThan(last.t, nowIso) } };
+  if (last?.s === 'w' && (last.d > todayIso || weekOf(last.d) === weekOf(todayIso))) return { ...items, [last.id]: { ...last, a: net, d: todayIso, t: laterThan(last.t, nowIso) } };
   const r = addNetUpdate(items, net, todayIso, todayIso, nowIso, newId(), 'w');
   return r.ok ? r.items : items;
 }
-const daysApart = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+const weekOf = (iso: string): string => `${iso.slice(0, 7)} ${Math.floor((Number(iso.slice(8, 10)) - 1) / 7)}`;
 
 /**
  * What friends owe the person less what the person owes them, across every group (above zero: owed to them). An expense for a later day

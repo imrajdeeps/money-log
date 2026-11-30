@@ -45,7 +45,7 @@ test('a number is shown in groups for India and as it is otherwise; the field ne
 });
 
 test('the round picture shows one or two letters', () => {
-  assert.equal(initials('rajdeep singh'), 'RS');
+  assert.equal(initials('rohan shah'), 'RS');
   assert.equal(initials('Priya'), 'P');
   assert.equal(initials('one two three'), 'OT');
   assert.equal(initials('', 'asha@example.com'), 'A');
@@ -53,9 +53,9 @@ test('the round picture shows one or two letters', () => {
 });
 
 test('personLetters gives two letters for a list circle', () => {
-  assert.equal(personLetters('Aakash'), 'AK');
+  assert.equal(personLetters('Aarav'), 'AR');
   assert.equal(personLetters('Meera'), 'ME');
-  assert.equal(personLetters('Rajdeep Singh'), 'RS');
+  assert.equal(personLetters('Rohan Shah'), 'RS');
   assert.equal(personLetters('Ravi Kumar Sharma'), 'RS');
   assert.equal(personLetters('Al'), 'AL');
   assert.equal(personLetters('Aa'), 'A');

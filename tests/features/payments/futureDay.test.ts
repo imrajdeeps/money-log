@@ -79,18 +79,18 @@ test('a shared one counts in the group\'s balances at once, and in net worth onl
   assert.equal(groupsNet([{ id: G }], [past, later], [], null, TODAY), 0);
 });
 
-const plan = (month: string): PlanData => ({ v: 1, months: [month], rows: [{ c: 'Groceries', g: 'Spending', p: [5000] }, { c: 'Rent', g: 'Spending', p: [15000] }] });
+const plan = (month: string): PlanData => ({ v: 1, months: [month], rows: [{ c: 'Groceries', g: 'Spending', p: [5000] }, { c: 'Rent', g: 'Spending', p: [14000] }] });
 
 test('the Overview agrees with itself when an expense is for later this month', () => {
-  // last month 6,000 by the 10th and 9,000 in all; this month 6,000 so far and a rent of 15,000 for the 28th
-  const all = [pay('2026-11-05', 6000), pay('2026-11-20', 3000), pay('2026-12-05', 6000), pay('2026-12-28', 15000, { category: 'Rent' })];
+  // last month 6,000 by the 10th and 9,000 in all; this month 6,000 so far and a rent of 14,000 for the 28th
+  const all = [pay('2026-11-05', 6000), pay('2026-11-20', 3000), pay('2026-12-05', 6000), pay('2026-12-28', 14000, { category: 'Rent' })];
   const ov = monthOverview(all, ME, plan('2026-12'), plan('2026-11'), '2026-12-10');
-  assert.equal(ov.spent, 21000, 'the month holds both');
-  assert.equal(ov.upcoming, 15000, 'and says how much of it is for a later day');
+  assert.equal(ov.spent, 20000, 'the month holds both');
+  assert.equal(ov.upcoming, 14000, 'and says how much of it is for a later day');
   assert.equal(ov.daily.at(-1), 6000);
   assert.equal(ov.change, 0, 'compared with the same days of last month');
   assert.equal(projectedMonthEnd(ov.daily, '2026-12', ov.lastDaily), 9000, 'by last month\'s shape alone');
-  assert.equal(projectedMonthEnd(ov.daily, '2026-12', ov.lastDaily, ov.spent), 21000, 'never below what is already recorded');
+  assert.equal(projectedMonthEnd(ov.daily, '2026-12', ov.lastDaily, ov.spent), 20000, 'never below what is already recorded');
   const now = topCategories(ov.soFar);
   assert.deepEqual([now.total, now.top[0]!.category], [6000, 'Groceries'], '"so far" leaves the later rent out');
   assert.equal(topCategories(ov.summary).top[0]!.category, 'Rent');
