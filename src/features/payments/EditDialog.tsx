@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
+import { moveNote } from '../../core/groupRepeats.ts';
 import { activeMembers, computeShares } from '../../core/groups.ts';
 import { METHODS, fmtINR, isoDate, parseAmount } from '../../core/logic.ts';
 import type { Entry, EntryKind, Method, NewEntryInput } from '../../core/logic.ts';
@@ -51,6 +52,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     if (d && !d.open) d.showModal();
   }, []);
 
+  const moved = moveNote(entry, app.groupRepeats.find((r) => r.id === entry.repeat_id), date, app.groupEntries); // its date moved away from the month a repeat logged it for
   const close = () => ref.current?.close();
 
   // Switching between Spent and Received starts the category again: each has its own list.
@@ -124,6 +126,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
             <input type="date" value={date} max={latestDay(isoDate(), kind)} onChange={(e) => setDate(e.target.value)} />
           </label>
         </div>
+        {moved && <p className={ui.msg(moved.bad ? 'bad' : undefined)} role="status">{moved.text}</p>}
         <label className={ui.fieldBare}>
           <span>{tr('Note')}</span>
           <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />

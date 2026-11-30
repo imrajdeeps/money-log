@@ -155,6 +155,24 @@ everything else in one go, and is safe to repeat.)
 
 (`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
 
+## A repeat's month follows its date (version 2.3.4)
+No SQL, no new package. A month logged from a group repeat is stamped on the expense (`repeat_month`, which the server never changes), and the card read only that stamp: an expense whose date was corrected to the 1st of next month left this month *logged* and next month asked again, so it could be counted twice.
+
+- **An expense counts** for the month it was logged for, or for the later month its date was moved to. Paid early (logged for December, dated 30 November) it keeps its month. A payment made late and dated in the next month counts for that month too (its date cannot tell the two apart): Edit says so, and leaving its date in its own month avoids it.
+- **The card** says *Moved to 1 Dec* for the month it left, *December logged* for the one it went to (not asked again), and the next date after it. *Skip* and *Change* leave such a month out. Deleting the expense, or moving its date back, asks again (unless that month was skipped).
+- **Edit** says which month the new date counts for, and warns when that month has one already. The card says so when two expenses count for a month.
+- **Not covered:** the server checks only the months it marked itself, so a device before 2.3.4, or one that has not yet pulled the moved date, still offers the month and can log it; the card then shows two. *Skip* on such a device avoids it.
+- **Checks:** `npm run check`, `npm test` (new tests for the month an expense counts for, the card, Skip, Change and the notes).
+
+## The check-in note, corrections and a long history (version 2.3.3)
+No SQL, no new package. Fixes to 2.3.0 to 2.3.2. An account's settings gain the day its figure was last really given (`ck`); a device on an older version keeps working; where it saves the settings without that day, the day the account was confirmed counts.
+
+- **The check-in note on the bell** goes once everything it asks is answered. With an EMI loan left at its estimate it never did. *Change* on an account page no longer hides it: it confirms every account at today's worked-out figure, but nobody was asked (*Keep it by hand instead* does not hide it either).
+- **Correct or rename it** (an account's own form) shows the figure confirmed on its day and puts a typo right as of that day: payments since then still count, and the difference is not counted as a move of the market. *Confirm today's balance* stays a check-in.
+- **The history makes room before it is full** (400 updates): from 360 on, the oldest worked-out points go, down to 320. Never a figure typed or checked in, never the last one of a month, none of this month or the last. Used every day with a monthly check-in it lasts into the 2040s.
+- **The history page:** a worked-out point is never asked about as a typo (one made by a check-in or typed still is, also on salary day), one changed by hand becomes a typed figure, and Undo of a delete no longer leaves a worked-out point beside another of the same day.
+- **Checks:** `npm run check`, `npm test` (new tests for each, and each fix checked by breaking it on purpose).
+
 ## Market figures on net worth (version 2.3.2)
 No SQL, no new package. Fixes to 2.3.0.
 

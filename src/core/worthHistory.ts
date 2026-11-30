@@ -15,7 +15,8 @@ export interface HistoryRow {
 
 /**
  * An update looks wrong when it is ₹0 next to updates that are not, or when it is less than half or more than double both the update
- * before and the one after (a dip or a spike that came straight back): a typo far more often than a real day.
+ * before and the one after (a dip or a spike that came straight back): a typo far more often than a real day. (Only a figure a person gave
+ * can be a typo: historyRows never asks about one the app worked out, which jumps on salary day.)
  */
 export function looksWrong(value: number, before: number | undefined, after: number | undefined): boolean {
   const near = [before, after].filter((v): v is number => v !== undefined);
@@ -29,7 +30,7 @@ export function historyRows(updates: readonly NetUpdate[]): HistoryRow[] {
   return updates.map((u, i) => {
     const before = updates[i + 1] ?? null; // older
     const after = updates[i - 1]; // newer
-    return { u, before, change: before ? Math.round((u.a - before.a) * 100) / 100 : null, odd: before !== null && looksWrong(u.a, before.a, after?.a) };
+    return { u, before, change: before ? Math.round((u.a - before.a) * 100) / 100 : null, odd: u.s !== 'w' && before !== null && looksWrong(u.a, before.a, after?.a) };
   });
 }
 

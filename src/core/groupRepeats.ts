@@ -2,8 +2,10 @@
 // The server keeps them (table group_repeats) and does every change, so a month counts once whoever taps first; this file reads
 // what the server sent and works out what the group page shows on a given day. Pure: no DOM, no storage.
 import type { Entry, Shares } from './logic.ts';
-import { MONTH_RE, UUID_RE, cleanShares, daysInMonth, monthOf, parseTs, round2 } from './logic.ts';
+import { MONTH_RE, UUID_RE, cleanShares, daysInMonth, isValidDate, monthOf, parseTs, round2 } from './logic.ts';
 import { fromPaise, toPaise } from './groups.ts';
+import { monthLabel, monthName } from './format.ts';
+import { tr } from './i18n.ts';
 
 export type RepeatChange = 'add' | 'edit' | 'skip' | 'stop';
 
@@ -60,35 +62,83 @@ export function activeRepeats(list: readonly GroupRepeat[], groupId: string): Gr
 export type RepeatState =
   | { kind: 'due'; month: string; date: string; today: boolean } // its day has come this month and the month is not done
   | { kind: 'upcoming'; month: string; date: string } // later this month
-  | { kind: 'logged'; month: string; entry: Entry; next: string } // this month's expense is here
+  | { kind: 'logged'; month: string; entry: Entry; next: string; count: number } // this month's expense is here (count: how many count for it, 1 unless it was logged twice)
+  | { kind: 'moved'; month: string; entry: Entry; next: string } // logged for this month, then its date was moved to a later one
   | { kind: 'skipped'; month: string; by: string | null; next: string }
   | { kind: 'done'; month: string; next: string }; // done (logged elsewhere and not here yet, or skipped and changed since)
+
+/**
+ * The month an expense logged from a repeat counts for: the month it was logged for, or the month of its date when the date was moved to a
+ * later one (2.3.4: set up or logged too early, then corrected to the 1st of next month). Paid early, it keeps the month it was logged for.
+ * Only the date decides, never the repeat's day: a set-up of the 29th has that day, and a day can be changed later, so it cannot tell a
+ * payment made late from one moved ahead. Edit says what the new date means.
+ */
+export const logMonth = (e: Pick<Entry, 'entry_date' | 'repeat_month'>): string => {
+  const dated = monthOf(e.entry_date);
+  return e.repeat_month !== undefined && e.repeat_month > dated ? e.repeat_month : dated;
+};
+
+type RepeatRef = Pick<GroupRepeat, 'id' | 'done_through'>;
+
+/** The expenses of a repeat that count for a month. */
+export const loggedFor = (r: Pick<GroupRepeat, 'id'>, month: string, entries: readonly Entry[]): Entry[] =>
+  entries.filter((e) => e.repeat_id === r.id && !e.deleted_at && logMonth(e) === month);
+
+/** The first month after `month` that no expense counts for (one moved there is that month's). */
+function openAfter(r: RepeatRef, month: string, entries: readonly Entry[]): string {
+  let m = nextMonth(month);
+  while (loggedFor(r, m, entries).length > 0) m = nextMonth(m);
+  return m;
+}
+
+const isDone = (r: RepeatRef, month: string): boolean => r.done_through !== null && r.done_through >= month;
 
 /** What a repeat looks like today. Only this month is offered: a month the app was not opened in is not offered later. */
 export function repeatState(r: GroupRepeat, today: string, entries: readonly Entry[]): RepeatState {
   const month = monthOf(today);
-  if (r.done_through === null || r.done_through < month) {
+  const next = repeatDate(r.day, openAfter(r, isDone(r, month) ? r.done_through! : month, entries));
+  const here = loggedFor(r, month, entries);
+  const entry = here.find((e) => e.repeat_month === month) ?? here[0];
+  if (entry) return { kind: 'logged', month, entry, next, count: here.length };
+  if (!isDone(r, month)) {
     const date = repeatDate(r.day, month);
     return date <= today ? { kind: 'due', month, date, today: date === today } : { kind: 'upcoming', month, date };
   }
-  const next = repeatDate(r.day, nextMonth(r.done_through));
-  const entry = entries.find((e) => e.repeat_id === r.id && e.repeat_month === month && !e.deleted_at);
-  if (entry) return { kind: 'logged', month, entry, next };
+  const moved = entries.find((e) => e.repeat_id === r.id && e.repeat_month === month && !e.deleted_at);
+  if (moved) return { kind: 'moved', month, entry: moved, next };
   if (r.change === 'skip' && r.change_month === month) return { kind: 'skipped', month, by: r.changed_by, next };
   return { kind: 'done', month, next };
 }
 
-/** The month Skip applies to: this month while it is open, next month once this one is done, nothing once next month is done too. */
-export function skipMonth(r: Pick<GroupRepeat, 'done_through'>, today: string): string | null {
+/**
+ * The month Skip applies to: this month while it is open, next month once this one is done, nothing once next month is done too. A month
+ * that has an expense moved to it needs no skip.
+ */
+export function skipMonth(r: RepeatRef, today: string, entries: readonly Entry[]): string | null {
   const month = monthOf(today);
-  if (r.done_through === null || r.done_through < month) return month;
-  return r.done_through === month ? nextMonth(month) : null;
+  if (isDone(r, month) && r.done_through !== month) return null;
+  const m = isDone(r, month) ? nextMonth(month) : month;
+  return loggedFor(r, m, entries).length > 0 ? null : m;
 }
 
-/** The first month a change applies to: the first one that is not done. */
-export function changeFrom(r: Pick<GroupRepeat, 'done_through'>, today: string): string {
+/** The first month a change applies to: the first one that is not done and has no expense. */
+export function changeFrom(r: RepeatRef, today: string, entries: readonly Entry[]): string {
   const month = monthOf(today);
-  return r.done_through === null || r.done_through < month ? month : nextMonth(r.done_through);
+  return openAfter(r, isDone(r, month) ? r.done_through! : prevMonth(month), entries);
+}
+
+/**
+ * In Edit, for an expense logged from a repeat that is still going, when its date is moved: the later month it then counts for, or that the
+ * month it goes to has one already.
+ */
+export function moveNote(e: Entry, r: GroupRepeat | undefined, date: string, entries: readonly Entry[]): { text: string; bad: boolean } | null {
+  if (!r || r.stopped_at || !e.repeat_month || !isValidDate(date)) return null;
+  const to = logMonth({ ...e, entry_date: date });
+  const later = to > e.repeat_month;
+  const name = to.slice(0, 4) === e.repeat_month.slice(0, 4) ? monthName : monthLabel; // another year: say which
+  const taken = loggedFor(r, to, entries).some((x) => x.id !== e.id);
+  if (taken && (later || to !== logMonth(e))) return { text: tr('{0} already has one from this repeat: this would be a second.', name(to)), bad: true };
+  return later ? { text: tr('It was logged for {0}. With this date it counts as {1}, so {1} is not asked again.', name(e.repeat_month), name(to)), bad: false } : null;
 }
 
 /** The shares for a new amount, in proportion to the old ones, in paise that add up exactly (the biggest remainders get the spare paise). */
