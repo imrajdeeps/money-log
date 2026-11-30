@@ -155,6 +155,15 @@ everything else in one go, and is safe to repeat.)
 
 (`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
 
+## A share added by hand that no longer matches (version 2.3.5)
+No SQL, no new package. *Add my share to my budget* makes a payment of your own. It stays as it was when the friend changes the expense afterwards, and while it exists the expense is not counted by itself: a rent moved to December left December empty and November with it.
+
+- **The app says so**, on the expense and on the Month page (the month the payment is in, and the month the expense is in now): the expense is in another month, your share is another figure, or the expense was deleted (Month only, it cannot be opened) or no longer has you in it. Another day of the same month changes no total and is not asked about, nor is a day or figure you chose yourself when adding your share, until the friend changes the expense.
+- **Update my share** sets the figure, and the day when the month differs; **Remove my share**, which asks first, when it is gone. All three choices have Undo (except a removal with photos, whose files go for good). **Leave it as it is** is remembered on this device, until the payment or the expense changes again.
+- **Nothing changes by itself:** it is your own payment.
+- **Not covered:** a share added from a copy of the expense that had not yet pulled the friend's change, or with a friend's clock far behind, is not asked about until the expense changes again.
+- **Checks:** `npm run check`, `npm test` (new tests for what matches, the words, the fix and what is left).
+
 ## A repeat's month follows its date (version 2.3.4)
 No SQL, no new package. A month logged from a group repeat is stamped on the expense (`repeat_month`, which the server never changes), and the card read only that stamp: an expense whose date was corrected to the 1st of next month left this month *logged* and next month asked again, so it could be counted twice.
 

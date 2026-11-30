@@ -10,6 +10,9 @@ export const shareSwitches = localPref<ShareSwitches>('money-log.count-shares', 
 /** The day counting a friend's share began on this phone for groups that count by default (set once, the first time it ran). */
 export const sharesFrom = localPref<string>('money-log.shares-from', (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''), '');
 
+/** The shares added by hand that the person chose to leave as they are although the expense changed (2.3.5, core/groupShares.ts keptKey). */
+export const sharesKept = localPref<string[]>('money-log.shares-kept', (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length < 200).slice(-300) : []), []);
+
 /** Which automatic lines the person added to net worth: what friends owe (group balances) and money lent and borrowed (Udhaar). */
 export interface WorthAuto { groups: boolean; udhaar: boolean }
 export const worthAuto = localPref<WorthAuto>('money-log.worth-auto', (v) => {
