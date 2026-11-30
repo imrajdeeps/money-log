@@ -2284,7 +2284,7 @@ end;
 $$;
 
 -- Set one up from Add a shared expense: the repeat and its first expense (the one being added, p_entry on p_date), in one step,
--- so that month is done. Retrying after a lost answer finds both already there and changes nothing. The app calls this BEFORE it
+-- so that month is done, and the months before it: a repeat can start in a later month (2.3.8). Retrying after a lost answer finds both already there and changes nothing. The app calls this BEFORE it
 -- keeps the expense itself, and saves a plain expense (same id) only when this fails: an expense already pushed under p_entry
 -- would make the insert below fail.
 create or replace function public.add_group_repeat(p_id uuid, p_group uuid, p_category text, p_note text, p_amount numeric, p_day int,
@@ -2319,8 +2319,9 @@ begin
   if p_category is null or btrim(p_category) = '' or char_length(btrim(p_category)) > 80 then raise exception 'Choose a category' using errcode = '22023'; end if;
   if p_note is null or char_length(btrim(p_note)) > 200 then raise exception 'Keep the note under 200 characters' using errcode = '22023'; end if;
   if p_day is null or p_day not between 1 and 31 then raise exception 'The day must be between 1 and 31' using errcode = '22023'; end if;
-  if p_date is null or p_date < date '2000-01-01' or m > to_char((now() at time zone 'UTC') + interval '14 hours', 'YYYY-MM') then
-    raise exception 'The first expense of a repeat cannot be in a later month' using errcode = '22023';
+  if p_date is null or p_date < date '2000-01-01'
+     or p_date > (((now() at time zone 'UTC') + interval '14 hours')::date + interval '1 year')::date then
+    raise exception 'The first expense of a repeat can be at most a year from today' using errcode = '22023';
   end if;
   if p_paid_by is distinct from uid and not (coalesce(p_shares, '{}'::jsonb) ? uid::text) then
     raise exception 'You can only set up a repeat that you pay or share in' using errcode = '42501';

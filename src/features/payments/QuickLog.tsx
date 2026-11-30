@@ -247,7 +247,7 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     if (isIn) return saveIncome(amt, d, stay);
     const shared = sharedPart({ groupId, me: app.me, split, people, amt });
     if ('problem' in shared) return fail(shared.problem);
-    const again = repeatPart({ repeat, groupId, category, amt, date: d, today, method, note: note.trim() });
+    const again = repeatPart({ repeat, groupId, category, amt, date: d, method, note: note.trim() });
     if ('problem' in again) return fail(again.problem);
     if (repeat && shared.group) return saveRepeating(amt, d, shared.group, stay);
     const id = await app.addEntry({ amount: amt, category, method, note: note.trim(), date: d, group: shared.group });

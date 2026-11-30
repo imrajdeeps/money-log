@@ -52,7 +52,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     if (d && !d.open) d.showModal();
   }, []);
 
-  const moved = moveNote(entry, app.groupRepeats.find((r) => r.id === entry.repeat_id), date, app.groupEntries); // its date moved away from the month a repeat logged it for
+  const moved = moveNote(entry, app.groupRepeats.find((r) => r.id === entry.repeat_id), date, app.groupEntries, isoDate()); // its date moved away from the month a repeat logged it for
   const close = () => ref.current?.close();
 
   // Switching between Spent and Received starts the category again: each has its own list.

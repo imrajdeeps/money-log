@@ -191,7 +191,9 @@ export async function startMock(opts: { staticDir?: string; port?: number } = {}
     const cat = String(a.p_category ?? '').trim();
     if (!cat || cat.length > 80 || String(a.p_note ?? '').length > 200 || !(Number.isInteger(a.p_day) && a.p_day >= 1 && a.p_day <= 31)) return err(400, '22023', 'Check the category, note and day');
     const month = String(a.p_date ?? '').slice(0, 7);
-    if (!MONTH.test(month) || month > monthNow(14 / 24)) return err(400, '22023', 'The first expense of a repeat cannot be in a later month');
+    const here = new Date(Date.now() + 14 * 3600000);
+    here.setUTCFullYear(here.getUTCFullYear() + 1);
+    if (!MONTH.test(month) || String(a.p_date) > here.toISOString().slice(0, 10)) return err(400, '22023', 'The first expense of a repeat can be at most a year from today');
     if (a.p_paid_by !== uid && !(a.p_shares && uid in a.p_shares)) return err(403, '42501', 'You can only set up a repeat that you pay or share in');
     const bad = splitProblem(a.p_group, a.p_amount, a.p_paid_by, a.p_shares);
     if (bad) return bad;

@@ -79,6 +79,9 @@ export function monthName(key: string): string {
   return fmt('ml', { month: 'long' }).format(new Date(y, m - 1, 1));
 }
 
+/** The month's name, with its year when that is not the year of `today`. */
+export const monthIn = (key: string, today: string): string => (key.slice(0, 4) === today.slice(0, 4) ? monthName(key) : monthLabel(key));
+
 /** "Nov", from a month key like 2026-11, in the chosen language. */
 export function monthShort(key: string): string {
   const [y, m] = parts(`${key}-01`);
