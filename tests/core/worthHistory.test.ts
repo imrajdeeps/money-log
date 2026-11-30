@@ -215,6 +215,14 @@ test('a worked-out point changed by hand is the person\'s figure: flagged like o
   // deleted, a new one made, then Undo: the person's figure is back, alone
   const gone = recordWorked(removeNetUpdate(edited.items, id, T), 570000, D, T);
   assert.deepEqual(netUpdates(restoreNetUpdate(gone, id, T)).map((x) => [x.d, x.a, x.s]), [[D, 0, 't'], ['2026-11-20', 430000, 'w']]);
+  // saved without a change it stays worked out, and goes on following the figure; a new day alone is a change
+  const same = editNetUpdate(base, id, 570000, D, D, T);
+  assert.ok(same.ok);
+  assert.equal(netUpdates(same.items)[0]!.s, 'w');
+  assert.equal(netUpdates(recordWorked(same.items, 565000, D, T))[0]!.a, 565000);
+  const dated = editNetUpdate(base, id, 570000, '2026-12-04', D, T);
+  assert.ok(dated.ok);
+  assert.deepEqual(netUpdates(dated.items).map((x) => [x.d, x.s])[0], ['2026-12-04', 't']);
   // a check-in or a typed figure changed by hand stays what it was
   for (const s of ['c', 't'] as const) {
     const one = addNetUpdate({}, 1, D, D, T, 'z', s);

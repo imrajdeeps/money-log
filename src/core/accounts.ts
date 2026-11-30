@@ -258,8 +258,10 @@ export function changeAccount(items: Goals, id: string, s: AccountSettings | nul
     const value = Math.max(0, round2(figureOf(it, worked, todayIso)));
     out[it.id] = { ...it, a: value, d: todayIso, ...keptSurprise(it, value, todayIso), w: withAt(it, nowIso, checkedOn(it)), t: laterThan(it.t, nowIso) };
   }
-  const checked = checkedOn(cur);
-  if (!s) out[id] = { ...(out[id] as WorthItem), d: checked }; // kept by hand: its day is the day its figure was last given
+  const given = checkedOn(cur);
+  const checked = given < todayIso ? given : todayIso; // never ahead of today (a clock that was wrong once)
+  // kept by hand: its day is the day its figure was last given; a loan's estimate counts from its day, so that stays today with its figure
+  if (!s && cur.e === 0) out[id] = { ...(out[id] as WorthItem), d: checked };
   return setSettings(out, id, s ? { ...s, at: nowIso, ck: checked } : null, nowIso);
 }
 

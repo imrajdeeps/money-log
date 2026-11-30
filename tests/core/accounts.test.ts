@@ -485,4 +485,10 @@ test('the day last checked survives a second Change, keep by hand, another accou
   const ahead = checkAll(g, '2027-08-01');
   const back = bank(ahead, ['UPI', 'Cash'], '2026-12-05');
   assert.equal(noteOn(back, '2027-01-01'), true);
+  // and kept by hand, its day is not ahead of today either
+  assert.equal((changeAccount(ahead, MF, null, w(ahead, '2026-12-05'), '2026-12-05', at('2026-12-05'))[MF] as WorthItem).d, '2026-12-05');
+  // an account turned into a loan (before 2.3.3): kept by hand, the estimate counts from today, not again from its old day
+  const loan: Goals = { ...g, [CARD]: { ...(g[CARD] as WorthItem), c: 'loan', a: 50000, e: 5000, r: 12 } };
+  const kept = changeAccount(loan, CARD, null, w(loan, '2027-06-03'), '2027-06-03', at('2027-06-03'))[CARD] as WorthItem;
+  assert.deepEqual([kept.a, kept.d, formFigure(kept, '2027-06-03')], [50000, '2027-06-03', 50000]);
 });
