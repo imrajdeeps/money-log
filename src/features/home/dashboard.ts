@@ -9,7 +9,7 @@ import { recurringThisMonth } from '../../core/recurring.ts';
 import type { Recurring } from '../../core/recurring.ts';
 import { activeGoals, goalLine, goalProgress, goalTerm } from '../../core/goals.ts';
 import type { Goal, GoalLine, GoalProgress, Goals } from '../../core/goals.ts';
-import { GROUPS, budgetEntries, catKey, daysInMonth, fmtINR, monthOf, normName, round2, shiftMonth, summarizeMonth } from '../../core/logic.ts';
+import { GROUPS, budgetEntries, catKey, daysInMonth, fmtINR, monthOf, normName, round2, shiftMonth, summarizeMonth, untilDay } from '../../core/logic.ts';
 import type { Entry, Group, MonthSummary, PlanData } from '../../core/logic.ts';
 import type { SafeToSpend } from '../../core/safeToSpend.ts';
 import { tr } from '../../core/i18n.ts';
@@ -43,7 +43,9 @@ export interface MonthOverview {
   summary: MonthSummary;
   day: number; // today's day of the month (the month's last day once it is over)
   days: number;
-  spent: number; // everything except Saving
+  soFar: MonthSummary; // the month up to today: without what is recorded for a later day
+  spent: number; // everything except Saving, what is recorded for a later day this month included
+  upcoming: number; // the part of it that is for a later day
   budget: number; // planned for Spending, EMI and Family together
   budgeted: boolean; // at least one of those has a budget
   daily: number[]; // spent by the end of days 1..day
@@ -66,12 +68,15 @@ export function monthOverview(all: Entry[], me: string | null, planThis: PlanDat
   const lastToDate = lastDaily[Math.min(day, lastDaily.length) - 1] ?? 0;
   const toDate = daily.at(-1) ?? 0;
   const spend: Group[] = ['Spending', 'EMI', 'Family'];
+  const spent = round2(summary.totalSpent - summary.groups.Saving.spent);
   return {
     month,
     summary,
+    soFar: summarizeMonth(untilDay(entries, todayIso), planThis, month),
     day,
     days,
-    spent: round2(summary.totalSpent - summary.groups.Saving.spent),
+    spent,
+    upcoming: round2(spent - toDate),
     budget: round2(spend.reduce((a, g) => a + summary.groups[g].planned, 0)),
     budgeted: spend.some((g) => summary.groups[g].budgeted),
     daily,

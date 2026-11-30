@@ -76,7 +76,7 @@ export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome,
     [ov.budgeted, ov.budget, ov.spent, planOn, app.dueItems, app.recurring, app.categories, today],
   );
   const tiles = overviewGroups(ov.summary.groups, starting);
-  const projected = projectedMonthEnd(ov.daily, month, ov.lastDaily); // where the month ends at this pace, once there are days enough to say
+  const projected = projectedMonthEnd(ov.daily, month, ov.lastDaily, ov.spent); // where the month ends at this pace, once there are days enough to say
   // a usual month: the average of the three months before this one that had any spending
   const usual = useMemo(() => {
     const prev = monthlyTotals(budgetEntries(spend, app.me), groupLookup(app.categories), monthsEnding(shiftMonth(month, -1), 3));
@@ -153,7 +153,7 @@ function fullTiles(d: TileData): TileSpec[] {
     { id: 'recent', span: 8, tall: true, node: <RecentTile open={d.open} tall /> },
     { id: 'due', span: 4, needs: 'plan', node: <DueTile due={d.due} open={d.open} /> },
     { id: 'cash', span: 3, needs: 'insights', node: <CashFlowTile flow={d.flow} open={d.open} openAddIncome={d.openAddIncome} /> },
-    { id: 'insights', span: 3, needs: 'insights', node: <InsightsTile usual={d.usual} projected={d.projected} ov={d.ov} cats={d.cats} open={d.open} /> },
+    { id: 'insights', span: 3, needs: 'insights', node: <InsightsTile usual={d.usual} projected={d.projected} ov={d.ov} open={d.open} /> },
     { id: 'where', span: 6, node: <WhereItWentTile cats={d.cats} open={d.open} openAdd={d.openAdd} /> },
     ...d.couples.map((c) => ({ id: `couple-${c.id}`, span: 3, node: <CoupleTile c={c} openGroup={d.openGroup} /> })),
     { id: 'groups', span: 3, node: <GroupsTile shared={d.shared} open={d.open} goSettings={d.goSettings} half /> },

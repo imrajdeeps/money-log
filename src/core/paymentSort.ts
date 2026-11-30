@@ -29,3 +29,17 @@ export function comparePayments(key: SortKey, me: string | null): (a: Entry, b: 
 /** A copy of the payments in the chosen order. */
 export const sortPayments = (entries: readonly Entry[], key: SortKey, me: string | null): Entry[] =>
   entries.slice().sort(comparePayments(key, me));
+
+/** How many upcoming payments (for a later day) a short list shows. */
+export const MAX_UPCOMING = 2;
+
+/**
+ * The first few payments for a short list. Newest day first would fill it with upcoming ones, so at most two of those show (the nearest),
+ * and the rest is what has been paid. Any other order is the person's own choice and is left as it is.
+ */
+export function firstPayments(entries: readonly Entry[], key: SortKey, me: string | null, todayIso: string, limit: number): Entry[] {
+  const sorted = sortPayments(entries, key, me);
+  if (key !== DEFAULT_SORT) return sorted.slice(0, limit);
+  const upcoming = sorted.filter((e) => e.entry_date > todayIso).slice(-Math.min(MAX_UPCOMING, limit));
+  return [...upcoming, ...sorted.filter((e) => e.entry_date <= todayIso)].slice(0, limit);
+}

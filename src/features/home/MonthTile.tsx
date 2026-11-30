@@ -77,8 +77,9 @@ export function MonthTile({ state, ov, safe, projected, month, count, onOpen, op
   if (state === 'getting') {
     return (
       <BentoCard title={tr('This month')} span={8} hero gap={10} chevron onOpen={onOpen} openLabel={`Open ${monthLabel(month)}: groups, categories and budgets`}>
-        <span className="text-[40px] leading-[1.05] font-extrabold">{fmtINR(ov.spent)}</span>
+        <span className="text-[40px] leading-[1.05] font-extrabold">{fmtINR(ov.spent - ov.upcoming)}</span>
         <span className="text-[14px] text-muted">{tr('spent so far · {0} payments logged', count)}</span>
+        {ov.upcoming > 0 && <span className="text-[14px] text-muted">{tr('{0} more is upcoming this month', fmtINR(ov.upcoming))}</span>}
         <p className="m-0 mt-1 text-[16px] leading-[23px]">{tr('Log a few more and this tile shows your month: how much is left, what a day can take, and how it compares with last month.')}</p>
         <div className="flex flex-wrap gap-2.5 pt-1.5">
           <button type="button" className={LIME_BTN} onClick={openAdd}>{tr('Add expense')}</button>
@@ -95,6 +96,7 @@ export function MonthTile({ state, ov, safe, projected, month, count, onOpen, op
         <div className="flex flex-col gap-0.5">
           <span className={hs.heroNum}>{fmtINR(ov.spent)}</span>
           <span className={hs.heroSub}>{tr('spent{0} · savings not counted', ov.budgeted ? tr(' of {0} budget', fmtINR(ov.budget)) : '')}</span>
+          {ov.upcoming > 0 && <span className={hs.heroSub}>{tr('{0} of it is upcoming', fmtINR(ov.upcoming))}</span>}
         </div>
         <MonthDelta change={ov.change} />
       </div>

@@ -4,7 +4,7 @@ import { useApp } from '../../data/context.tsx';
 import { EditDialog } from './EditDialog.tsx';
 import { shortDate } from '../../core/format.ts';
 import { fmtINR, isIncome, isoDate, myShare } from '../../core/logic.ts';
-import { sortPayments } from '../../core/paymentSort.ts';
+import { firstPayments } from '../../core/paymentSort.ts';
 import { usePaymentSort } from '../../data/usePaymentSort.ts';
 import type { Entry } from '../../core/logic.ts';
 import * as ui from '../../ui/styles.ts';
@@ -60,7 +60,8 @@ export function RecentList({ limit, plain = false, empty }: Readonly<{ limit: nu
   const app = useApp();
   const [editing, setEditing] = useState<Entry | null>(null);
   const order = usePaymentSort();
-  const recent = useMemo(() => sortPayments(app.entries, order, app.me).slice(0, limit), [app.entries, order, app.me, limit]);
+  const today = isoDate();
+  const recent = useMemo(() => firstPayments(app.entries, order, app.me, today, limit), [app.entries, order, app.me, today, limit]);
   return (
     <>
       {recent.length === 0 ? empty : (

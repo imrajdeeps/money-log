@@ -72,6 +72,13 @@ export function recurringThisMonth(items: Recurring, today: string): RecurDue[] 
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.item.c.localeCompare(b.item.c)));
 }
 
+/** Where a repeat stands this month: to log, done, or first due in a later month (set up with an expense for a later month, 2.3.1). */
+export type RecurStand = 'due' | 'done' | 'later';
+export function standOf(it: Pick<RecurItem, 'l'>, month: string): RecurStand {
+  if (it.l < month) return 'due';
+  return it.l === month ? 'done' : 'later';
+}
+
 export const activeRecurring = (items: Recurring): RecurItem[] =>
   Object.values(items).filter((it) => !it.x).sort((a, b) => a.d - b.d || a.c.localeCompare(b.c));
 

@@ -396,7 +396,7 @@ function LastAdded({ onSeeAll }: Readonly<{ onSeeAll?: () => void }>) {
         const [head] = e.note.split(' · ');
         return (
           <div key={e.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center min-h-14 border-t border-line">
-            <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold truncate">{head || e.category}</span><span className="text-[13px] text-muted truncate">{[head ? e.category : '', shortDate(e.entry_date), e.method ?? ''].filter(Boolean).join(' · ')}</span></span>
+            <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold truncate">{head || e.category}</span><span className="text-[13px] text-muted truncate">{[e.entry_date > isoDate() ? tr('Upcoming') : '', head ? e.category : '', shortDate(e.entry_date), e.method ?? ''].filter(Boolean).join(' · ')}</span></span>
             <span className="text-[15px] font-bold tabular-nums">{fmtINR(e.amount)}</span>
           </div>
         );
