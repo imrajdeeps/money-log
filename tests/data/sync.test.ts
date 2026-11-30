@@ -1667,6 +1667,27 @@ test('2.2: a repeat set up on one phone shows on the other; a month counts once;
   assert.equal((await a.store.getEntry(first))?.repeat_id, rid, 'and on the phone');
 });
 
+test('2.3.8: a repeat can start in a later month, up to a year ahead; the months before it cannot be logged or skipped', async () => {
+  const { a, b, gid, A, B } = await twoInAGroup();
+  const now = new Date();
+  const month = now.toISOString().slice(0, 7);
+  const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 3, 5)).toISOString().slice(0, 10);
+  const rid = newId();
+  const eid = newId();
+  const setUp = (date: string, id = rid, entryId = eid) => a.sync.addGroupRepeat({ id, groupId: gid, category: 'Rent', note: '', amount: 18000, day: 5, paidBy: A, shares: { [A]: 10000, [B]: 8000 }, entryId, date });
+  await setUp(first);
+  await setUp(first); // a retry after a lost answer
+  const back = await a.store.getEntry(eid);
+  assert.deepEqual([back?.entry_date, back?.repeat_id, back?.repeat_month], [first, rid, first.slice(0, 7)]);
+  await b.sync.sync();
+  const seen = (await b.store.getMeta<GroupRepeat[]>('groupRepeats')) ?? [];
+  assert.deepEqual(seen.map((r) => [r.id, r.done_through]), [[rid, first.slice(0, 7)]]);
+  await assert.rejects(b.sync.logGroupRepeat(rid, month, newId()), (e: unknown) => e instanceof SyncError && e.status === 409);
+  await assert.rejects(b.sync.skipGroupRepeat(rid, month), (e: unknown) => e instanceof SyncError && e.status === 409);
+  await assert.rejects(setUp(new Date(now.getTime() + 368 * 86400000).toISOString().slice(0, 10), newId(), newId()), (e: unknown) => e instanceof SyncError && e.status === 400);
+  assert.equal((await a.store.allEntries()).filter((x) => x.repeat_id).length, 1);
+});
+
 test('2.2: before the SQL is run there are no repeats, and the rest of the sync goes on', async () => {
   const { a } = await twoInAGroup();
   mock.state.repeatsTableMissing = true;

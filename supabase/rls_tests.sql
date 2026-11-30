@@ -1765,6 +1765,8 @@ declare
   split constant jsonb := jsonb_build_object('f2200001-0000-4000-8000-000000000001', 10000, 'f2200001-0000-4000-8000-000000000002', 8000);
   half constant jsonb := jsonb_build_object('f2200001-0000-4000-8000-000000000001', 500, 'f2200001-0000-4000-8000-000000000002', 500);
   add_q constant text := $q$select public.add_group_repeat(%L, %L, 'Rent', '', %s, 1, %L, %L::jsonb, %L, %L)$q$;
+  ahead constant date := (date_trunc('month', utc) + interval '3 months' + interval '4 days')::date; -- the 5th, in `far`
+  rp7 constant uuid := gen_random_uuid(); e7 constant uuid := gen_random_uuid();
   fn text;
   i int;
   d31 date; -- this month's last day, worked out below as the script's own role (users cannot run repeat_date)
@@ -1818,7 +1820,7 @@ begin
   perform pg_temp.act_as(q); perform public.join_group(code, 'Qadir');
   perform pg_temp.act_as(r); perform public.join_group(code, 'Ria');
 
-  -- setting one up: members who pay or share in it, a split that adds up among members, not in a later month
+  -- setting one up: members who pay or share in it, a split that adds up among members, at most a year ahead (2.3.8)
   perform pg_temp.act_as(s);
   if not pg_temp.fails(format(add_q, rp1, g, 18000, p, split, e1, today)) then raise exception 'FAIL a stranger set up a repeat in a group'; end if;
   perform pg_temp.act_as(r);
@@ -1826,7 +1828,7 @@ begin
   perform pg_temp.act_as(p);
   if not pg_temp.fails(format(add_q, rp1, g, 14000, p, split, e1, today)) then raise exception 'FAIL a repeat whose shares do not add up was set up'; end if;
   if not pg_temp.fails(format(add_q, rp1, g, 18000, p, jsonb_build_object(p, 10000, s, 8000), e1, today)) then raise exception 'FAIL a repeat gave a share to a stranger'; end if;
-  if not pg_temp.fails(format(add_q, rp1, g, 18000, p, split, e1, today + 45)) then raise exception 'FAIL a repeat started in a later month'; end if;
+  if pg_temp.code(format(add_q, rp1, g, 18000, p, split, e1, today + 368)) <> '22023' then raise exception 'FAIL a repeat started more than a year ahead'; end if;
   perform public.add_group_repeat(rp1, g, 'Rent', '', 18000, 1, p::uuid, split, e1, today);
   perform public.add_group_repeat(rp1, g, 'Rent', '', 18000, 1, p::uuid, split, e1, today); -- a retry after a lost answer
   if (select count(*) from public.entries where repeat_id = rp1) <> 1 or (select done_through from public.group_repeats where id = rp1) <> m
@@ -1898,6 +1900,19 @@ begin
   if (select count(*) from public.entries where repeat_id = rp2 and repeat_month = m and deleted_at is null) <> 1
      or (select done_through from public.group_repeats where id = rp2) <> m then
     raise exception 'FAIL a month was not logged exactly once'; end if;
+
+  -- starting in a later month (2.3.8): that month is done and every month before it, so nothing can be logged or skipped until after it
+  perform pg_temp.act_as(p);
+  perform public.add_group_repeat(rp7, g, 'Water', '', 1000, 5, p::uuid, half, e7, ahead);
+  perform public.add_group_repeat(rp7, g, 'Water', '', 1000, 5, p::uuid, half, e7, ahead); -- a retry after a lost answer
+  if (select count(*) from public.entries where repeat_id = rp7) <> 1 or (select done_through from public.group_repeats where id = rp7) <> far
+     or (select entry_date <> ahead or repeat_month <> far from public.entries where id = e7) then
+    raise exception 'FAIL a repeat starting in a later month did not add exactly its first expense and mark that month done'; end if;
+  perform pg_temp.act_as(q);
+  if pg_temp.code(format($q$select public.log_group_repeat(%L, %L, gen_random_uuid())$q$, rp7, m)) <> '23505' then raise exception 'FAIL a month before the start was logged'; end if;
+  if pg_temp.code(format($q$select public.log_group_repeat(%L, %L, gen_random_uuid())$q$, rp7, far)) not in ('22023', '23505') then raise exception 'FAIL the first month was logged twice'; end if;
+  if pg_temp.code(format($q$select public.skip_group_repeat(%L, %L)$q$, rp7, m)) <> '23505' then raise exception 'FAIL a month before the start was skipped'; end if;
+  if pg_temp.code(format($q$select public.skip_group_repeat(%L, %L)$q$, rp7, to_char(ahead + interval '1 month', 'YYYY-MM'))) <> '22023' then raise exception 'FAIL the month after a start far ahead was skipped'; end if;
 
   -- skipping: this month, or next month once this one is done; the people in it; noted with who did it
   perform pg_temp.act_as(r);

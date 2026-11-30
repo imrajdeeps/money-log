@@ -43,12 +43,11 @@ test('the latest day is a year on (29 February has no next year)', () => {
   assert.equal(dayProblem('2027-12-01', TODAY), 'The date can be at most a year from today.');
 });
 
-test('a private repeat can start in a later month; a shared one is stopped before anything is saved', () => {
-  const o = { repeat: true, groupId: '', category: 'Rent', amt: 500, date: '2026-12-15', today: TODAY, method: null, note: '' };
+test('a repeat can start in a later month, private or shared (2.3.8); a shared one is set up by the server', () => {
+  const o = { repeat: true, groupId: '', category: 'Rent', amt: 500, date: '2026-12-15', method: null, note: '' };
   assert.deepEqual(repeatPart(o), { recur: { category: 'Rent', amount: 500, day: 15, method: null, note: '' } });
-  assert.ok('problem' in repeatPart({ ...o, groupId: G }));
-  assert.deepEqual(repeatPart({ ...o, groupId: G, repeat: false }), { recur: null }, 'without the repeat a shared expense can be for any later day');
-  assert.deepEqual(repeatPart({ ...o, groupId: G, date: '2026-12-28', today: '2026-12-02' }), { recur: null }, 'a later day this month is fine');
+  assert.deepEqual(repeatPart({ ...o, groupId: G }), { recur: null });
+  assert.deepEqual(repeatPart({ ...o, groupId: G, repeat: false }), { recur: null });
 });
 
 test('the form says what a later day means, and nothing for today or before', () => {

@@ -61,7 +61,8 @@ export function activeRepeats(list: readonly GroupRepeat[], groupId: string): Gr
 
 export type RepeatState =
   | { kind: 'due'; month: string; date: string; today: boolean } // its day has come this month and the month is not done
-  | { kind: 'upcoming'; month: string; date: string } // later this month
+  | { kind: 'upcoming'; month: string; date: string } // later this month, or (its first expense deleted before it started) in a later one
+  | { kind: 'starts'; month: string; entry: Entry; next: string } // set up with a first expense for a later month (2.3.8): nothing is asked before it
   | { kind: 'logged'; month: string; entry: Entry; next: string; count: number } // this month's expense is here (count: how many count for it, 1 unless it was logged twice)
   | { kind: 'moved'; month: string; entry: Entry; next: string } // logged for this month, then its date was moved to a later one
   | { kind: 'skipped'; month: string; by: string | null; next: string }
@@ -106,6 +107,9 @@ export function repeatState(r: GroupRepeat, today: string, entries: readonly Ent
   }
   const moved = entries.find((e) => e.repeat_id === r.id && e.repeat_month === month && !e.deleted_at);
   if (moved) return { kind: 'moved', month, entry: moved, next };
+  const first = entries.filter((e) => e.repeat_id === r.id && !e.deleted_at && (e.repeat_month ?? '') > month).sort((a, b) => (a.entry_date < b.entry_date ? -1 : 1))[0];
+  if (first) return { kind: 'starts', month, entry: first, next };
+  if (r.done_through! > month && r.change !== 'skip') return { kind: 'upcoming', month: monthOf(next), date: next };
   if (r.change === 'skip' && r.change_month === month) return { kind: 'skipped', month, by: r.changed_by, next };
   return { kind: 'done', month, next };
 }

@@ -253,3 +253,41 @@ test('the next date steps over every month that has one, from the last month don
   assert.equal(changeFrom({ id: U(20), done_through: '2027-01' }, '2026-12-01', [dec]), '2027-02');
   assert.equal(changeFrom({ id: U(20), done_through: '2026-10' }, '2026-12-01', [jan]), '2026-12', 'this month is open');
 });
+
+// ---- set up with a first expense for a later month (2.3.8)
+test('a repeat that starts in a later month asks for nothing before it, then goes on as usual', () => {
+  const r = rent({ day: 5, done_through: '2027-02', changed_by: ME });
+  const e = logged('2027-02', ME, { entry_date: '2027-02-05' });
+  for (const day of ['2026-11-30', '2026-12-05', '2027-01-31']) {
+    assert.deepEqual(repeatState(r, day, [e]), { kind: 'starts', month: day.slice(0, 7), entry: e, next: '2027-03-05' });
+    assert.equal(skipMonth(r, day, [e]), null, 'nothing to skip before it');
+    assert.equal(changeFrom(r, day, [e]), '2027-03', 'a change is for the months after the first');
+  }
+  assert.deepEqual(repeatState(r, '2027-02-01', [e]), { kind: 'logged', month: '2027-02', entry: e, next: '2027-03-05', count: 1 });
+  assert.equal(skipMonth(r, '2027-02-01', [e]), '2027-03');
+  assert.equal(repeatState(r, '2027-03-05', [e]).kind, 'due');
+});
+
+test('its first expense moved or deleted before it starts', () => {
+  const r = rent({ day: 5, done_through: '2027-01' });
+  const at = (entry_date: string, over: Partial<Entry> = {}) => logged('2027-01', ME, { entry_date, ...over });
+  const early = at('2026-12-20'); // dated earlier: still January's
+  assert.deepEqual(repeatState(r, '2026-12-25', [early]), { kind: 'starts', month: '2026-12', entry: early, next: '2027-02-05' });
+  const late = at('2027-02-03'); // moved on a month: February has it
+  assert.deepEqual(repeatState(r, '2026-12-25', [late]), { kind: 'starts', month: '2026-12', entry: late, next: '2027-03-05' });
+  assert.equal(repeatState(r, '2027-01-25', [late]).kind, 'moved');
+  const gone = at('2027-01-05', { deleted_at: T });
+  assert.deepEqual(repeatState(r, '2026-12-25', [gone]), { kind: 'upcoming', month: '2027-02', date: '2027-02-05' }, 'only the next date is left to say');
+  const other = { ...at('2027-01-05'), repeat_id: U(99) };
+  assert.equal(repeatState(r, '2026-12-25', [other]).kind, 'upcoming', 'another repeat\'s expense is not its first');
+  // December logged and January skipped ahead, then December's expense deleted: as before 2.3.8
+  assert.equal(repeatState(rent({ done_through: '2027-01', change: 'skip', change_month: '2027-01' }), '2026-12-25', []).kind, 'done');
+});
+
+test('what its card says before it starts', () => {
+  const s = repeatState(rent({ day: 5, done_through: '2027-01' }), '2026-12-25', [logged('2027-01', ME, { entry_date: '2027-01-05' })]);
+  assert.ok(s.kind === 'starts');
+  assert.deepEqual(repeatTag(s), { text: `Starts ${shortDate('2027-01-05')}`, tone: 'plain' });
+  assert.equal(doneText(s, ME, () => 'Aarav'), `Added for ${shortDate('2027-01-05')}: you paid ₹18,000, and you are owed ₹8,000. Next on ${shortDate('2027-02-05')}.`);
+  assert.equal(doneText(s, AARAV, () => 'Ravi'), `Added for ${shortDate('2027-01-05')}: Ravi paid ₹18,000, and your share is ₹8,000. Next on ${shortDate('2027-02-05')}.`);
+});

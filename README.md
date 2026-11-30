@@ -155,6 +155,16 @@ everything else in one go, and is safe to repeat.)
 
 (`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
 
+## A shared expense that repeats, for a later month (version 2.3.8)
+**Needs one SQL function run again on the live project** (`add_group_repeat` in `supabase/schema.sql`; the whole file is safe to run again, then `supabase/rls_tests.sql`). Run it before the app is updated: until then the server refuses the later month, and the app saves the expense and says it could not be set to repeat. No new package.
+
+A shared expense took a later day since 2.3.1, but with *Repeat every month* ticked only a day of this month: on the 30th every later day was refused.
+
+- **Any day up to a year from today.** The expense counts as any expense for a later day, and the repeat starts with it: its month is done, and the months before it ask for nothing.
+- **The card** says *Starts 5 Jan* until then, with what was added and the next date. *Change* is for the months after the first; there is nothing to skip before it. Deleted before it starts, its month stays done and the card says only the next date (*Stop repeating* ends it).
+- **Devices before 2.3.8** say *December is done* on such a card until it starts. Nothing can be logged twice: the server refuses the months before it.
+- **Checks:** `npm run check`, `npm test` (new tests for the card, the words, the form and the server's answers), `supabase/rls_tests.sql`.
+
 ## Money received for a later day (version 2.3.7)
 No SQL, no new package. *Received* (and *Edit*) takes a day up to a year from today, like an expense (2.3.1 had left it out).
 
@@ -214,7 +224,7 @@ No SQL, no new package. Add, Edit and *Add my share to my budget* take a day up 
 
 - **Counts at once:** its month's budget, safe to spend, the cash flow, and (shared) what the group owes. Add says so under the date, the Overview says how much of the month is upcoming (its likely month end is never below what is recorded), lists of payments and the group's history mark it *Upcoming*, and the Month page opens a later month once it has one. With newest day first, the Overview's recent payments keep two rows for upcoming ones (the nearest), more when little has been paid.
 - **Counts from its day:** goals, the accounts and the group line of net worth (no money has moved yet). That includes a repeat logged before its day, which is dated on its day as before. Insights looks only up to today, so this month is compared with the same days of the last; only its likely month end takes what is recorded for later days into account.
-- **Repeat every month:** a private one can start in a later month (Recurring payments says from when). A shared one starts this month (the server sets it up with its first expense), so a later month is refused before anything is saved.
+- **Repeat every month:** a private one can start in a later month (Recurring payments says from when). A shared one started this month only, until 2.3.8.
 - **Checks:** `npm run check`, `npm test` (new tests for the latest day, the form, repeats, months, goals and the group line).
 
 ## Net worth worked out from your accounts (version 2.3.0)
