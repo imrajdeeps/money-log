@@ -87,7 +87,7 @@ test('2.2: someone else setting up, changing, skipping or stopping a repeat is l
 });
 
 test('2.3.6: a payment recorded for a later day says the day, and that it was recorded, not paid', () => {
-  const at = '2026-11-30T10:00:00.000Z';
+  const at = '2026-11-30T12:00:00.000Z'; // 30 November or 1 December, whatever the time zone
   const text = (over: Partial<Settlement>) => groupActivity([], [{ ...settle('s1', PRIYA, ME, PRIYA, 500, at), settle_date: '2026-11-30', ...over }], G, ME, [], name).items.map((a) => a.text);
   assert.deepEqual(text({}), ['Priya recorded that You paid Priya ₹500']);
   assert.deepEqual(text({ settle_date: '2026-11-29' }), ['Priya recorded that You paid Priya ₹500'], 'an earlier day');
