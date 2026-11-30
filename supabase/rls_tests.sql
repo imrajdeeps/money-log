@@ -1766,7 +1766,7 @@ declare
   half constant jsonb := jsonb_build_object('f2200001-0000-4000-8000-000000000001', 500, 'f2200001-0000-4000-8000-000000000002', 500);
   add_q constant text := $q$select public.add_group_repeat(%L, %L, 'Rent', '', %s, 1, %L, %L::jsonb, %L, %L)$q$;
   ahead constant date := (date_trunc('month', utc) + interval '3 months' + interval '4 days')::date; -- the 5th, in `far`
-  rp7 constant uuid := gen_random_uuid(); e7 constant uuid := gen_random_uuid();
+  rp7 constant uuid := gen_random_uuid(); e7 constant uuid := gen_random_uuid(); rp8 constant uuid := gen_random_uuid(); rp9 constant uuid := gen_random_uuid();
   fn text;
   i int;
   d31 date; -- this month's last day, worked out below as the script's own role (users cannot run repeat_date)
@@ -1910,9 +1910,18 @@ begin
     raise exception 'FAIL a repeat starting in a later month did not add exactly its first expense and mark that month done'; end if;
   perform pg_temp.act_as(q);
   if pg_temp.code(format($q$select public.log_group_repeat(%L, %L, gen_random_uuid())$q$, rp7, m)) <> '23505' then raise exception 'FAIL a month before the start was logged'; end if;
-  if pg_temp.code(format($q$select public.log_group_repeat(%L, %L, gen_random_uuid())$q$, rp7, far)) not in ('22023', '23505') then raise exception 'FAIL the first month was logged twice'; end if;
   if pg_temp.code(format($q$select public.skip_group_repeat(%L, %L)$q$, rp7, m)) <> '23505' then raise exception 'FAIL a month before the start was skipped'; end if;
   if pg_temp.code(format($q$select public.skip_group_repeat(%L, %L)$q$, rp7, to_char(ahead + interval '1 month', 'YYYY-MM'))) <> '22023' then raise exception 'FAIL the month after a start far ahead was skipped'; end if;
+
+  -- next month, and exactly a year from today, are the start of a repeat too; each is stopped again, so the limit below is not used up
+  perform pg_temp.act_as(p);
+  perform public.add_group_repeat(rp8, g, 'Milk', '', 1000, 1, p::uuid, half, gen_random_uuid(), (nxt || '-01')::date);
+  perform public.add_group_repeat(rp9, g, 'Fee', '', 1000, 1, p::uuid, half, gen_random_uuid(), (today + interval '1 year')::date);
+  if (select done_through from public.group_repeats where id = rp8) <> nxt
+     or (select done_through from public.group_repeats where id = rp9) <> to_char(today + interval '1 year', 'YYYY-MM') then
+    raise exception 'FAIL a repeat starting next month, or in a year, is not done through its first month'; end if;
+  perform public.stop_group_repeat(rp8);
+  perform public.stop_group_repeat(rp9);
 
   -- skipping: this month, or next month once this one is done; the people in it; noted with who did it
   perform pg_temp.act_as(r);

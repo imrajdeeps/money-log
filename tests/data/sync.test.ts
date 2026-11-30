@@ -1684,8 +1684,12 @@ test('2.3.8: a repeat can start in a later month, up to a year ahead; the months
   assert.deepEqual(seen.map((r) => [r.id, r.done_through]), [[rid, first.slice(0, 7)]]);
   await assert.rejects(b.sync.logGroupRepeat(rid, month, newId()), (e: unknown) => e instanceof SyncError && e.status === 409);
   await assert.rejects(b.sync.skipGroupRepeat(rid, month), (e: unknown) => e instanceof SyncError && e.status === 409);
+  const year = new Date(Date.UTC(now.getUTCFullYear() + 1, now.getUTCMonth(), Math.min(now.getUTCDate(), 28))).toISOString().slice(0, 10);
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+  await setUp(next, newId(), newId());
+  await setUp(year, newId(), newId());
   await assert.rejects(setUp(new Date(now.getTime() + 368 * 86400000).toISOString().slice(0, 10), newId(), newId()), (e: unknown) => e instanceof SyncError && e.status === 400);
-  assert.equal((await a.store.allEntries()).filter((x) => x.repeat_id).length, 1);
+  assert.equal((await a.store.allEntries()).filter((x) => x.repeat_id).length, 3);
 });
 
 test('2.2: before the SQL is run there are no repeats, and the rest of the sync goes on', async () => {

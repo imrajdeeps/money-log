@@ -161,8 +161,9 @@ everything else in one go, and is safe to repeat.)
 A shared expense took a later day since 2.3.1, but with *Repeat every month* ticked only a day of this month: on the 30th every later day was refused.
 
 - **Any day up to a year from today.** The expense counts as any expense for a later day, and the repeat starts with it: its month is done, and the months before it ask for nothing.
-- **The card** says *Starts 5 Jan* until then, with what was added and the next date. *Change* is for the months after the first; there is nothing to skip before it. Deleted before it starts, its month stays done and the card says only the next date (*Stop repeating* ends it).
-- **Devices before 2.3.8** say *December is done* on such a card until it starts. Nothing can be logged twice: the server refuses the months before it.
+- **The card** says *Starts 5 Jan* until then, with what was added and the next date. *Change* is for the months after the first; there is nothing to skip before it. Deleted before it starts, its month stays done and the card says only the next date. *Stop repeating* leaves the first expense where it is, and says so.
+- **Its date changed before it starts:** moved later, the repeat starts then, and nothing is asked before it (unless it was set up in the last hours of the month before, when a month between is still asked). Moved to an earlier month it still counts for its own month, so the months before that are not asked: Edit says so, and how to start sooner.
+- **Devices before 2.3.8** say *December is done* on such a card until it starts. The server refuses to log or skip the months before it. Not covered, as in 2.3.4: a first expense moved to a later month, on a device before 2.3.8 or one that has not yet pulled the move, is offered in the months between and can be logged there.
 - **Checks:** `npm run check`, `npm test` (new tests for the card, the words, the form and the server's answers), `supabase/rls_tests.sql`.
 
 ## Money received for a later day (version 2.3.7)
