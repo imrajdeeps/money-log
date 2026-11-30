@@ -155,6 +155,14 @@ everything else in one go, and is safe to repeat.)
 
 (`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
 
+## Settling up for a later day, and the Month page's month (version 2.3.6)
+No SQL, no new package.
+
+- **Record a payment** takes a day up to a year from today, whichever of you pays. Like an expense for a later day (2.3.1) it counts in the group's balances at once, as the server and older versions count it too, and in net worth (the bank and the group line) from its day. The form says so, the group's history marks it *Upcoming*, and the others see "recorded ₹500 from A to B for 5 Dec" instead of "paid". If it does not happen, the one who recorded it removes it (the others see only the balance change back).
+- **Not covered:** leaving the group before that day. The balance is settled, so the server allows it, but a device then forgets the group: the payment never lowers the bank, and nobody can remove it any more. Remove it first, or leave after its day.
+- **The Month page** keeps the month in its address (`?m=2026-12`), so a refresh stays on it. This month has none, and the *Month* tab always opens this month.
+- **Checks:** `npm run check`, `npm test` (new tests for net worth, the activity line and the address).
+
 ## A share added by hand that no longer matches (version 2.3.5)
 No SQL, no new package. *Add my share to my budget* makes a payment of your own. It stays as it was when the friend changes the expense afterwards, and while it exists the expense is not counted by itself: a rent moved to December left December empty and November with it.
 

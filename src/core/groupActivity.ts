@@ -3,10 +3,10 @@
 // expense made offline and synced later would be older than this phone's last look and never show. The keys are kept on this phone only
 // (data/phonePrefs.ts); this file works out the list. Pure.
 import type { Entry } from './logic.ts';
-import { fmtINR, parseTs } from './logic.ts';
+import { fmtINR, isoDate, parseTs } from './logic.ts';
 import type { Group, Settlement } from './groups.ts';
 import type { GroupRepeat } from './groupRepeats.ts';
-import { monthName } from './format.ts';
+import { monthName, shortDate } from './format.ts';
 import { tr } from './i18n.ts';
 
 export type ActivityKind = 'added' | 'changed' | 'paid' | 'setting';
@@ -22,6 +22,15 @@ type GroupSetting = Pick<Group, 'simplify' | 'simplify_by' | 'simplify_at'>;
 const simplifyKey = (g: GroupSetting): string | null => (g.simplify_at ? `simplify|${g.simplify_at}` : null);
 // 2.2: someone setting up, changing, skipping or stopping a repeat is news too ("the other sees a note", from the design)
 const repeatKey = (r: Pick<GroupRepeat, 'id' | 'changed_at'>): string => `repeat|${r.id}|${r.changed_at}`;
+
+// A recorded payment, in words: one for a later day than the day it was recorded (2.3.6) has not been made yet.
+function paidText(s: Settlement, who: string, nameOf: (uid: string | null) => string): string {
+  const from = nameOf(s.from_user);
+  const to = nameOf(s.to_user);
+  return s.settle_date > isoDate(new Date(parseTs(s.created_at)))
+    ? tr('{0} recorded {1} from {2} to {3} for {4}', who, fmtINR(s.amount), from, to, shortDate(s.settle_date))
+    : tr('{0} recorded that {1} paid {2} {3}', who, from, to, fmtINR(s.amount));
+}
 
 /** What else a group holds that makes news: its Simplify setting and its repeats. */
 export interface ActivityExtra { group?: GroupSetting; repeats?: readonly GroupRepeat[] }
@@ -83,7 +92,7 @@ export function groupActivity(
   for (const s of settlements) {
     if (s.group_id !== groupId || s.deleted_at || s.created_by === me || known.has(settlementKey(s))) continue;
     const who = nameOf(s.created_by);
-    all.push({ kind: 'paid', who, at: s.updated_at, text: tr('{0} recorded that {1} paid {2} {3}', who, nameOf(s.from_user), nameOf(s.to_user), fmtINR(s.amount)) });
+    all.push({ kind: 'paid', who, at: s.updated_at, text: paidText(s, who, nameOf) });
   }
   const note = extra.group ? settingNote(extra.group, me, known, nameOf) : null;
   if (note) all.push(note);

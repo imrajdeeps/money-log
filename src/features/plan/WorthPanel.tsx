@@ -89,7 +89,7 @@ function AutoToggles({ always }: Readonly<{ always: boolean }>) {
   const later = groupsNet(app.groups, app.groupEntries, app.settlements, app.me, '9999-12-31') !== groups; // an expense for a later day is not in it yet
   const u = udhaarTotals(app.goals);
   const rows = [
-    { key: 'groups' as const, title: tr('Group balances'), sub: later ? tr('{0}, upcoming expenses left out', acrossGroups(groups)) : acrossGroups(groups) },
+    { key: 'groups' as const, title: tr('Group balances'), sub: later ? tr('{0}, upcoming ones left out', acrossGroups(groups)) : acrossGroups(groups) },
     { key: 'udhaar' as const, title: tr('Udhaar'), sub: [u.owedToMe > 0 ? tr('Owed to you {0}', fmtINR(u.owedToMe)) : '', u.iOwe > 0 ? tr('you owe {0}', fmtINR(u.iOwe)) : ''].filter(Boolean).join(' · ') || tr('All settled') },
   ];
   return (
