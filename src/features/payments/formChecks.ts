@@ -3,7 +3,7 @@
 import { computeShares } from '../../core/groups.ts';
 import type { Member } from '../../core/groups.ts';
 import { checkRecurInput } from '../../core/recurring.ts';
-import { isValidDate, monthOf, parseAmount } from '../../core/logic.ts';
+import { isValidDate, parseAmount } from '../../core/logic.ts';
 import type { Method, NewEntryInput } from '../../core/logic.ts';
 import type { SplitState } from './SplitEditor.tsx';
 import { tr } from '../../core/i18n.ts';
@@ -48,15 +48,11 @@ export type RecurInput = Parameters<typeof checkRecurInput>[0];
 export type RepeatPart = { recur: RecurInput | null } | { problem: string };
 
 /**
- * A payment that repeats every month, checked first so that nothing is half done. A private one can start in a later month; a shared
- * one starts this month (the server sets it up together with its first expense and refuses a later month).
+ * A payment that repeats every month, checked first so that nothing is half done. It can start in a later month; a shared one (since
+ * 2.3.8) is set up by the server together with its first expense.
  */
-export function repeatPart(o: { repeat: boolean; groupId: string; category: string; amt: number; date: string; today: string; method: Method | null; note: string }): RepeatPart {
-  if (!o.repeat) return { recur: null };
-  if (o.groupId) {
-    const later = monthOf(o.date) > monthOf(o.today);
-    return later ? { problem: tr('A shared expense that repeats starts this month. Pick a day this month, or untick Repeat every month.') } : { recur: null };
-  }
+export function repeatPart(o: { repeat: boolean; groupId: string; category: string; amt: number; date: string; method: Method | null; note: string }): RepeatPart {
+  if (!o.repeat || o.groupId) return { recur: null };
   const recur: RecurInput = { category: o.category, amount: o.amt, day: Number(o.date.slice(8, 10)), method: o.method, note: o.note };
   const problem = checkRecurInput(recur);
   return problem ? { problem } : { recur };

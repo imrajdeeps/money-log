@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { ask } from '../../ui/confirm.tsx';
 import { Icon } from '../../ui/Icon.tsx';
-import { changeFrom, inRepeat, prevMonth, scaleShares, sharesTotal, skipMonth } from '../../core/groupRepeats.ts';
+import { changeFrom, inRepeat, prevMonth, repeatState, scaleShares, sharesTotal, skipMonth } from '../../core/groupRepeats.ts';
 import type { GroupRepeat } from '../../core/groupRepeats.ts';
-import { monthName, ordinal } from '../../core/format.ts';
+import { monthIn, monthName, ordinal } from '../../core/format.ts';
 import { activeMembers } from '../../core/groups.ts';
 import type { Group } from '../../core/groups.ts';
 import { fmtINR, isoDate, parseAmount, round2 } from '../../core/logic.ts';
 import type { Shares } from '../../core/logic.ts';
-import { errorStatus, payerLine, peopleIn, repeatError, repeatName } from './repeatText.ts';
+import { errorStatus, payerLine, peopleIn, repeatError, repeatName, stopQuestion } from './repeatText.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
@@ -80,7 +80,7 @@ function EditRepeat({ r, group, me, nameOf, onDone, onCancel }: Readonly<{ r: Gr
     setBusy(true);
     try {
       await app.editGroupRepeat(r.id, amt!, Number(day), sendable(shares!, current, me));
-      app.toast(tr('{0} changed from {1}', repeatName(r), monthName(from)));
+      app.toast(tr('{0} changed from {1}', repeatName(r), monthIn(from, isoDate())));
       onDone();
     } catch (e) { setError(repeatError(e, from)); } finally { setBusy(false); }
   };
@@ -102,7 +102,7 @@ function EditRepeat({ r, group, me, nameOf, onDone, onCancel }: Readonly<{ r: Gr
           {round2(total) === amt ? tr('Adds up to {0}', fmtINR(amt)) : tr('Adds up to {0}, not {1}', fmtINR(total), fmtINR(amt))}
         </span>
       )}
-      <span className="text-[13px] leading-[18px] text-muted">{tr('From {0}. {1} and earlier stay as they were logged.', monthName(from), monthName(prevMonth(from)))}</span>
+      <span className="text-[13px] leading-[18px] text-muted">{tr('From {0}. {1} and earlier stay as they were logged.', monthIn(from, isoDate()), monthIn(prevMonth(from), isoDate()))}</span>
       {error && <p className={ui.msg('bad')} role="alert">{error}</p>}
       <div className="flex gap-2.5 [&>*]:flex-1">
         <button type="button" className={ui.btn('solid', 'none', 'min-h-12 text-[16px]')} disabled={busy} onClick={() => void save()}>{tr('Save')}</button>
@@ -126,7 +126,7 @@ function Menu({ r, onEdit, onClose, stopOnly }: Readonly<{ r: GroupRepeat; onEdi
     }
   };
   const stop = async () => {
-    if (await ask(tr('Stop repeating {0}? Every month already logged stays as it is.', name), tr('Stop repeating'))) await run(() => app.stopGroupRepeat(r.id), tr('{0} no longer repeats', name), isoDate().slice(0, 7));
+    if (await ask(stopQuestion(r, repeatState(r, isoDate(), app.groupEntries)), tr('Stop repeating'))) await run(() => app.stopGroupRepeat(r.id), tr('{0} no longer repeats', name), isoDate().slice(0, 7));
   };
   let note = peopleIn(r) === 2 ? tr('Either of you can change, skip or stop it, and the other sees a note.') : tr('Anyone in it can change, skip or stop it, and the others see a note.');
   if (stopOnly) note = tr('As an admin you can stop it; only the people in it can change or skip it.');
