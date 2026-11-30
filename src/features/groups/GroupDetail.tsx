@@ -93,7 +93,7 @@ function LedgerRow({ it, first, me, people, nameOf, onOpen }: Readonly<{ it: Led
     <li>
       <button type="button" className={ui.cx(ROW, 'cursor-pointer')} onClick={() => onOpen(e)}>
         {day(e.entry_date)}
-        <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold truncate">{e.note ? e.note.split(' · ')[0] : e.category}</span><span className="text-[13px] text-muted truncate">{expenseLine(e, me, nameOf)}</span></span>
+        <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold truncate">{e.note ? e.note.split(' · ')[0] : e.category}</span><span className="text-[13px] text-muted truncate">{[e.entry_date > isoDate() ? tr('Upcoming') : '', expenseLine(e, me, nameOf)].filter(Boolean).join(' · ')}</span></span>
         <span className="flex flex-col items-end">
           <span className={ui.cx('text-[15px] font-bold tabular-nums', effect.side === 'owed' ? 'text-good' : effect.side === 'owe' ? 'text-bad' : '')}>{effect.side === 'none' ? fmtINR(e.amount) : fmtINR(effect.amount)}</span>
           {effect.side !== 'none' && <span className={ui.cx('text-[12px] font-semibold', effect.side === 'owed' ? 'text-good' : 'text-bad')}>{effect.side === 'owed' ? tr('you are owed') : tr('you owe')}</span>}

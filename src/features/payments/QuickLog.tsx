@@ -18,7 +18,8 @@ import { alreadyAdded, noteFor, parseMessage, suggestCategory } from './smsParse
 import { METHODS, catKey, fmtINR, isoDate, monthOf, newId, parseAmount } from '../../core/logic.ts';
 import { RepeatTick, repeatSaveNote } from './RepeatTick.tsx';
 import type { RepeatGroup } from './RepeatTick.tsx';
-import { readBasics, repeatPart, sharedPart } from './formChecks.ts';
+import { latestDay, readBasics, repeatPart, sharedPart } from './formChecks.ts';
+import { upcomingNote } from './quickLog.ts';
 import type { RecurInput } from './formChecks.ts';
 import { shortDate } from '../../core/format.ts';
 import { Icon } from '../../ui/Icon.tsx';
@@ -240,13 +241,13 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
   }
 
   async function doSave(stay: boolean) {
-    const basics = readBasics(amount, category, date, today);
+    const basics = readBasics(amount, category, date, today, kind);
     if ('problem' in basics) return fail(basics.problem);
     const { amt, date: d } = basics;
     if (isIn) return saveIncome(amt, d, stay);
     const shared = sharedPart({ groupId, me: app.me, split, people, amt });
     if ('problem' in shared) return fail(shared.problem);
-    const again = repeatPart({ repeat, groupId, category, amt, date: d, method, note: note.trim() });
+    const again = repeatPart({ repeat, groupId, category, amt, date: d, today, method, note: note.trim() });
     if ('problem' in again) return fail(again.problem);
     if (repeat && shared.group) return saveRepeating(amt, d, shared.group, stay);
     const id = await app.addEntry({ amount: amt, category, method, note: note.trim(), date: d, group: shared.group });
@@ -332,7 +333,7 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
 
         <MethodChips value={method} onChange={pickMethod} options={METHODS} bare />
 
-        <DateChips date={date} today={today} onChange={setDate} bare />
+        <DateChips date={date} today={today} max={latestDay(today, kind)} note={isIn ? null : upcomingNote(date, today, groupId !== '')} onChange={(d) => { setDate(d); setError(''); }} bare />
 
         <label className={ui.fieldBare}>
           <span>{tr('Note')}</span>

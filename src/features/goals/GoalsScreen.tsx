@@ -22,7 +22,7 @@ export function GoalsScreen() {
   const spend = useSpendEntries();
   const entries = useMemo(() => budgetEntries(spend, app.me), [spend, app.me]);
   const rows = useMemo(() => goals.map((goal) => {
-    const progress = goalProgress(goal, app.goals, entries);
+    const progress = goalProgress(goal, app.goals, entries, today);
     return { goal, progress, line: goalLine(goal, progress, today), term: goalTerm(goal.d, today), topUps: topUpsOf(app.goals, goal.id) };
   }), [goals, app.goals, entries, today]);
 

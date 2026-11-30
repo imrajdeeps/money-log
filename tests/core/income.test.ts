@@ -101,7 +101,7 @@ test('adding income changes no figure that was there: month, insights, goals, tr
       biggest: biggestPayments(e, groupOf, '2026-11', 5),
       shares: groupShares(e, groupOf, '2026-11'),
       daily: cumulativeByDay(e, groupOf, '2026-11', 10),
-      goal: goalProgress(goal, { [goal.id]: goal }, e),
+      goal: goalProgress(goal, { [goal.id]: goal }, e, '2026-11-30'),
       frequent: frequentCategories(list, Date.parse('2026-11-10T12:00:00Z'), 12),
     };
   };

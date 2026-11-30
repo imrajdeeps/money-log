@@ -4,7 +4,7 @@ import { worthAuto } from '../../data/phonePrefs.ts';
 import { groupLookup } from '../../core/analytics.ts';
 import { settingsOf } from '../../core/accounts.ts';
 import type { Worked } from '../../core/accounts.ts';
-import { budgetEntries, fmtINR } from '../../core/logic.ts';
+import { budgetEntries, fmtINR, isoDate } from '../../core/logic.ts';
 import { classLabel, debtShare, groupsNet, isEstimated, movedUp, runwayMonths, usualMonthlySpend, valueNow, worthItems, worthMoves } from '../../core/worth.ts';
 import { udhaarTotals } from '../../core/udhaar.ts';
 import type { AutoLine, WorthItem, WorthSummary } from '../../core/worth.ts';
@@ -80,7 +80,7 @@ function AutoToggles({ always }: Readonly<{ always: boolean }>) {
   const app = useApp();
   const on = worthAuto.use();
   if (always) return <p className="m-0 text-[13px] leading-[19px] text-muted">{tr('Group balances and Udhaar count automatically: what people owe you adds to it, and what you owe them takes from it.')}</p>;
-  const groups = groupsNet(app.groups, app.groupEntries, app.settlements, app.me);
+  const groups = groupsNet(app.groups, app.groupEntries, app.settlements, app.me, isoDate());
   const u = udhaarTotals(app.goals);
   const rows = [
     { key: 'groups' as const, title: tr('Group balances'), sub: groups === 0 ? tr('All settled across groups') : groups > 0 ? tr('Owed to you {0} across groups', fmtINR(groups)) : tr('You owe {0} across groups', fmtINR(-groups)) },

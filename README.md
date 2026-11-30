@@ -155,6 +155,14 @@ everything else in one go, and is safe to repeat.)
 
 (`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
 
+## An expense for a later day (version 2.3.1)
+No SQL, no new package. Add, Edit and *Add my share to my budget* take a day up to a year from today for an expense; money received still cannot be dated ahead (it has not come in yet). The database never limited the day, so devices on an older version show these payments too; they only refuse to edit one while its day is still ahead, and they count it in goals, Insights and the group line of net worth at once, until updated.
+
+- **Counts at once:** its month's budget, safe to spend, the cash flow, and (shared) what the group owes. The form says so under the date, lists mark it *Upcoming*, and the Month page opens a later month once it has one.
+- **Counts from its day:** goals, the accounts and the group line of net worth (no money has moved yet). Insights looks only up to today, so this month is compared with the same days of the last.
+- **Repeat every month:** a private one can start in a later month. A shared one starts this month (the server sets it up with its first expense), so a later month is refused before anything is saved.
+- **Checks:** `npm run check`, `npm test` (new tests for the latest day, the form, repeats, months, goals and the group line).
+
 ## Net worth worked out from your accounts (version 2.3.0)
 No SQL, no new package: everything lives in the synced goals block, like net worth before. Needs 2.2.1 on every device first (it keeps the new account settings when it saves an item). From `docs/prd-2.3.md` and the proposal on the Claude Design canvas (row *Net worth, worked out*); still off by default (Settings, Features, Net worth).
 

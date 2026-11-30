@@ -144,7 +144,7 @@ export function coupleTiles(groups: SharedGroup[], members: Member[], entries: E
 export interface GoalTile { goal: Goal; progress: GoalProgress; line: GoalLine; term: 'short' | 'long'; count: number }
 export function nearestGoal(items: Goals, entries: Entry[], todayIso: string): GoalTile | null {
   const all = activeGoals(items).map((goal) => {
-    const progress = goalProgress(goal, items, entries);
+    const progress = goalProgress(goal, items, entries, todayIso);
     return { goal, progress, line: goalLine(goal, progress, todayIso), term: goalTerm(goal.d, todayIso) };
   });
   if (all.length === 0) return null;

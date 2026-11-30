@@ -9,6 +9,7 @@ import type { Entry } from '../../core/logic.ts';
 import { CategorySelect } from '../../ui/CategorySelect.tsx';
 import { shareFrom } from '../../core/groupShares.ts';
 import { shareSwitches, sharesFrom } from '../../data/phonePrefs.ts';
+import { dayProblem, latestDay } from './formChecks.ts';
 import { HistoryList } from './HistoryList.tsx';
 import { PhotoStrip } from './PhotoStrip.tsx';
 import * as ui from '../../ui/styles.ts';
@@ -34,7 +35,8 @@ export function ExpenseDialog({ entry, group, onClose }: Readonly<{ entry: Entry
   async function save(ev: FormEvent) {
     ev.preventDefault();
     if (!category) return setError(tr('Pick a category.'));
-    if (date > isoDate()) return setError(tr('The date cannot be in the future.'));
+    const badDay = dayProblem(date, isoDate(), 'out'); // a friend's expense can be for a later day, and so can your share of it
+    if (badDay) return setError(badDay);
     await app.addEntry({ amount: share, category, method: null, note: note.trim().slice(0, 200), date, shareOf: entry.id });
     app.toast(tr('Added {0} to your budget', fmtINR(share)));
     ref.current?.close();
@@ -63,7 +65,7 @@ export function ExpenseDialog({ entry, group, onClose }: Readonly<{ entry: Entry
           <label className={ui.field} htmlFor="share-cat"><span>{tr('Category')}</span></label>
           <CategorySelect id="share-cat" value={category} onChange={(v) => { setCategory(v); setError(''); }} />
           <label className={ui.field}><span>{tr('Note')}</span><input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
-          <label className={ui.field}><span>{tr('Date')}</span><input type="date" value={date} max={isoDate()} onChange={(e) => setDate(e.target.value)} /></label>
+          <label className={ui.field}><span>{tr('Date')}</span><input type="date" value={date} max={latestDay(isoDate(), 'out')} onChange={(e) => setDate(e.target.value)} /></label>
           {error && <p className={ui.msg('bad')} role="alert">{error}</p>}
           <div className={ui.btnRow}><button type="submit" className={ui.btn()}>{tr('Add to my budget')}</button><button type="button" className={ui.btn('ghost')} onClick={() => setAdding(false)}>{tr('Cancel')}</button></div>
         </form>

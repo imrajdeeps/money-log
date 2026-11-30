@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { EditDialog } from './EditDialog.tsx';
 import { shortDate } from '../../core/format.ts';
-import { fmtINR, isIncome, myShare } from '../../core/logic.ts';
+import { fmtINR, isIncome, isoDate, myShare } from '../../core/logic.ts';
 import { sortPayments } from '../../core/paymentSort.ts';
 import { usePaymentSort } from '../../data/usePaymentSort.ts';
 import type { Entry } from '../../core/logic.ts';
@@ -40,7 +40,7 @@ export function PaymentRow({ entry: e, onOpen, showDate = false, first = false }
   const income = isIncome(e);
   const [head, ...rest] = e.note.split(' · ').map((x) => x.trim()).filter(Boolean);
   const title = head ?? e.category;
-  const sub = [head ? e.category : '', showDate ? shortDate(e.entry_date) : '', e.method ?? '', ...rest,
+  const sub = [e.entry_date > isoDate() ? tr('Upcoming') : '', head ? e.category : '', showDate ? shortDate(e.entry_date) : '', e.method ?? '', ...rest,
     e.group_id ? tr('{0} · your share {1}', groupName(e.group_id), fmtINR(myShare(e, app.me))) : ''].filter(Boolean).join(' · ');
   return (
     <button type="button" className={ui.cx(PAY_ROW, first ? 'border-t-0' : 'border-t')} onClick={() => onOpen(e)}>

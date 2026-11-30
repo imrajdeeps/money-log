@@ -11,7 +11,7 @@ import { CategoryActions } from './CategoryActions.tsx';
 import { planForMonth } from '../../core/categories.ts';
 import { splitColumns } from '../../core/columns.ts';
 import type { Group } from '../../core/logic.ts';
-import { GROUPS, budgetEntries, fmtINR, isoDate, monthOf, shiftMonth, summarizeMonth } from '../../core/logic.ts';
+import { GROUPS, budgetEntries, fmtINR, isoDate, lastMonthWith, monthOf, shiftMonth, summarizeMonth } from '../../core/logic.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
@@ -102,6 +102,7 @@ export function MonthScreen({ group, onGroup, onAddExpense, onInsights, onCashFl
     () => summarizeMonth(budgetEntries(spend, app.me), planForMonth(app.mine, month), month),
     [spend, app.me, app.mine, month],
   );
+  const latest = useMemo(() => lastMonthWith(budgetEntries(spend, app.me), current), [spend, app.me, current]); // a later month shows once it has an upcoming expense
   const noBudgets = app.categories.every((c) => c.budget === 0);
   // with no budgets yet, last month's spending can become them in one tap
   const prevMonth = shiftMonth(current, -1);
@@ -126,7 +127,7 @@ export function MonthScreen({ group, onGroup, onAddExpense, onInsights, onCashFl
         <div className="flex items-center gap-0.5">
           <button type="button" className={MONTH_BTN} aria-label={tr('Previous month')} onClick={() => setMonth(shiftMonth(month, -1))}><Icon name="back" size={20} stroke={2} /></button>
           <span className="min-w-[132px] text-center text-[16px] font-[650]" aria-live="polite">{monthLabel(month)}</span>
-          <button type="button" className={MONTH_BTN} aria-label={tr('Next month')} disabled={month >= current} onClick={() => setMonth(shiftMonth(month, 1))}><Icon name="chevron" size={20} stroke={2} /></button>
+          <button type="button" className={MONTH_BTN} aria-label={tr('Next month')} disabled={month >= latest} onClick={() => setMonth(shiftMonth(month, 1))}><Icon name="chevron" size={20} stroke={2} /></button>
         </div>
       </div>
 
