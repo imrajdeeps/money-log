@@ -67,7 +67,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     const amt = parseAmount(amount);
     if (amt === null) return setError(tr('Amount must be a positive number with at most 2 decimals.'));
     if (!category) return setError(tr('Pick a category.'));
-    const badDay = dayProblem(date, isoDate(), kind);
+    const badDay = dayProblem(date, isoDate());
     if (badDay) return setError(badDay);
     const changes: Partial<NewEntryInput> = { category, method, note: note.trim(), date, kind };
     if (!shared) changes.amount = amt;
@@ -123,7 +123,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
           <div><label className={ui.label} htmlFor="edit-cat">{tr('Category')}</label><KindCategory kind={kind} id="edit-cat" value={category} onChange={setCategory} /></div>
           <label className={ui.fieldBare}>
             <span>{tr('Date')}</span>
-            <input type="date" value={date} max={latestDay(isoDate(), kind)} onChange={(e) => setDate(e.target.value)} />
+            <input type="date" value={date} max={latestDay(isoDate())} onChange={(e) => setDate(e.target.value)} />
           </label>
         </div>
         {moved && <p className={ui.msg(moved.bad ? 'bad' : undefined)} role="status">{moved.text}</p>}

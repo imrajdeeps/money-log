@@ -9,7 +9,7 @@ import { netUpdates } from './goals.ts';
 import type { Settlement } from './groups.ts';
 import { checkInWorth, checkWorth, editWorthItem, valueNow } from './worth.ts';
 import type { WorthInput, WorthResult } from './worth.ts';
-import { METHODS, catKey, daysInMonth, isValidDate, isoDate, laterThan, normName, parseTs, round2, shiftMonth } from './logic.ts';
+import { METHODS, catKey, daysInMonth, fmtINR, isValidDate, isoDate, laterThan, normName, parseTs, round2, shiftMonth } from './logic.ts';
 import type { Entry, Method } from './logic.ts';
 import { tr } from './i18n.ts';
 
@@ -307,6 +307,22 @@ export function checkInAsks(items: Goals, worked: Readonly<Record<string, Worked
   }
   return asks.sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name));
 }
+
+/**
+ * What is dated today but was recorded before today (2.3.7) and is in today's worked-out figures (of these accounts), though it may not have
+ * happened yet. The check-in names it, so a salary still to land is not taken for money that went out unlogged. Each once.
+ */
+export function recordedAhead(accounts: readonly Worked[], entries: readonly Entry[], settlements: readonly Settlement[], me: string | null, todayIso: string): { label: string; amount: number }[] {
+  const before = (at: string) => isoDate(new Date(parseTs(at))) < todayIso;
+  const counted = new Set(accounts.flatMap((w) => w.flows.filter((f) => f.date === todayIso).map((f) => f.entry)));
+  const own = entries.filter((e) => counted.has(e.id) && before(e.created_at)).map((e) => ({ label: e.note ? e.note.split(' · ')[0]! : e.category, amount: e.amount }));
+  const paid = settlements.filter((s) => counted.has(s.id) && before(s.created_at)).map((s) => ({ label: s.to_user === me ? tr('Paid back to you') : tr('You paid back'), amount: s.amount }));
+  return [...own, ...paid];
+}
+
+/** In words, for the check-in and for confirming one account. Null when there is nothing. */
+export const aheadText = (list: readonly { label: string; amount: number }[]): string | null =>
+  (list.length > 0 ? tr('Already counted, dated today: {0}. If it has not happened yet, check in after it has.', list.map((a) => `${a.label} ${fmtINR(a.amount)}`).join(', ')) : null);
 
 /** The accounts worked out for you at a check-in (deposits, cards, anything not asked), with their figure. */
 export function workedForYou(items: Goals, worked: Readonly<Record<string, Worked>>, todayIso: string): { id: string; name: string; side: WorthItem['s']; value: number }[] {
