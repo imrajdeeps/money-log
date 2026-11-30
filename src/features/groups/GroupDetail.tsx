@@ -166,7 +166,7 @@ export function GroupDetail({ group, onBack, onSettings, onAdd }: Readonly<{ gro
     const amt = parseAmount(settle.amount);
     if (amt === null) return setSettleError(tr('Amount must be a positive number with at most 2 decimals.'));
     if (!settle.other) return setSettleError(tr('Pick the other person.'));
-    const badDay = dayProblem(settle.date, isoDate(), 'out'); // up to a year ahead, like an expense (2.3.6)
+    const badDay = dayProblem(settle.date, isoDate()); // up to a year ahead, like an expense (2.3.6)
     if (badDay) return setSettleError(badDay);
     await app.addSettlement({
       group_id: group.id,
@@ -230,7 +230,7 @@ export function GroupDetail({ group, onBack, onSettings, onAdd }: Readonly<{ gro
               </label>
               <div className="grid grid-cols-2 gap-2.5">
                 <label className={ui.fieldBare}><span>{tr('Amount')}</span><input inputMode="decimal" value={settle.amount} onChange={(e) => { setSettle({ ...settle, amount: e.target.value }); setSettleError(''); }} /></label>
-                <label className={ui.fieldBare}><span>{tr('Date')}</span><input type="date" value={settle.date} max={latestDay(isoDate(), 'out')} onChange={(e) => { setSettle({ ...settle, date: e.target.value }); setSettleError(''); }} /></label>
+                <label className={ui.fieldBare}><span>{tr('Date')}</span><input type="date" value={settle.date} max={latestDay(isoDate())} onChange={(e) => { setSettle({ ...settle, date: e.target.value }); setSettleError(''); }} /></label>
               </div>
               {settle.date > isoDate() && <p className={ui.hint.replace('mt-1.5', 'mt-0')} role="status">{tr('Upcoming: the balances count it from now on. Remove it if it does not happen.')}</p>}
               {settleError && <p className={ui.msg('bad')} role="alert">{settleError}</p>}

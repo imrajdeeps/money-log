@@ -155,6 +155,14 @@ everything else in one go, and is safe to repeat.)
 
 (`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
 
+## Money received for a later day (version 2.3.7)
+No SQL, no new package. *Received* (and *Edit*) takes a day up to a year from today, like an expense (2.3.1 had left it out).
+
+- **Counts** in its month's cash flow at once, and in the accounts and *Why it moved* from its day. It never counts as spending.
+- **The cash flow says what is not here yet:** how much of this month's in and out is upcoming, and what is recorded for later months; the Overview's tile says how much is not received yet. A later month's own cash flow shows from its 1st.
+- A day in the future read from a pasted bank message is still taken as today. Devices before 2.3.7 show such an entry and count it the same, and refuse to edit it until its day.
+- **Checks:** `npm run check`, `npm test` (new tests for the date, the cash flow, the words and the accounts).
+
 ## Settling up for a later day, and the Month page's month (version 2.3.6)
 No SQL, no new package.
 

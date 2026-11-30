@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { useSpendEntries } from '../../data/useSpendEntries.ts';
 import * as ui from '../../ui/styles.ts';
-import { cashFlow, cashFlowSeries } from '../../core/income.ts';
+import { cashFlow, cashFlowSeries, upcomingFlow, upcomingText } from '../../core/income.ts';
 import { groupLookup, monthlyTotals, monthsEnding } from '../../core/analytics.ts';
 import { monthShort } from '../../core/format.ts';
 import { budgetEntries, fmtINR, isoDate, monthOf } from '../../core/logic.ts';
@@ -14,7 +14,8 @@ const MONTHS_SHOWN = 6;
 // and as a table. Worked out on this phone from the entries already here.
 export function CashFlowScreen({ onAdd }: Readonly<{ onAdd: () => void }>) {
   const app = useApp();
-  const month = monthOf(isoDate());
+  const today = isoDate();
+  const month = monthOf(today);
   const groupOf = useMemo(() => groupLookup(app.categories), [app.categories]);
   const spend = useSpendEntries(); // your own payments, plus your share of friends' group expenses where that counts
   const flow = useMemo(() => cashFlow(spend, app.me, groupOf, month), [spend, app.me, groupOf, month]);
@@ -23,6 +24,7 @@ export function CashFlowScreen({ onAdd }: Readonly<{ onAdd: () => void }>) {
   const saves = useMemo(() => monthlyTotals(budgetEntries(spend, app.me), groupOf, months).map((t) => t.saved), [spend, app.me, groupOf, months]);
   const rows = series.map((p, i) => ({ ...p, outAll: p.out + (saves[i] ?? 0), left: p.income - p.out - (saves[i] ?? 0) }));
   const left = flow.left - flow.saved;
+  const upcoming = useMemo(() => upcomingText(upcomingFlow(spend, app.me, today)), [spend, app.me, today]); // recorded, but its day has not come
   const empty = flow.income === 0 && flow.out === 0 && flow.saved === 0;
   const top = Math.max(1, ...rows.flatMap((r) => [r.income, r.outAll]));
   const h = (v: number) => `${Math.max(v > 0 ? 3 : 0, Math.round((v / top) * 100))}%`;
@@ -47,6 +49,7 @@ export function CashFlowScreen({ onAdd }: Readonly<{ onAdd: () => void }>) {
           {left >= 0 ? <>{tr('You have')} <strong>{tr('{0} left', fmtINR(left))}</strong> {tr('this month after spending and saving.')}</> : <>{tr('This month')} <strong>{tr('{0} more went out', fmtINR(-left))}</strong> {tr('than came in, counting savings.')}</>}
         </p>
       )}
+      {upcoming && <p className="m-0 text-[14px] leading-5 text-muted">{upcoming}</p>}
       <div className="grid gap-x-6 gap-y-4 items-start lg:grid-cols-2">
         <section className="flex flex-col gap-3 bg-card border border-line rounded-card p-4">
           <h3 className="m-0 text-[16px] leading-[22px] font-[650] text-ink">{tr('Six months')}</h3>

@@ -18,7 +18,7 @@ import { RecurringTile } from '../recurring/index.ts';
 import { netNow } from '../../core/goals.ts';
 import type { NetUpdate } from '../../core/goals.ts';
 import { planForMonth } from '../../core/categories.ts';
-import { cashFlow } from '../../core/income.ts';
+import { cashFlow, upcomingFlow } from '../../core/income.ts';
 import { coupleTiles, dueOverview, nearestGoal, groupsOverview, monthOverview, overviewGroups, topCategories, upcomingThisMonth } from './dashboard.ts';
 import { monthLabel } from '../../core/format.ts';
 import { averageOf, groupLookup, monthlyTotals, monthsEnding, projectedMonthEnd } from '../../core/analytics.ts';
@@ -62,6 +62,7 @@ export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome,
   const couples = useMemo(() => coupleTiles(app.groups, app.members, app.groupEntries, app.settlements, app.me), [app.groups, app.members, app.groupEntries, app.settlements, app.me]);
   const goalTile = useMemo(() => nearestGoal(app.goals, budgetEntries(spend, app.me), today), [app.goals, spend, app.me, today]);
 
+  const upcoming = useMemo(() => upcomingFlow(spend, app.me, today), [spend, app.me, today]);
   const flow = useMemo(() => cashFlow(spend, app.me, groupLookup(app.categories), month), [spend, app.me, app.categories, month]);
 
   // Getting started (fewer than five payments logged): tiles that would only show an empty invitation stay out of the way. They come
@@ -91,7 +92,7 @@ export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome,
 
   const monthTile = <MonthTile state={state} ov={ov} safe={safe} projected={projected} month={month} count={app.entries.length} onOpen={() => open('month')} openAdd={openAdd} openBudgets={() => openMonth()} />;
   const data: TileData = {
-    monthTile, recap, hasRecurring, net, netHistory, tiles, ov, due, flow, usual, projected, cats, couples, shared, goalTile, udhaar,
+    monthTile, recap, hasRecurring, net, netHistory, tiles, ov, due, flow, upcoming, usual, projected, cats, couples, shared, goalTile, udhaar,
     hasUdhaar: app.udhaar.length > 0, open, openMonth, openGroup, openAdd, openAddIncome, goSettings,
   };
   // a tile of a part that is turned off (Settings, Features) is left out
@@ -124,6 +125,7 @@ interface TileData {
   ov: ReturnType<typeof monthOverview>;
   due: ReturnType<typeof dueOverview>;
   flow: ReturnType<typeof cashFlow>;
+  upcoming: ReturnType<typeof upcomingFlow>;
   usual: number;
   projected: number | null;
   cats: ReturnType<typeof topCategories>;
@@ -152,7 +154,7 @@ function fullTiles(d: TileData): TileSpec[] {
     ...recurring,
     { id: 'recent', span: 8, tall: true, node: <RecentTile open={d.open} tall /> },
     { id: 'due', span: 4, needs: 'plan', node: <DueTile due={d.due} open={d.open} /> },
-    { id: 'cash', span: 3, needs: 'insights', node: <CashFlowTile flow={d.flow} open={d.open} openAddIncome={d.openAddIncome} /> },
+    { id: 'cash', span: 3, needs: 'insights', node: <CashFlowTile flow={d.flow} notYet={d.upcoming.in} open={d.open} openAddIncome={d.openAddIncome} /> },
     { id: 'insights', span: 3, needs: 'insights', node: <InsightsTile usual={d.usual} projected={d.projected} ov={d.ov} open={d.open} /> },
     { id: 'where', span: 6, node: <WhereItWentTile cats={d.cats} open={d.open} openAdd={d.openAdd} /> },
     ...d.couples.map((c) => ({ id: `couple-${c.id}`, span: 3, node: <CoupleTile c={c} openGroup={d.openGroup} /> })),

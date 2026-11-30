@@ -112,7 +112,8 @@ export function DueTile({ due, open }: Readonly<{ due: ReturnType<typeof dueOver
   );
 }
 
-export function CashFlowTile({ flow, open, openAddIncome }: Readonly<{ flow: ReturnType<typeof cashFlow>; open: Open; openAddIncome: () => void }>) {
+// notYet: how much of what came in is for a later day this month (2.3.7)
+export function CashFlowTile({ flow, notYet, open, openAddIncome }: Readonly<{ flow: ReturnType<typeof cashFlow>; notYet: number; open: Open; openAddIncome: () => void }>) {
   const empty = flow.income === 0 && flow.out === 0;
   if (empty) {
     return (
@@ -127,6 +128,7 @@ export function CashFlowTile({ flow, open, openAddIncome }: Readonly<{ flow: Ret
       <p className={`${hs.statNum} ${left < 0 ? 'text-bad' : ''}`}>{fmtINR(left)}</p>
       <p className={hs.note}>{left >= 0 ? tr('left this month') : tr('more out than in this month')}</p>
       <p className={hs.toneLine(left >= 0 ? 'good' : 'bad')}>{tr('{0} in · {1} out', fmtINR(flow.income), fmtINR(flow.out))}</p>
+      {notYet > 0 && <p className={hs.note}>{tr('{0} of it not received yet', fmtINR(notYet))}</p>}
     </BentoCard>
   );
 }

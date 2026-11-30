@@ -167,7 +167,7 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
   // Money received: always private, no photos, no split, no repeat. Everything else is cleared as after a payment.
   async function saveIncome(amt: number, d: string, stay: boolean) {
     await app.addEntry({ amount: amt, category, method, note: note.trim(), date: d, kind: 'in' });
-    app.toast(tr('Received {0} · {1}', fmtINR(amt), category));
+    app.toast(d > today ? tr('Recorded {0} for {1}', fmtINR(amt), shortDate(d)) : tr('Received {0} · {1}', fmtINR(amt), category));
     clearForm(stay);
   }
 
@@ -241,7 +241,7 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
   }
 
   async function doSave(stay: boolean) {
-    const basics = readBasics(amount, category, date, today, kind);
+    const basics = readBasics(amount, category, date, today);
     if ('problem' in basics) return fail(basics.problem);
     const { amt, date: d } = basics;
     if (isIn) return saveIncome(amt, d, stay);
@@ -333,7 +333,7 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
 
         <MethodChips value={method} onChange={pickMethod} options={METHODS} bare />
 
-        <DateChips date={date} today={today} max={latestDay(today, kind)} note={isIn ? null : upcomingNote(date, today, groupId !== '')} onChange={(d) => { setDate(d); setError(''); }} bare />
+        <DateChips date={date} today={today} max={latestDay(today)} note={upcomingNote(date, today, groupId !== '')} onChange={(d) => { setDate(d); setError(''); }} bare />
 
         <label className={ui.fieldBare}>
           <span>{tr('Note')}</span>
