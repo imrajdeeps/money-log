@@ -219,6 +219,17 @@ const withAt = (it: WorthItem, nowIso: string): Record<string, unknown> | undefi
 };
 
 /**
+ * The earlier figure (p) an account keeps when it is confirmed at `value` without a check-in. A market value checked in this month keeps
+ * how far it was from what the app expected; anything older is dropped, or it would show as a move of the market this month.
+ */
+function keptSurprise(it: WorthItem, value: number, todayIso: string): Pick<WorthItem, 'p' | 'pd'> {
+  const none = { p: null, pd: '' };
+  if (it.p === null || it.d <= dayBeforeMonth(todayIso) || !settingsOf(it)?.mk) return none;
+  const p = round2(value - (it.a - it.p));
+  return p < 0 ? none : { p, pd: it.pd };
+}
+
+/**
  * Change what moves an account (or set it up, or keep it by hand again) from today on. Every account is first confirmed at today's
  * worked-out figure, so the new routing does not reach back into payments already counted; an item set up now starts from its figure today.
  */
@@ -229,7 +240,7 @@ export function changeAccount(items: Goals, id: string, s: AccountSettings | nul
   for (const it of all(items)) {
     if (!settingsOf(it) && it.id !== id) continue;
     const value = Math.max(0, round2(figureOf(it, worked, todayIso)));
-    out[it.id] = { ...it, a: value, d: todayIso, w: withAt(it, nowIso), t: laterThan(it.t, nowIso) };
+    out[it.id] = { ...it, a: value, d: todayIso, ...keptSurprise(it, value, todayIso), w: withAt(it, nowIso), t: laterThan(it.t, nowIso) };
   }
   return setSettings(out, id, s ? { ...s, at: nowIso } : null, nowIso);
 }
@@ -361,6 +372,10 @@ function growth(items: Goals, from: string, todayIso: string): { markets: number
   }
   return { markets, interest };
 }
+
+/** Whether a market value has not been checked in since `from` (one only set up since then has not been either): how far it moved is not known. */
+export const marketUnchecked = (items: Goals, from: string): boolean =>
+  all(items).some((it) => settingsOf(it)?.mk === true && (it.p === null || it.d <= from));
 
 /**
  * Why net worth moved since `from`: what was saved (money received less what you spent), markets (how far market values moved at the

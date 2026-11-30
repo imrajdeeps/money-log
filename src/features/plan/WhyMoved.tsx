@@ -4,7 +4,7 @@ import { dayBeforeMonth, whyItMoved } from '../../core/accounts.ts';
 import type { WhyMoved as Why } from '../../core/accounts.ts';
 import { shortDate } from '../../core/format.ts';
 import { fmtINR } from '../../core/logic.ts';
-import { signed } from './accountText.ts';
+import { signed, whyShares } from './accountText.ts';
 import type { WorthView } from './useWorth.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
@@ -17,13 +17,6 @@ export function useWhy(view: WorthView): Why {
   const app = useApp();
   const from = dayBeforeMonth(view.today);
   return useMemo(() => whyItMoved(app.goals, view.entries, app.me, view.summary.net, from, view.today), [app.goals, view.entries, app.me, view.summary.net, from, view.today]);
-}
-
-/** "91% from what you saved, 8% markets, 1% everything else", of the parts that raised it. */
-function shares(w: Why): string {
-  const parts = [{ n: tr('from what you saved'), v: w.saved }, { n: tr('markets'), v: w.markets }, { n: tr('interest'), v: w.interest }, { n: tr('everything else'), v: w.other }].filter((p) => p.v > 0);
-  const total = parts.reduce((s, p) => s + p.v, 0);
-  return total > 0 ? parts.map((p) => `${Math.round((p.v / total) * 100)}% ${p.n}`).join(', ') : '';
 }
 
 export function WhyRows({ w }: Readonly<{ w: Why }>) {
@@ -48,7 +41,7 @@ export function WhyRows({ w }: Readonly<{ w: Why }>) {
 export function WhyMoved({ view, onDone }: Readonly<{ view: WorthView; onDone: () => void }>) {
   const w = useWhy(view);
   const start = `${view.today.slice(0, 7)}-01`;
-  const split = shares(w);
+  const split = whyShares(w);
   return (
     <section className="flex flex-col gap-3 bg-card border border-line rounded-card p-4" aria-label={tr('Why your net worth moved')}>
       <div className="flex flex-col gap-0.5">

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_SETTINGS, applyCheckIn, cashMoves, changeAccount, dayBeforeMonth, startAccounts, checkInAsks, interestOn, isWorkedOut, lastCheckIn, setSettings, settingsField, settingsOf, whyItMoved, workAccounts, workedForYou } from '../../src/core/accounts.ts';
+import { NO_SETTINGS, applyCheckIn, cashMoves, changeAccount, dayBeforeMonth, startAccounts, checkInAsks, interestOn, isWorkedOut, lastCheckIn, marketUnchecked, setSettings, settingsField, settingsOf, whyItMoved, workAccounts, workedForYou } from '../../src/core/accounts.ts';
 import type { AccountSettings } from '../../src/core/accounts.ts';
 import { addNetUpdate } from '../../src/core/goals.ts';
 import type { Goals, WorthItem } from '../../src/core/goals.ts';
@@ -11,6 +11,7 @@ import { checkInDay, chosenFeatures, setCheckInDay, setFeature } from '../../src
 import { makeEntry } from '../../src/core/logic.ts';
 import type { Entry, NewEntryInput } from '../../src/core/logic.ts';
 import { worthSummary } from '../../src/core/worth.ts';
+import { whyShares } from '../../src/features/plan/accountText.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ME = U(900);
@@ -232,4 +233,65 @@ test('the worked-out figure is kept in the history at most once a week, and a ch
   const same = recordWorked(h.items, 135, '2026-12-11', NOW);
   assert.deepEqual(netUpdates(same).slice(0, 1).map((u) => [u.d, u.a, u.s]), [['2026-12-11', 135, 'c']], 'today\'s check-in is updated in place');
   assert.equal(recordWorked(same, 135, '2026-12-11', NOW), same, 'nothing to change');
+});
+
+test('a market value is unchecked until a check-in this month, the month it was set up included; other accounts never are', () => {
+  const NOV = '2026-11-30'; // the day before the month
+  const started = startAccounts(goals(), { [MF]: 210000, [BANK]: 150000 }, TODAY, NOW);
+  assert.equal(marketUnchecked(started, NOV), true, 'set up this month: how far it moved is not known yet');
+  assert.equal(marketUnchecked(goals(), NOV), true, 'last given in an earlier month');
+  const checked = applyCheckIn(started, { [MF]: 212000 }, workAccounts(started, [], ME, '2026-12-10'), '2026-12-10', '2026-12-10T10:00:00.000Z');
+  assert.equal(marketUnchecked(checked, NOV), false);
+  const same = applyCheckIn(started, { [MF]: 210000 }, workAccounts(started, [], ME, '2026-12-10'), '2026-12-10', '2026-12-10T10:00:00.000Z');
+  assert.equal(marketUnchecked(same, NOV), false, 'checked and found unchanged is checked');
+  assert.equal(marketUnchecked(checked, '2026-12-31'), true, 'a new month starts unchecked');
+  const { [MF]: _mf, ...noMarket } = goals();
+  assert.equal(marketUnchecked(noMarket, NOV), false, 'a bank, a card or a deposit is not asked');
+  assert.equal(marketUnchecked({ ...noMarket, [MF]: { ...(goals()[MF] as WorthItem), x: 1 } }, NOV), false, 'a removed one');
+  assert.equal(marketUnchecked({}, NOV), false);
+});
+
+test('confirming accounts by changing one is not a market move: an earlier figure is dropped, this month\'s check-in is kept', () => {
+  const from = '2026-11-30';
+  const change = (g: Goals, day: string, e: Entry[] = []) => changeAccount(g, BANK, { ...NO_SETTINGS, pay: ['UPI', 'Cash'], inc: true }, workAccounts(g, e, ME, day), day, `${day}T10:00:00.000Z`);
+  const markets = (g: Goals, day: string, e: Entry[] = []) => whyItMoved(g, e, ME, 0, from, day).markets;
+  // checked in on 20 November at 10,000 more than expected; only the bank's settings change in December
+  const nov = applyCheckIn(goals(), { [MF]: 210000 }, workAccounts(goals(), [], ME, '2026-11-20'), '2026-11-20', '2026-11-20T10:00:00.000Z');
+  const dec = change(nov, '2026-12-05');
+  assert.equal((dec[MF] as WorthItem).d, '2026-12-05');
+  assert.equal(markets(dec, '2026-12-05'), 0, 'November\'s move is not December\'s');
+  assert.equal(marketUnchecked(dec, from), true);
+  // the check-in after it counts from there
+  const later = applyCheckIn(dec, { [MF]: 213000 }, workAccounts(dec, [], ME, '2026-12-20'), '2026-12-20', '2026-12-20T10:00:00.000Z');
+  assert.equal(markets(later, '2026-12-20'), 3000);
+  // checked in this month: its surprise stays, with the money put in since on top of both figures
+  const sip = [pay({ amount: 5000, category: 'SIP', date: '2026-12-08' })];
+  const first = applyCheckIn(nov, { [MF]: 214000 }, workAccounts(nov, sip, ME, '2026-12-02'), '2026-12-02', '2026-12-02T10:00:00.000Z');
+  assert.equal(markets(first, '2026-12-02', sip), 4000);
+  const kept = change(first, '2026-12-10', sip);
+  assert.equal((kept[MF] as WorthItem).a, 219000);
+  assert.equal(markets(kept, '2026-12-10', sip), 4000, 'neither lost nor added again');
+  assert.equal(marketUnchecked(kept, from), false);
+  const second = applyCheckIn(kept, { [MF]: 220000 }, workAccounts(kept, sip, ME, '2026-12-15'), '2026-12-15', '2026-12-15T10:00:00.000Z');
+  assert.equal(markets(second, '2026-12-15', sip), 5000, 'and the next surprise adds to it');
+});
+
+test('an item kept by hand and set up from its page starts fresh: the difference from an old typed value is not a market move', () => {
+  const hand: Goals = { ...goals(), [MF]: { ...item(MF, 'Mutual funds', 'a', 'invest', 250000), p: 200000, pd: '2026-09-01' } };
+  const up = changeAccount(hand, MF, { ...NO_SETTINGS, mk: true }, workAccounts(hand, [], ME, TODAY), TODAY, NOW);
+  const mf = up[MF] as WorthItem;
+  assert.deepEqual([mf.a, mf.d, mf.p, mf.pd], [250000, TODAY, null, '']);
+  assert.equal(whyItMoved(up, [], ME, 0, '2026-11-30', TODAY).markets, 0);
+  assert.equal(marketUnchecked(up, '2026-11-30'), true);
+});
+
+test('the shares of what raised net worth add up to 100 and leave out what lowered it', () => {
+  const w = (saved: number, markets = 0, interest = 0, other = 0) => whyShares({ saved, markets, interest, other });
+  assert.equal(w(113600), '100% from what you saved');
+  assert.equal(w(90000, 8000, 0, 2000), '90% from what you saved, 8% markets, 2% everything else');
+  assert.equal(w(90000, -8000, 10000), '90% from what you saved, 10% interest', 'a fall in the markets is not a share');
+  assert.equal(w(-500, 1000), '100% markets');
+  assert.equal(w(1, 1, 1), '34% from what you saved, 33% markets, 33% interest', 'rounded so that they add up');
+  assert.equal(w(0), '');
+  assert.equal(w(-100, -5, 0, -2), '');
 });
