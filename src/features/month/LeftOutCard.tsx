@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { leftKept, shareSwitches, sharesFrom } from '../../data/phonePrefs.ts';
-import { countFrom, leftKey, leftOut, leftOutText, twinText } from '../../core/groupShares.ts';
+import { countFrom, leftKey, leftOut, leftOutText, moreText, twinText, withCounted, withoutCounted } from '../../core/groupShares.ts';
 import type { LeftOut } from '../../core/groupShares.ts';
 import { shortDate } from '../../core/format.ts';
 import { catKey, isoDate } from '../../core/logic.ts';
@@ -15,14 +15,16 @@ import { tr } from '../../core/i18n.ts';
 function Ask({ l }: Readonly<{ l: LeftOut }>) {
   const app = useApp();
   const textId = useId();
-  const choice = countFrom(isoDate());
+  const today = isoDate();
+  const day = shortDate(countFrom(today).from);
   const back = () => app.toast(tr('Back as it was.'));
   const count = () => {
     const before = shareSwitches.load()[l.id];
-    shareSwitches.save({ ...shareSwitches.load(), [l.id]: choice });
-    app.toast(tr('{0} counts from {1}', l.name, shortDate(choice.from)), { label: tr('Undo'), run: () => {
-      const { [l.id]: now, ...rest } = shareSwitches.load();
-      if (now !== undefined && now.on === choice.on && now.from === choice.from) { shareSwitches.save(before ? { ...rest, [l.id]: before } : rest); back(); } // not over a later choice
+    shareSwitches.save(withCounted(shareSwitches.load(), l.id, today));
+    app.toast(tr('{0} counts from {1}', l.name, day), { label: tr('Undo'), run: () => {
+      const now = shareSwitches.load();
+      const undone = withoutCounted(now, l.id, today, before);
+      if (undone !== now) { shareSwitches.save(undone); back(); } // a later choice stays
     } });
   };
   const leave = () => {
@@ -32,9 +34,9 @@ function Ask({ l }: Readonly<{ l: LeftOut }>) {
   };
   return (
     <div role="note" className="bg-warn-bg rounded-xl p-3 flex flex-col gap-2.5">
-      <span id={textId} className="text-[14px] leading-5 text-ink">{leftOutText(l)}{l.twin && <> {twinText(l.twin)}</>}</span>
+      <span id={textId} className="text-[14px] leading-5 text-ink">{[leftOutText(l), moreText(l, today), twinText(l)].filter(Boolean).join(' ')}</span>
       <div className="flex gap-2 flex-wrap">
-        <button type="button" aria-describedby={textId} className={ui.btn(l.twin ? 'outline' : 'solid', 'none', 'min-h-11 px-4 text-[15px]')} onClick={count}>{tr('Count it from {0}', shortDate(choice.from))}</button>
+        <button type="button" aria-describedby={textId} className={ui.btn(l.twin ? 'outline' : 'solid', 'none', 'min-h-11 px-4 text-[15px]')} onClick={count}>{tr('Count it from {0}', day)}</button>
         <button type="button" aria-describedby={textId} className={ui.btn(l.twin ? 'solid' : 'outline', 'none', 'min-h-11 px-4 text-[15px]')} onClick={leave}>{tr('Leave it out')}</button>
       </div>
     </div>

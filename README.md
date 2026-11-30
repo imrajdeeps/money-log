@@ -158,10 +158,10 @@ everything else in one go, and is safe to repeat.)
 ## What the Month page leaves out (version 2.3.9)
 No SQL, no new package. An expense a friend added counts in your Month only while its group's *In my month* is on, from the day it counts from, and that is each device's own choice. When it was off, or started later, nothing said so: a logged rent was simply missing.
 
-- **Month says what it leaves out:** which expense (and how many more), in which group, your share, and why. For this month or a later one it asks: *Count it from 1 Dec* (the 1st of this month) or *Leave it out*, both with Undo. Once left out, for a month that is over, and for a family or a trip that is off as it starts, it is one line, with *Change* to the group's settings.
+- **Month says what it leaves out:** which expense (and how many more), in which group, your share, and why. For this month or a later one it asks: *Count it from 1 Dec* (the 1st of this month) or *Leave it out*, both with Undo. Once left out (for every month, while the group stays as it is), for a month that is over, and for a family or a trip that is off as it starts, it is one line, with *Change* to the group's settings.
 - **What is left out is exactly what is not counted:** one rule decides both. A share added by hand counts, so it is not in it.
-- **It can only add:** *Count it* never takes out what was counted before, and no other month or device changes by itself.
-- **Already logged by yourself?** When a payment of your own in that month has the same category and figure, the note says so, and *Leave it out* is the button it offers first.
+- **It can only add:** *Count it* counts everything in that group from the 1st of this month, on this device. It never takes out what was counted before, and an earlier month never changes. When it brings in more than the note names, the note says so.
+- **Already logged by yourself?** When a payment of your own with the same category and figure is in the same month, or within a week, as something *Count it* would bring in, the note names both, and *Leave it out* is the button it offers first. A different category or figure is not noticed.
 - With Month narrowed to one group of categories, only what belongs there is said.
 - **Not covered:** the Overview does not say it (its total is the same as Month's); the switch is still each device's own, so each device is asked. Making it follow the account was tried and left out: one device's answer would have taken past months out of another's.
 - **Checks:** `npm run check`, `npm test` (new tests for what is left out, when it asks, the look-alike and the words).
