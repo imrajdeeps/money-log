@@ -308,6 +308,18 @@ export function checkInAsks(items: Goals, worked: Readonly<Record<string, Worked
   return asks.sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name));
 }
 
+/**
+ * What is dated today but was recorded before today (2.3.7): already in today's worked-out figures, though it may not have happened yet. The
+ * check-in names it, so a salary still to land is not taken for money that went out unlogged.
+ */
+export function recordedAhead(entries: readonly Entry[], settlements: readonly Settlement[], me: string | null, todayIso: string): { label: string; amount: number }[] {
+  const before = (at: string) => isoDate(new Date(parseTs(at))) < todayIso;
+  const own = entries.filter((e) => e.entry_date === todayIso && before(e.created_at) && paidByMe(e, me)).map((e) => ({ label: e.note ? e.note.split(' · ')[0]! : e.category, amount: e.amount }));
+  const paid = settlements.filter((s) => !s.deleted_at && s.settle_date === todayIso && before(s.created_at) && me !== null && (s.from_user === me || s.to_user === me))
+    .map((s) => ({ label: s.to_user === me ? tr('Paid back to you') : tr('You paid back'), amount: s.amount }));
+  return [...own, ...paid];
+}
+
 /** The accounts worked out for you at a check-in (deposits, cards, anything not asked), with their figure. */
 export function workedForYou(items: Goals, worked: Readonly<Record<string, Worked>>, todayIso: string): { id: string; name: string; side: WorthItem['s']; value: number }[] {
   const asked = new Set(checkInAsks(items, worked, todayIso).map((a) => a.id));

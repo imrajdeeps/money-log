@@ -128,7 +128,7 @@ export function CashFlowTile({ flow, notYet, open, openAddIncome }: Readonly<{ f
       <p className={`${hs.statNum} ${left < 0 ? 'text-bad' : ''}`}>{fmtINR(left)}</p>
       <p className={hs.note}>{left >= 0 ? tr('left this month') : tr('more out than in this month')}</p>
       <p className={hs.toneLine(left >= 0 ? 'good' : 'bad')}>{tr('{0} in · {1} out', fmtINR(flow.income), fmtINR(flow.out))}</p>
-      {notYet > 0 && <p className={hs.note}>{tr('{0} of it not received yet', fmtINR(notYet))}</p>}
+      {notYet > 0 && <p className={hs.note}>{tr('{0} of the income not received yet', fmtINR(notYet))}</p>}
     </BentoCard>
   );
 }

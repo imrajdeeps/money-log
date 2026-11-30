@@ -24,7 +24,7 @@ export function CashFlowScreen({ onAdd }: Readonly<{ onAdd: () => void }>) {
   const saves = useMemo(() => monthlyTotals(budgetEntries(spend, app.me), groupOf, months).map((t) => t.saved), [spend, app.me, groupOf, months]);
   const rows = series.map((p, i) => ({ ...p, outAll: p.out + (saves[i] ?? 0), left: p.income - p.out - (saves[i] ?? 0) }));
   const left = flow.left - flow.saved;
-  const upcoming = useMemo(() => upcomingText(upcomingFlow(spend, app.me, today)), [spend, app.me, today]); // recorded, but its day has not come
+  const upcoming = useMemo(() => upcomingText(upcomingFlow(spend, app.me, groupOf, today)), [spend, app.me, groupOf, today]); // recorded, but its day has not come
   const empty = flow.income === 0 && flow.out === 0 && flow.saved === 0;
   const top = Math.max(1, ...rows.flatMap((r) => [r.income, r.outAll]));
   const h = (v: number) => `${Math.max(v > 0 ? 3 : 0, Math.round((v / top) * 100))}%`;

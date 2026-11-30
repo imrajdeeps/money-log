@@ -25,7 +25,7 @@ export function dayBefore(iso: string): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 }
 
-/** Under the date, when a later day is picked: from when the expense counts. Null for today or an earlier day. */
+/** Under the date, when a later day is picked: from when the payment, or the money received, counts. Null for today or an earlier day. */
 export function upcomingNote(date: string | null, today: string, shared: boolean): string | null {
   if (date === null || date <= today) return null;
   const month = monthLabel(monthOf(date));

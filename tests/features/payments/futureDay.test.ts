@@ -13,7 +13,7 @@ import { standOf } from '../../../src/core/recurring.ts';
 import type { PlanData } from '../../../src/core/logic.ts';
 import type { Settlement } from '../../../src/core/groups.ts';
 import { cashFlow, upcomingFlow, upcomingText } from '../../../src/core/income.ts';
-import { NO_SETTINGS, cashMoves, settingsField, whyItMoved, workAccounts } from '../../../src/core/accounts.ts';
+import { NO_SETTINGS, cashMoves, recordedAhead, settingsField, whyItMoved, workAccounts } from '../../../src/core/accounts.ts';
 import type { Goals, WorthItem } from '../../../src/core/goals.ts';
 
 const TODAY = '2026-11-30';
@@ -178,12 +178,26 @@ test('a salary for a later day: in its month\'s cash flow at once, in no total o
 test('the cash flow says what of it is still to come, this month and later', () => {
   const inc = (date: string, amount: number, over: Partial<Entry> = {}) => pay(date, amount, { kind: 'in', category: 'Salary', method: null, ...over });
   const D = '2026-12-10';
-  const list = [inc('2026-12-01', 1), inc(D, 2), inc('2026-12-11', 100), inc('2026-12-31', 50), inc('2027-01-01', 700), inc('2027-03-01', 70), pay('2026-12-09', 3), pay('2026-12-20', 40), pay('2027-01-05', 9), inc('2026-12-25', 999, { deleted_at: '2026-11-30T10:00:00.000Z' })];
-  assert.deepEqual(upcomingFlow(list, ME, D), { in: 150, out: 40, laterIn: 770 });
-  assert.deepEqual(upcomingFlow([], ME, D), { in: 0, out: 0, laterIn: 0 });
+  const groupOf = (c: string) => (c === 'SIP' ? 'Saving' as const : 'Spending' as const);
+  const list = [inc('2026-12-01', 1), inc(D, 2), inc('2026-12-11', 100), inc('2026-12-31', 50), inc('2027-01-01', 700), inc('2027-03-01', 70), pay('2026-12-09', 3), pay('2026-12-20', 40), pay('2027-01-05', 9), pay('2026-12-21', 5000, { category: 'SIP' }), pay('2026-12-22', 9000, { owner_id: RAVI }), inc('2026-12-22', 9000, { owner_id: RAVI }), inc('2026-12-25', 999, { deleted_at: '2026-11-30T10:00:00.000Z' })];
+  assert.deepEqual(upcomingFlow(list, ME, groupOf, D), { in: 150, out: 40, laterIn: 770 });
+  assert.deepEqual(upcomingFlow([], ME, groupOf, D), { in: 0, out: 0, laterIn: 0 });
   assert.equal(upcomingText({ in: 0, out: 0, laterIn: 0 }), null);
-  assert.equal(upcomingText({ in: 150, out: 40, laterIn: 770 }), '₹150 of what came in and ₹40 of what went out is upcoming. ₹770 more is recorded for later months.');
+  assert.equal(upcomingText({ in: 150, out: 40, laterIn: 770 }), '₹150 of what came in and ₹40 of what went out is upcoming. ₹770 to come in is recorded for later months.');
   assert.equal(upcomingText({ in: 150, out: 0, laterIn: 0 }), '₹150 of what came in is upcoming.');
   assert.equal(upcomingText({ in: 0, out: 40, laterIn: 0 }), '₹40 of what went out is upcoming.');
-  assert.equal(upcomingText({ in: 0, out: 0, laterIn: 770 }), '₹770 more is recorded for later months.');
+  assert.equal(upcomingText({ in: 0, out: 0, laterIn: 770 }), '₹770 to come in is recorded for later months.');
 });
+
+test('the check-in names what is dated today but was recorded before today, and nothing else', () => {
+  const D = '2026-12-01';
+  const early = { created_at: '2026-11-29T10:00:00.000Z' };
+  const today = { created_at: '2026-12-01T12:00:00.000Z' };
+  const salary = pay(D, 50000, { kind: 'in', category: 'Salary', method: null, ...early });
+  const rent = pay(D, 1000, { group_id: G, paid_by: ME, shares: { [ME]: 600, [RAVI]: 400 }, note: 'Rent · flat', ...early });
+  const list = [salary, rent, pay(D, 5, today), pay('2026-11-30', 6, early), pay('2026-12-02', 7, early), pay(D, 8, { ...early, deleted_at: T9 }), pay(D, 9, { ...early, group_id: G, paid_by: RAVI, shares: { [ME]: 9 } }), pay(D, 10, { ...early, share_of: U(5) })];
+  const st = [{ ...paid(D), ...early }, { ...paid(D, RAVI, ME, 70), ...early }, { ...paid('2026-12-02'), ...early }, { ...paid(D, ME, RAVI, 1), ...today }, { ...paid(D, RAVI, U(7), 2), ...early }, { ...paid(D, ME, RAVI, 3), ...early, deleted_at: T9 }];
+  assert.deepEqual(recordedAhead(list, st, ME, D), [{ label: 'Salary', amount: 50000 }, { label: 'Rent', amount: 1000 }, { label: 'You paid back', amount: 400 }, { label: 'Paid back to you', amount: 70 }]);
+  assert.deepEqual(recordedAhead([], [], ME, D), []);
+});
+const T9 = '2026-11-30T10:00:00.000Z';

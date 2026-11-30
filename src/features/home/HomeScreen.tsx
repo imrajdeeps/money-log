@@ -62,7 +62,7 @@ export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome,
   const couples = useMemo(() => coupleTiles(app.groups, app.members, app.groupEntries, app.settlements, app.me), [app.groups, app.members, app.groupEntries, app.settlements, app.me]);
   const goalTile = useMemo(() => nearestGoal(app.goals, budgetEntries(spend, app.me), today), [app.goals, spend, app.me, today]);
 
-  const upcoming = useMemo(() => upcomingFlow(spend, app.me, today), [spend, app.me, today]);
+  const upcoming = useMemo(() => upcomingFlow(spend, app.me, groupLookup(app.categories), today), [spend, app.me, app.categories, today]);
   const flow = useMemo(() => cashFlow(spend, app.me, groupLookup(app.categories), month), [spend, app.me, app.categories, month]);
 
   // Getting started (fewer than five payments logged): tiles that would only show an empty invitation stay out of the way. They come

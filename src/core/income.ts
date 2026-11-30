@@ -117,18 +117,18 @@ export const biggestOutflows = (entries: readonly Entry[], me: string | null, gr
   biggestPayments(budgetEntries([...entries], me), groupOf, month, n);
 
 /**
- * What is recorded for a day that has not come yet (2.3.7): in and out (savings with it) later this month, and what will come in in later
+ * What is recorded for a day that has not come yet (2.3.7): in and out (savings left out, as in the cash flow) later this month, and what will come in in later
  * months. The cash flow counts this month's at once, so it says how much of it is not here yet.
  */
 export interface UpcomingFlow { in: number; out: number; laterIn: number }
-export function upcomingFlow(entries: readonly Entry[], me: string | null, todayIso: string): UpcomingFlow {
+export function upcomingFlow(entries: readonly Entry[], me: string | null, groupOf: GroupOf, todayIso: string): UpcomingFlow {
   const month = monthOf(todayIso);
   const sum = (list: readonly Entry[]) => round2(list.reduce((a, e) => a + e.amount, 0));
   const income = incomeEntries(entries, me).filter((e) => e.entry_date > todayIso);
   const here = (e: Entry) => monthOf(e.entry_date) === month;
   return {
     in: sum(income.filter(here)),
-    out: sum(budgetEntries([...entries], me).filter((e) => e.entry_date > todayIso && here(e))),
+    out: sum(budgetEntries([...entries], me).filter((e) => e.entry_date > todayIso && here(e) && groupOf(e.category) !== 'Saving')),
     laterIn: sum(income.filter((e) => !here(e))),
   };
 }
@@ -139,7 +139,7 @@ export function upcomingText(u: UpcomingFlow): string | null {
     u.in > 0 && u.out > 0 ? tr('{0} of what came in and {1} of what went out is upcoming.', fmtINR(u.in), fmtINR(u.out)) : '',
     u.in > 0 && u.out === 0 ? tr('{0} of what came in is upcoming.', fmtINR(u.in)) : '',
     u.in === 0 && u.out > 0 ? tr('{0} of what went out is upcoming.', fmtINR(u.out)) : '',
-    u.laterIn > 0 ? tr('{0} more is recorded for later months.', fmtINR(u.laterIn)) : '',
+    u.laterIn > 0 ? tr('{0} to come in is recorded for later months.', fmtINR(u.laterIn)) : '',
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' ') : null;
 }
