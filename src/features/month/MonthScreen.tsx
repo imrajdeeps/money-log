@@ -7,6 +7,7 @@ import { monthLabel } from '../../core/format.ts';
 import { BudgetLine as Line } from '../../ui/BudgetLine.tsx';
 import { budgetText } from '../../ui/budgetMeter.ts';
 import { StaleSharesCard } from '../payments/index.ts';
+import { LeftOutCard } from './LeftOutCard.tsx';
 import { BudgetsDialog } from './BudgetsDialog.tsx';
 import { CategoryActions } from './CategoryActions.tsx';
 import { planForMonth } from '../../core/categories.ts';
@@ -92,7 +93,7 @@ const LINK_TILE = 'flex justify-between items-center min-h-[52px] p-3.5 bg-card 
 
 // group: show only that group's categories (a tile on the Overview was tapped); onGroup() shows them all again. month: the one in the
 // address, none for this month (2.3.6: a refresh stays on it).
-export function MonthScreen({ group, month: chosen, onGroup, onMonth, onAddExpense, onInsights, onCashFlow }: Readonly<{ group?: Group; month?: string; onGroup: (g?: Group) => void; onMonth: (m?: string) => void; onAddExpense: (category: string) => void; onInsights: () => void; onCashFlow: () => void }>) {
+export function MonthScreen({ group, month: chosen, onGroup, onMonth, onAddExpense, onInsights, onCashFlow, onGroupSettings }: Readonly<{ group?: Group; month?: string; onGroup: (g?: Group) => void; onMonth: (m?: string) => void; onAddExpense: (category: string) => void; onInsights: () => void; onCashFlow: () => void; onGroupSettings: (id: string) => void }>) {
   const app = useApp();
   const current = monthOf(isoDate());
   const month = chosen ?? current;
@@ -136,6 +137,7 @@ export function MonthScreen({ group, month: chosen, onGroup, onMonth, onAddExpen
       </div>
 
       <StaleSharesCard month={month} />
+      <LeftOutCard month={month} group={group} onGroup={onGroupSettings} />
 
       <GroupTiles s={s} group={group} over={monthIsOver} onGroup={onGroup} />
 

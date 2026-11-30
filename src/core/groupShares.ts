@@ -4,7 +4,7 @@
 // past month changes by itself. The rule that keeps it honest: an expense you already added a share of by hand is never counted twice.
 // Pure: no DOM, no storage.
 import { monthLabel, shortDate } from './format.ts';
-import { fmtINR, isIncome, monthOf, myShare, parseTs } from './logic.ts';
+import { catKey, fmtINR, isIncome, monthOf, myShare, parseTs, round2 } from './logic.ts';
 import type { Entry, NewEntryInput } from './logic.ts';
 import type { Group } from './groups.ts';
 import type { GroupKind } from './groupKinds.ts';
@@ -47,6 +47,15 @@ export function cleanShareSwitches(v: unknown): ShareSwitches {
   return out;
 }
 
+// What a friend added that you share in, with your share, unless you already added it by hand.
+function friendShares(groupEntries: readonly Entry[], mine: readonly Entry[], me: string): { e: Entry; share: number }[] {
+  const added = new Set(mine.filter((e) => e.share_of && !e.deleted_at).map((e) => e.share_of));
+  return groupEntries
+    .filter((e) => e.group_id && !e.deleted_at && e.owner_id !== me && e.owner_id !== null && !added.has(e.id))
+    .map((e) => ({ e, share: myShare(e, me) }))
+    .filter((x) => x.share > 0);
+}
+
 /**
  * The extra budget entries: for each shared expense that someone else made, dated on or after the day counting started for its group, your
  * share as a private payment of your own (`share:<id>`), unless you already added it by hand (an entry of yours with share_of that id).
@@ -59,17 +68,65 @@ export function shareEntries(
   const from = new Map<string, string>();
   for (const g of groups) { const f = shareFrom(g, sw, defaultFrom); if (f !== null) from.set(g.id, f); }
   if (from.size === 0) return [];
-  const added = new Set(mine.filter((e) => e.share_of && !e.deleted_at).map((e) => e.share_of));
   const out: Entry[] = [];
-  for (const e of groupEntries) {
-    const start = e.group_id ? from.get(e.group_id) : undefined;
-    if (e.deleted_at || start === undefined || e.entry_date < start || e.owner_id === me || e.owner_id === null || added.has(e.id)) continue;
-    const a = myShare(e, me);
-    if (a <= 0) continue;
+  for (const { e, share: a } of friendShares(groupEntries, mine, me)) {
+    const start = from.get(e.group_id!);
+    if (start === undefined || e.entry_date < start) continue;
     out.push({ ...e, id: `share:${e.id}`, owner_id: me, group_id: null, paid_by: null, shares: null, amount: a, share_of: e.id, kind: 'out' });
   }
   return out;
 }
+
+// ---------------------------------------------------------------- what Month leaves out (2.3.9)
+/**
+ * Your share of what friends added in a group in a month, that is not in your Month: the group does not count (from null), or counts only
+ * from a later day. ask: Month asks whether to count it; otherwise it only says so (a month that is over, a family or a trip that is off as
+ * it starts, and what was left out on purpose). twin: a payment of your own that looks like one of them, so it may be in already.
+ */
+export interface LeftOut { id: string; name: string; what: string; amount: number; count: number; from: string | null; ask: boolean; twin: Entry | null }
+
+/** What "Leave it out" remembers: the group with how it counts, so a later change of that is asked about again. */
+export const leftKey = (id: string, from: string | null): string => `${id}|${from ?? 'off'}`;
+
+export interface LeftOutInput {
+  groupEntries: readonly Entry[]; mine: readonly Entry[]; groups: readonly Pick<Group, 'id' | 'kind' | 'name'>[]; sw: ShareSwitches;
+  me: string | null; defaultFrom: string; month: string; today: string; kept: readonly string[]; shown?: (category: string) => boolean;
+}
+
+// A payment of your own, not a share of anything, of the same month, category and figure.
+const twinOf = (e: Entry, share: number, mine: readonly Entry[]): Entry | undefined =>
+  mine.find((m) => !m.deleted_at && !m.group_id && !m.share_of && !isIncome(m) && m.amount === share && monthOf(m.entry_date) === monthOf(e.entry_date) && catKey(m.category) === catKey(e.category));
+
+/** shown: only the categories the page shows (it can be narrowed to one group of categories). */
+export function leftOut(o: LeftOutInput): LeftOut[] {
+  if (!o.me) return [];
+  const shown = o.shown ?? (() => true);
+  const shares = friendShares(o.groupEntries, o.mine, o.me).filter(({ e }) => monthOf(e.entry_date) === o.month && shown(e.category));
+  return o.groups.flatMap((g) => {
+    const from = shareFrom(g, o.sw, o.defaultFrom);
+    const list = shares.filter(({ e }) => e.group_id === g.id && (from === null || e.entry_date < from));
+    if (list.length === 0) return [];
+    const settled = o.kept.includes(leftKey(g.id, from)) || (from === null && !countsByDefault(g.kind));
+    const twin = list.map((x) => twinOf(x.e, x.share, o.mine)).find((m) => m !== undefined) ?? null;
+    const amount = round2(list.reduce((n, x) => n + x.share, 0));
+    return [{ id: g.id, name: g.name, what: shareName(list[0]!.e), amount, count: list.length, from, ask: !settled && o.month >= monthOf(o.today), twin }];
+  });
+}
+
+/** The choice "Count it" makes: on, from the start of this month. Whatever was counted before still is: it was off, or started later. */
+export const countFrom = (today: string): ShareChoice => ({ on: true, from: monthStart(today) });
+
+/** In words: what friends added is not in this month, how much of it is yours, and why. */
+export function leftOutText(l: LeftOut): string {
+  const what = l.count === 1 ? l.what : tr('{0} and {1} more', l.what, l.count - 1);
+  return l.from === null
+    ? tr('{0} in {1} is not counted here (your share: {2}). In my month is off for this group on this device.', what, l.name, fmtINR(l.amount))
+    : tr('{0} in {1} is not counted here (your share: {2}). On this device the group counts from {3}.', what, l.name, fmtINR(l.amount), shortDate(l.from));
+}
+
+/** When you seem to have logged it yourself already: counting it would count it twice. */
+export const twinText = (m: Entry): string =>
+  tr('You have a payment of your own like it: {0} {1}, {2}. If it is the same one, leave this out, or it counts twice.', m.note.split(' · ')[0] || m.category, fmtINR(m.amount), shortDate(m.entry_date));
 
 // ---------------------------------------------------------------- a share added by hand whose expense changed since (2.3.5)
 /**

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanShareSwitches, countsByDefault, countsShare, fromChoice, keptKey, monthStart, shareEntries, shareFix, shareFrom, staleShares, staleText } from '../../src/core/groupShares.ts';
-import type { StaleShare } from '../../src/core/groupShares.ts';
+import { cleanShareSwitches, countFrom, countsByDefault, countsShare, fromChoice, keptKey, leftKey, leftOut, leftOutText, monthStart, shareEntries, shareFix, shareFrom, staleShares, staleText, twinText } from '../../src/core/groupShares.ts';
+import type { LeftOutInput, ShareSwitches, StaleShare } from '../../src/core/groupShares.ts';
 import { shortDate } from '../../src/core/format.ts';
 import { editEntry, restoreEntry } from '../../src/core/logic.ts';
 import { budgetEntries, makeEntry } from '../../src/core/logic.ts';
@@ -167,4 +167,69 @@ test('only an expense changed after the share was added is looked at: what you c
   assert.deepEqual(found(rentOf({ entry_date: '2026-12-01' }), handShare({ kind: 'in' })), []);
   assert.equal(found(rentOf({ ...asMade, deleted_at: T5 }))[0]?.gone, true, 'a deletion is always said, also from a phone whose clock is behind');
   assert.equal(found(rentOf({ ...asMade, shares: { [PRIYA]: 9000 } }))[0]?.gone, true);
+});
+
+// ---- what Month leaves out (2.3.9)
+const FAM = '00000000-0000-4000-8000-0000000000c3';
+const named = [{ id: FLAT, kind: 'flatmates' as const, name: 'Flat' }, { id: TRIP, kind: 'trip' as const, name: 'Hills' }, { id: FAM, kind: 'family' as const, name: 'Home' }];
+const flatRent = (id: string, day: string, group = FLAT, over: Partial<Entry> = {}) => shared(id, PRIYA, group, 15000, { [ME]: 9000, [PRIYA]: 6000 }, { entry_date: day, note: 'Room rent', ...over });
+const omitted = (groupEntries: Entry[], o: Partial<LeftOutInput> = {}) =>
+  leftOut({ groupEntries, mine: [], groups: named, sw: {}, me: ME, defaultFrom: '2026-11-20', month: '2026-12', today: '2026-12-01', kept: [], ...o });
+const SWITCHED_OFF: ShareSwitches = { [FLAT]: { on: false, from: '2026-11-25' } };
+const ownPay = (over: Partial<Entry> = {}): Entry => ({ ...makeEntry({ amount: 9000, category: 'rent', date: '2026-12-03', method: null, note: '' }, '2026-12-03T10:00:00.000Z'), owner_id: ME, ...over });
+
+test('what is left out is exactly what is not counted, whatever the choices', () => {
+  const list = [flatRent('r1', '2026-12-01'), flatRent('r2', '2026-12-09'), flatRent('t1', '2026-12-05', TRIP), flatRent('old', '2026-11-30'), flatRent('gone', '2026-12-01', FLAT, { deleted_at: '2026-12-02T10:00:00.000Z' }),
+    flatRent('nobody', '2026-12-01', FLAT, { owner_id: null }), shared('mine', ME, FLAT, 100, { [ME]: 100 }, { entry_date: '2026-12-02' }), shared('none', PRIYA, FLAT, 100, { [PRIYA]: 100 }, { entry_date: '2026-12-02' })];
+  const choices: ShareSwitches[] = [{}, SWITCHED_OFF, { [FLAT]: { on: true, from: '2026-12-05' } }, { [FLAT]: { on: true, from: '2026-12-09' } }, { [FLAT]: { on: true, from: '2026-12-01' }, [TRIP]: { on: true, from: '2026-12-01' } }];
+  for (const sw of choices) for (const defaultFrom of ['2026-11-20', '2026-12-01', '2026-12-09', '2026-12-20']) {
+    const counted = shareEntries(list, [], named, sw, ME, defaultFrom).filter((e) => e.entry_date.startsWith('2026-12')).reduce((n, e) => n + e.amount, 0);
+    assert.equal(counted + omitted(list, { sw, defaultFrom }).reduce((n, l) => n + l.amount, 0), 27000, `${JSON.stringify(sw)} ${defaultFrom}`);
+  }
+  assert.deepEqual(omitted(list), [{ id: TRIP, name: 'Hills', what: 'Room rent', amount: 9000, count: 1, from: null, ask: false, twin: null }]);
+  assert.deepEqual(omitted(list, { sw: SWITCHED_OFF })[0], { id: FLAT, name: 'Flat', what: 'Room rent', amount: 18000, count: 2, from: null, ask: true, twin: null });
+  assert.deepEqual(omitted(list, { me: null }), []);
+  assert.equal(omitted(list, { sw: SWITCHED_OFF, mine: [ownPay({ share_of: 'r1' })] })[0]!.amount, 9000, 'the one added by hand is in');
+  const paise = [flatRent('p1', '2026-12-01', FLAT, { shares: { [ME]: 0.1, [PRIYA]: 1 } }), flatRent('p2', '2026-12-02', FLAT, { shares: { [ME]: 0.2, [PRIYA]: 1 } })];
+  assert.equal(omitted(paise, { sw: SWITCHED_OFF })[0]!.amount, 0.3);
+  assert.deepEqual(omitted(list, { sw: SWITCHED_OFF, shown: (c) => c !== 'Rent' }), [], 'only the categories shown');
+});
+
+test('Month asks about this month or a later one; it only says it for one that is over, one left out on purpose, a family or a trip that is off', () => {
+  const ask = (o: Partial<LeftOutInput>, list = [flatRent('r1', '2026-12-01')]) => omitted(list, o).map((l) => l.ask);
+  assert.deepEqual(ask({ sw: SWITCHED_OFF }), [true]);
+  assert.deepEqual(ask({ sw: SWITCHED_OFF, kept: [leftKey(FLAT, null)] }), [false], 'left out on purpose');
+  assert.deepEqual(ask({ sw: SWITCHED_OFF, kept: [leftKey(FLAT, '2026-12-10'), leftKey(TRIP, null)] }), [true], 'another choice, or another group, was');
+  assert.deepEqual(ask({ defaultFrom: '2026-12-10' }), [true], 'counting by default began later');
+  assert.deepEqual(ask({ defaultFrom: '2026-12-10', kept: [leftKey(FLAT, '2026-12-10')] }), [false]);
+  assert.deepEqual(ask({ sw: SWITCHED_OFF, month: '2027-01' }, [flatRent('r1', '2027-01-05')]), [true], 'a later month');
+  assert.deepEqual(ask({ sw: SWITCHED_OFF, today: '2027-01-01' }), [false], 'a month that is over');
+  const fam = [flatRent('f1', '2026-12-01', FAM)];
+  assert.deepEqual(ask({}, fam), [false], 'a family is off as it starts');
+  assert.deepEqual(ask({ sw: { [FAM]: { on: true, from: '2026-12-10' } } }, fam), [true], 'switched on from a later day');
+});
+
+test('Count it only adds: nothing that was counted before goes, in any month', () => {
+  const list = ['2026-10-01', '2026-11-01', '2026-11-25', '2026-12-01', '2026-12-09', '2027-01-01'].map((d, i) => flatRent(`e${i}`, d));
+  for (const [sw, defaultFrom] of [[SWITCHED_OFF, '2026-10-01'], [{}, '2026-12-05'], [{ [FLAT]: { on: true, from: '2026-12-05' } }, '2026-10-01']] as [ShareSwitches, string][]) {
+    const ids = (x: ShareSwitches) => shareEntries(list, [], named, x, ME, defaultFrom).map((e) => e.share_of);
+    const after = ids({ ...sw, [FLAT]: countFrom('2026-12-06') });
+    assert.ok(ids(sw).every((id) => after.includes(id)));
+    assert.deepEqual(after, ['e3', 'e4', 'e5'], 'from the 1st of this month');
+    assert.deepEqual(omitted(list, { sw: { ...sw, [FLAT]: countFrom('2026-12-06') }, defaultFrom }), []);
+  }
+});
+
+test('a payment of your own that looks like it: the same month, category and figure', () => {
+  const twin = (m: Entry) => omitted([flatRent('r0', '2026-12-02', FLAT, { category: 'Bills', shares: { [ME]: 5, [PRIYA]: 1 } }), flatRent('r1', '2026-12-01')], { sw: SWITCHED_OFF, mine: [m] })[0]!.twin;
+  assert.ok(twin(ownPay()), 'the category however it is written');
+  for (const over of [{ amount: 8999 }, { category: 'Groceries' }, { entry_date: '2026-11-30' }, { share_of: 'other' }, { group_id: FLAT }, { kind: 'in' as const }, { deleted_at: '2026-12-04T10:00:00.000Z' }]) assert.equal(twin(ownPay(over)), null, JSON.stringify(over));
+});
+
+test('the words say what is left out, how much of it is yours, and why', () => {
+  const l = { id: FLAT, name: 'Flat', what: 'Room rent', amount: 9000, count: 1, from: null, ask: true, twin: null };
+  assert.equal(leftOutText(l), 'Room rent in Flat is not counted here (your share: ₹9,000). In my month is off for this group on this device.');
+  assert.equal(leftOutText({ ...l, count: 3, from: '2026-12-10' }), `Room rent and 2 more in Flat is not counted here (your share: ₹9,000). On this device the group counts from ${shortDate('2026-12-10')}.`);
+  assert.equal(twinText(ownPay({ note: 'Rent by cash · HDFC' })), `You have a payment of your own like it: Rent by cash ₹9,000, ${shortDate('2026-12-03')}. If it is the same one, leave this out, or it counts twice.`);
+  assert.match(twinText(ownPay()), /like it: rent ₹9,000/);
 });
