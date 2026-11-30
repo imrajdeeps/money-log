@@ -770,6 +770,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     entries: own.filter((e) => !e.deleted_at),
     allEntries: own,
     groupEntries: all.filter((e) => e.group_id && !e.deleted_at),
+    deletedGroupEntries: all.filter((e) => e.group_id && e.deleted_at),
     groups, members, invites, groupRepeats, settlements, joinCode, clearJoinCode,
     dueItems, mine, categories, recurring, addRecurring, editRecurring, removeRecurring, logRecurring,
     goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions,

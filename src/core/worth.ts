@@ -247,13 +247,14 @@ export function recordWorked(items: Goals, net: number, todayIso: string, nowIso
 const weekOf = (iso: string): string => `${iso.slice(0, 7)} ${Math.floor((Number(iso.slice(8, 10)) - 1) / 7)}`;
 
 /**
- * What friends owe the person less what the person owes them, across every group (above zero: owed to them). An expense for a later day
- * counts from its day, when the money moves; before that it would raise or lower net worth with nothing paid.
+ * What friends owe the person less what the person owes them, across every group (above zero: owed to them). An expense, or a payment
+ * between you, for a later day counts from its day, when the money moves; before that it would raise or lower net worth with nothing paid.
  */
 export function groupsNet(groups: readonly Pick<Group, 'id'>[], entries: readonly Entry[], settlements: readonly Settlement[], me: string | null, todayIso: string): number {
   if (!me) return 0;
   const past = untilDay(entries, todayIso);
+  const paid = settlements.filter((s) => s.settle_date <= todayIso); // a payment recorded for a later day (2.3.6) moves the money on its day
   let paise = 0;
-  for (const g of groups) paise += groupBalances(g.id, past, [...settlements])[me] ?? 0;
+  for (const g of groups) paise += groupBalances(g.id, past, paid)[me] ?? 0;
   return fromPaise(paise);
 }

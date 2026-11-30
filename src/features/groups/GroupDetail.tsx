@@ -3,7 +3,7 @@ import { ask } from '../../ui/confirm.tsx';
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
-import { EditDialog, ExpenseDialog } from '../payments/index.ts';
+import { EditDialog, ExpenseDialog, dayProblem, latestDay } from '../payments/index.ts';
 import { shortDate } from '../../core/format.ts';
 import { activeMembers, fromPaise, groupBalances, ledger, memberName, simplifyDebts } from '../../core/groups.ts';
 import { myWhy, pairwiseDebts } from '../../core/repayments.ts';
@@ -13,7 +13,7 @@ import type { Debt, Group, Member, Settlement } from '../../core/groups.ts';
 import { coupleLine } from '../../core/couple.ts';
 import { expenseEffect } from '../../core/groupHistory.ts';
 import { kindLabel } from '../../core/groupKinds.ts';
-import { fmtINR, isValidDate, isoDate, parseAmount } from '../../core/logic.ts';
+import { fmtINR, isoDate, parseAmount } from '../../core/logic.ts';
 import type { Entry } from '../../core/logic.ts';
 import { ActivityBanner } from './ActivityBanner.tsx';
 import { DebtRow } from './DebtRow.tsx';
@@ -79,7 +79,7 @@ function LedgerRow({ it, first, me, people, nameOf, onOpen }: Readonly<{ it: Led
     return (
       <li className={ROW}>
         {day(s.settle_date)}
-        <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold truncate">{tr('{0} paid {1}', nameOf(s.from_user), nameOf(s.to_user))}</span><span className="text-[13px] text-muted">{tr('payment recorded')}</span></span>
+        <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold truncate">{tr('{0} paid {1}', nameOf(s.from_user), nameOf(s.to_user))}</span><span className="text-[13px] text-muted">{s.settle_date > isoDate() ? `${tr('Upcoming')} · ${tr('payment recorded')}` : tr('payment recorded')}</span></span>
         <span className="flex items-center gap-1">
           <span className="text-[15px] font-bold tabular-nums">{fmtINR(s.amount)}</span>
           {canRemove && <button type="button" className="w-9 h-9 border-0 bg-transparent text-muted flex items-center justify-center cursor-pointer" aria-label={tr('Remove this payment')} onClick={() => { void ask('Remove this recorded payment? The balances change back.', tr('Remove')).then((yes) => { if (yes) void app.removeSettlement(s.id); }); }}><Icon name="close" size={16} /></button>}
@@ -166,7 +166,8 @@ export function GroupDetail({ group, onBack, onSettings, onAdd }: Readonly<{ gro
     const amt = parseAmount(settle.amount);
     if (amt === null) return setSettleError(tr('Amount must be a positive number with at most 2 decimals.'));
     if (!settle.other) return setSettleError(tr('Pick the other person.'));
-    if (!isValidDate(settle.date) || settle.date > isoDate()) return setSettleError(tr('Pick a date that is today or earlier.'));
+    const badDay = dayProblem(settle.date, isoDate(), 'out'); // up to a year ahead, like an expense (2.3.6)
+    if (badDay) return setSettleError(badDay);
     await app.addSettlement({
       group_id: group.id,
       from_user: settle.dir === 'paid' ? me : settle.other,
@@ -174,7 +175,7 @@ export function GroupDetail({ group, onBack, onSettings, onAdd }: Readonly<{ gro
       amount: amt,
       settle_date: settle.date,
     });
-    app.toast(tr('Recorded {0}', fmtINR(amt)));
+    app.toast(settle.date > isoDate() ? tr('Recorded {0} for {1}', fmtINR(amt), shortDate(settle.date)) : tr('Recorded {0}', fmtINR(amt)));
     setSettle(null);
     setSettleError('');
   }
@@ -229,8 +230,9 @@ export function GroupDetail({ group, onBack, onSettings, onAdd }: Readonly<{ gro
               </label>
               <div className="grid grid-cols-2 gap-2.5">
                 <label className={ui.fieldBare}><span>{tr('Amount')}</span><input inputMode="decimal" value={settle.amount} onChange={(e) => { setSettle({ ...settle, amount: e.target.value }); setSettleError(''); }} /></label>
-                <label className={ui.fieldBare}><span>{tr('Date')}</span><input type="date" value={settle.date} max={isoDate()} onChange={(e) => setSettle({ ...settle, date: e.target.value })} /></label>
+                <label className={ui.fieldBare}><span>{tr('Date')}</span><input type="date" value={settle.date} max={latestDay(isoDate(), 'out')} onChange={(e) => { setSettle({ ...settle, date: e.target.value }); setSettleError(''); }} /></label>
               </div>
+              {settle.date > isoDate() && <p className={ui.hint.replace('mt-1.5', 'mt-0')} role="status">{tr('Upcoming: the balances count it from now on. Remove it if it does not happen.')}</p>}
               {settleError && <p className={ui.msg('bad')} role="alert">{settleError}</p>}
               <div className="flex gap-2.5 [&>*]:flex-1">
                 <button type="submit" className={ui.btn()}>{tr('Save payment')}</button>
