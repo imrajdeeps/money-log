@@ -5,7 +5,7 @@
 import { isNoticeKind } from './noticeKinds.ts';
 import type { NoticeKind } from './noticeKinds.ts';
 import { FEATURES, isFeature } from './featureKinds.ts';
-import { MAX_AMOUNT, UUID_RE, asText, catKey, daysInMonth, isValidDate, laterThan, newId, normName, parseTs, round2, uuidFromKey } from './logic.ts';
+import { MAX_AMOUNT, UUID_RE, asText, catKey, daysInMonth, isValidDate, laterThan, newId, normName, parseTs, round2, shiftMonth, uuidFromKey } from './logic.ts';
 import type { Entry } from './logic.ts';
 import { tr } from './i18n.ts';
 
@@ -149,11 +149,30 @@ export function parseNetAmount(text: unknown): number | null {
   return netOk(n) ? n + 0 : null; // + 0: no negative zero
 }
 
+const THIN_AT = MAX_NET_UPDATES - 40; // with this many updates old worked-out points make room (below the cap, so two devices' copies still fit together)
+const THIN_TO = MAX_NET_UPDATES - 80;
+
+/**
+ * Room for another update: once there are THIN_AT, the oldest worked-out points go (source 'w', added by the app), down to THIN_TO. Never a
+ * figure typed or checked in, never the last one of its month (the next month is measured from it), and none of this month or the last.
+ */
+function thinHistory(items: Goals, todayIso: string, nowIso: string): Goals {
+  const ups = netUpdates(items); // newest first
+  if (ups.length < THIN_AT) return items;
+  const recent = `${shiftMonth(todayIso.slice(0, 7), -1)}-01`;
+  const isLast = (u: NetUpdate, i: number): boolean => ups[i - 1]?.d.slice(0, 7) !== u.d.slice(0, 7);
+  const spare = ups.filter((u, i) => u.s === 'w' && u.d < recent && !isLast(u, i));
+  const out: Goals = { ...items };
+  for (const u of spare.slice(-(ups.length - THIN_TO))) out[u.id] = { ...u, x: 1, t: laterThan(u.t, nowIso) };
+  return out;
+}
+
 export function addNetUpdate(items: Goals, amount: number, date: string, todayIso: string, nowIso: string, id: string = newId(), source: NetSource = 't'): GoalResult {
   if (!netOk(amount)) return { ok: false, error: tr('Enter your net worth as a number, with at most two decimals. It can be negative.') };
   if (!isValidDate(date) || date > todayIso) return { ok: false, error: tr('Pick a date that is today or earlier.') };
-  if (count(items, 'n') >= MAX_NET_UPDATES) return { ok: false, error: tr('That is the most net worth updates one account can keep. Remove some old ones.') };
-  return { ok: true, items: { ...items, [id]: { id, k: 'n', a: amount, d: date, x: 0, t: nowIso, s: source } } };
+  const room = thinHistory(items, todayIso, nowIso);
+  if (count(room, 'n') >= MAX_NET_UPDATES) return { ok: false, error: tr('That is the most net worth updates one account can keep. Remove some old ones.') };
+  return { ok: true, items: { ...room, [id]: { id, k: 'n', a: amount, d: date, x: 0, t: nowIso, s: source } } };
 }
 
 export function removeNetUpdate(items: Goals, id: string, nowIso: string): Goals {
@@ -170,10 +189,19 @@ export function editNetUpdate(items: Goals, id: string, amount: number, date: st
   return { ok: true, items: { ...items, [id]: { ...cur, a: amount, d: date, t: laterThan(cur.t, nowIso) } } };
 }
 
-/** Undo a delete: the update comes back as it was (its removal is replaced by a later change). */
+/**
+ * Undo a delete: the update comes back as it was (its removal is replaced by a later change). A worked-out point never sits beside another
+ * of the same day (Plan, opened after the delete, may have made a new one): a typed or checked-in figure coming back replaces it, and a
+ * worked-out one stays deleted, since its day has a figure again.
+ */
 export function restoreNetUpdate(items: Goals, id: string, nowIso: string): Goals {
   const cur = items[id];
-  return cur?.k === 'n' && cur.x ? { ...items, [id]: { ...cur, x: 0, t: laterThan(cur.t, nowIso) } } : items;
+  if (cur?.k !== 'n' || !cur.x) return items;
+  const sameDay = netUpdates(items).filter((u) => u.d === cur.d);
+  if (cur.s === 'w' && sameDay.length > 0) return items;
+  const out: Goals = { ...items, [id]: { ...cur, x: 0, t: laterThan(cur.t, nowIso) } };
+  for (const u of sameDay) if (u.s === 'w') out[u.id] = { ...u, x: 1, t: laterThan(u.t, nowIso) };
+  return out;
 }
 
 /** The updates still kept, newest day first (on one day, the one entered last first). */

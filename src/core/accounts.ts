@@ -7,8 +7,9 @@
 import type { Goals, UdhaarItem, WorthItem } from './goals.ts';
 import { netUpdates } from './goals.ts';
 import type { Settlement } from './groups.ts';
-import { checkInWorth, valueNow } from './worth.ts';
-import { METHODS, catKey, daysInMonth, isoDate, laterThan, normName, parseTs, round2, shiftMonth } from './logic.ts';
+import { checkInWorth, checkWorth, valueNow } from './worth.ts';
+import type { WorthInput, WorthResult } from './worth.ts';
+import { METHODS, catKey, daysInMonth, isValidDate, isoDate, laterThan, normName, parseTs, round2, shiftMonth } from './logic.ts';
 import type { Entry, Method } from './logic.ts';
 import { tr } from './i18n.ts';
 
@@ -19,12 +20,15 @@ export interface AccountSettings {
   ir: number; // yearly interest rate, deposits only (0: none)
   mk: boolean; // a market value (mutual funds, stocks): asked at the check-in
   at: string | null; // when its figure was confirmed: a payment logged later that same day still counts
+  ck: string | null; // the day its figure was last really given (a check-in, the set-up); null: the day it is confirmed on
 }
 
-export const NO_SETTINGS: AccountSettings = { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null };
+export const NO_SETTINGS: AccountSettings = { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null, ck: null };
 const MAX_CATS = 12;
 
 const all = (items: Goals): WorthItem[] => Object.values(items).filter((v): v is WorthItem => v.k === 'w' && !v.x);
+
+const textOr = (v: unknown, ok: (s: string) => boolean): string | null => (typeof v === 'string' && ok(v) ? v : null);
 
 /** The settings of an item that is worked out from payments, or null for one kept by hand (anything malformed counts as none). */
 export function settingsOf(it: WorthItem): AccountSettings | null {
@@ -33,14 +37,15 @@ export function settingsOf(it: WorthItem): AccountSettings | null {
   const pay = Array.isArray(w.pay) ? [...new Set(w.pay.filter((m): m is Method => (METHODS as readonly unknown[]).includes(m)))] : [];
   const cat = Array.isArray(w.cat) ? [...new Set(w.cat.filter((c): c is string => typeof c === 'string' && normName(c) !== '' && c.length <= 80).map(normName))].slice(0, MAX_CATS) : [];
   const ir = typeof w.ir === 'number' && Number.isFinite(w.ir) && w.ir > 0 && w.ir <= 30 && it.s === 'a' ? round2(w.ir) : 0;
-  const at = typeof w.at === 'string' && Number.isFinite(parseTs(w.at)) ? w.at : null;
-  return { pay, inc: w.inc === 1 && it.s === 'a', cat, ir, mk: w.mk === 1 && it.s === 'a', at };
+  const at = textOr(w.at, (s) => Number.isFinite(parseTs(s)));
+  const ck = textOr(w.ck, isValidDate);
+  return { pay, inc: w.inc === 1 && it.s === 'a', cat, ir, mk: w.mk === 1 && it.s === 'a', at, ck };
 }
 
 /** What is stored in the item's `w` for these settings (null: kept by hand again). */
 export function settingsField(s: AccountSettings | null): Record<string, unknown> | undefined {
   if (!s) return undefined;
-  return { on: 1, pay: s.pay, ...(s.inc ? { inc: 1 } : {}), cat: s.cat.slice(0, MAX_CATS), ...(s.ir > 0 ? { ir: s.ir } : {}), ...(s.mk ? { mk: 1 } : {}), ...(s.at ? { at: s.at } : {}) };
+  return { on: 1, pay: s.pay, ...(s.inc ? { inc: 1 } : {}), cat: s.cat.slice(0, MAX_CATS), ...(s.ir > 0 ? { ir: s.ir } : {}), ...(s.mk ? { mk: 1 } : {}), ...(s.at ? { at: s.at } : {}), ...(s.ck ? { ck: s.ck } : {}) };
 }
 
 /** Whether net worth is worked out from accounts: at least one item has settings. */
@@ -213,10 +218,21 @@ export function workAccounts(items: Goals, entries: readonly Entry[], me: string
 /** An item's figure today: worked out for an account, typed (or a loan's estimate) for the rest. */
 export const figureOf = (it: WorthItem, worked: Readonly<Record<string, Worked>>, todayIso: string): number => worked[it.id]?.value ?? valueNow(it, todayIso);
 
-const withAt = (it: WorthItem, nowIso: string): Record<string, unknown> | undefined => {
+const withAt = (it: WorthItem, nowIso: string, ck: string): Record<string, unknown> | undefined => {
   const s = settingsOf(it);
-  return s ? settingsField({ ...s, at: nowIso }) : it.w;
+  return s ? settingsField({ ...s, at: nowIso, ck }) : it.w;
 };
+
+/**
+ * The day a figure was last really given: at a check-in, at the set-up, or typed. Changing what moves an account confirms every account
+ * at today's worked-out figure (its d), but nobody was asked, so this day stays. A loan left at its estimate keeps its d too (the estimate
+ * counts from it) and has the day it was confirmed in pd.
+ */
+function checkedOn(it: WorthItem): string {
+  const s = settingsOf(it);
+  if (s) return s.ck ?? it.d;
+  return it.pd > it.d ? it.pd : it.d;
+}
 
 /**
  * The earlier figure (p) an account keeps when it is confirmed at `value` without a check-in. A market value checked in this month keeps
@@ -240,9 +256,23 @@ export function changeAccount(items: Goals, id: string, s: AccountSettings | nul
   for (const it of all(items)) {
     if (!settingsOf(it) && it.id !== id) continue;
     const value = Math.max(0, round2(figureOf(it, worked, todayIso)));
-    out[it.id] = { ...it, a: value, d: todayIso, ...keptSurprise(it, value, todayIso), w: withAt(it, nowIso), t: laterThan(it.t, nowIso) };
+    out[it.id] = { ...it, a: value, d: todayIso, ...keptSurprise(it, value, todayIso), w: withAt(it, nowIso, checkedOn(it)), t: laterThan(it.t, nowIso) };
   }
-  return setSettings(out, id, s ? { ...s, at: nowIso } : null, nowIso);
+  return setSettings(out, id, s ? { ...s, at: nowIso, ck: checkedOn(cur) } : null, nowIso);
+}
+
+/**
+ * Correct an account in its own form: its name, its kind, or the figure confirmed on its day. A figure typed wrong is put right as of that
+ * day: the payments since still count on top of it, and it is not a check-in, so the difference is not a move of the market (what the app
+ * expected stays, so a check-in typed wrong shows its real move).
+ */
+export function correctAccount(items: Goals, id: string, i: WorthInput, nowIso: string): WorthResult {
+  const cur = items[id];
+  if (cur?.k !== 'w' || cur.x) return { ok: false, error: tr('That item is gone.') };
+  const c = checkWorth(i);
+  if (!c.ok) return c;
+  if (c.side !== cur.s) return { ok: false, error: tr('An item cannot change from owned to owed: remove it and add it again.') };
+  return { ok: true, items: { ...items, [id]: { ...cur, n: c.name, c: c.cls, a: c.amount, e: c.emi, r: c.rate, t: laterThan(cur.t, nowIso) } } };
 }
 
 // ---------------------------------------------------------------- the check-in
@@ -291,7 +321,7 @@ export function applyCheckIn(items: Goals, answers: Readonly<Record<string, numb
     const again = it.d > monthStart && it.p !== null; // checked already this month: keep adding up its surprises
     let p: number | null = again ? round2(expected - (it.a - (it.p as number))) : expected;
     if (expected < 0 || p < 0) p = null;
-    out[it.id] = { ...it, a: round2(given), d: todayIso, p, pd: again ? it.pd : it.d, w: withAt(it, nowIso), t: laterThan(it.t, nowIso) };
+    out[it.id] = { ...it, a: round2(given), d: todayIso, p, pd: again ? it.pd : it.d, w: withAt(it, nowIso, todayIso), t: laterThan(it.t, nowIso) };
   }
   return out;
 }
@@ -305,14 +335,14 @@ export function startAccounts(items: Goals, figures: Readonly<Record<string, num
   for (const [id, n] of Object.entries(figures)) {
     const it = items[id];
     if (it?.k !== 'w' || it.x || !validFigure(n)) continue;
-    out[id] = { ...it, a: round2(n), d: todayIso, p: null, pd: '', w: withAt(it, nowIso), t: laterThan(it.t, nowIso) };
+    out[id] = { ...it, a: round2(n), d: todayIso, p: null, pd: '', w: withAt(it, nowIso, todayIso), t: laterThan(it.t, nowIso) };
   }
   return out;
 }
 
-/** The day the check-in was last done in full: the earliest of the days its figures were last confirmed (null before the first). */
+/** The day the check-in was last done in full: the earliest of the days its figures were last given (null before the first). */
 export function lastCheckIn(items: Goals, worked: Readonly<Record<string, Worked>>, todayIso: string): string | null {
-  const days = checkInAsks(items, worked, todayIso).map((a) => (items[a.id] as WorthItem).d).sort();
+  const days = checkInAsks(items, worked, todayIso).map((a) => checkedOn(items[a.id] as WorthItem)).sort();
   return days[0] ?? null;
 }
 

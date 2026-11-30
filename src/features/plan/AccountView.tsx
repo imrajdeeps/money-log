@@ -166,7 +166,7 @@ export function AccountView({ item, view, editing: startEditing = false, onDone,
         </>
       )}
       {editing && <SettingsForm item={item} start={s ?? NO_SETTINGS} onSave={(next) => void saveSettings(next)} onCancel={() => (s ? setEditing(false) : onDone())} onKeepByHand={s ? () => void saveSettings(null) : undefined} />}
-      {!editing && <button type="button" className={ui.btn('ghost')} onClick={onEditItem}>{tr('Change its name or kind, or remove it')}</button>}
+      {!editing && <button type="button" className={ui.btn('ghost')} onClick={onEditItem}>{tr('Correct or rename it, or remove it')}</button>}
       {!editing && <button type="button" className={ui.btn('ghost')} onClick={onDone}>{tr('Close')}</button>}
     </section>
   );

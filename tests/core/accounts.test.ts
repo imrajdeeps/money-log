@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_SETTINGS, applyCheckIn, cashMoves, changeAccount, dayBeforeMonth, startAccounts, checkInAsks, interestOn, isWorkedOut, lastCheckIn, marketUnchecked, setSettings, settingsField, settingsOf, whyItMoved, workAccounts, workedForYou } from '../../src/core/accounts.ts';
+import { NO_SETTINGS, applyCheckIn, cashMoves, changeAccount, correctAccount, dayBeforeMonth, startAccounts, checkInAsks, interestOn, isWorkedOut, lastCheckIn, marketUnchecked, setSettings, settingsField, settingsOf, whyItMoved, workAccounts, workedForYou } from '../../src/core/accounts.ts';
 import type { AccountSettings } from '../../src/core/accounts.ts';
 import { addNetUpdate } from '../../src/core/goals.ts';
 import type { Goals, WorthItem } from '../../src/core/goals.ts';
 import type { Settlement } from '../../src/core/groups.ts';
 import { recordWorked } from '../../src/core/worth.ts';
+import { buildNotices } from '../../src/core/notifications.ts';
+import { cleanGoals } from '../../src/core/goals.ts';
 import { netUpdates } from '../../src/core/goals.ts';
 import { checkInDay, chosenFeatures, setCheckInDay, setFeature } from '../../src/core/features.ts';
 import { makeEntry } from '../../src/core/logic.ts';
@@ -51,11 +53,11 @@ const entries = (): Entry[] => [
 
 test('settings are read safely: malformed or missing means kept by hand; interest and market values are for things owned', () => {
   const g = goals();
-  assert.deepEqual(settingsOf(g[BANK] as WorthItem), { pay: ['UPI'], inc: true, cat: [], ir: 0, mk: false, at: null });
+  assert.deepEqual(settingsOf(g[BANK] as WorthItem), { pay: ['UPI'], inc: true, cat: [], ir: 0, mk: false, at: null, ck: null });
   assert.equal(settingsOf(g[LOAN] as WorthItem), null);
   assert.equal(settingsOf({ ...(g[BANK] as WorthItem), w: { pay: ['UPI'] } }), null, 'not switched on');
-  assert.deepEqual(settingsOf({ ...(g[BANK] as WorthItem), w: { on: 1, pay: ['UPI', 'Crypto', 'UPI'], cat: [' SIP ', 7], ir: 'x', at: 'later' } }), { pay: ['UPI'], inc: false, cat: ['SIP'], ir: 0, mk: false, at: null });
-  assert.deepEqual(settingsOf({ ...(g[CARD] as WorthItem), w: { on: 1, ir: 30, mk: 1, inc: 1 } }), { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null });
+  assert.deepEqual(settingsOf({ ...(g[BANK] as WorthItem), w: { on: 1, pay: ['UPI', 'Crypto', 'UPI'], cat: [' SIP ', 7], ir: 'x', at: 'later', ck: '2026-02-30' } }), { pay: ['UPI'], inc: false, cat: ['SIP'], ir: 0, mk: false, at: null, ck: null });
+  assert.deepEqual(settingsOf({ ...(g[CARD] as WorthItem), w: { on: 1, ir: 30, mk: 1, inc: 1 } }), { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null, ck: null });
   assert.ok(isWorkedOut(g));
   assert.equal(isWorkedOut({ [LOAN]: g[LOAN]! }), false);
 });
@@ -91,7 +93,7 @@ test('a payment with no way of paying comes from the UPI account (never a card);
 
 test('a way of paying, and money received, belong to one account: giving them to another takes them away', () => {
   const g = setSettings(goals(), FD, { ...NO_SETTINGS, pay: ['UPI'], inc: true, ir: 7 }, NOW);
-  assert.deepEqual(settingsOf(g[BANK] as WorthItem), { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null });
+  assert.deepEqual(settingsOf(g[BANK] as WorthItem), { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null, ck: null });
   assert.deepEqual(settingsOf(g[FD] as WorthItem)!.pay, ['UPI']);
   assert.ok((g[BANK] as WorthItem).t > T, 'the account that lost them is changed too, so it syncs');
   const off = setSettings(g, FD, null, NOW);
@@ -347,4 +349,90 @@ test('the shares of what raised net worth add up to 100 and leave out what lower
   assert.equal(w(1, 1, 1), '34% from what you saved, 33% markets, 33% interest', 'rounded so that they add up');
   assert.equal(w(0), '');
   assert.equal(w(-100, -5, 0, -2), '');
+});
+
+// Whether the bell shows the check-in note that day (the check-in day is the 1st).
+const noteOn = (g: Goals, day: string): boolean => {
+  const w = workAccounts(g, [], ME, day);
+  const worthCheck = { day: 1, last: lastCheckIn(g, w, day), asks: checkInAsks(g, w, day).length };
+  return buildNotices({ today: day, nowMs: 0, dueItems: [], recurring: [], budgetRows: [], goals: [], groups: [], netWorth: null, worthCheck, lastBackupMs: null, hasPayments: false, sync: { mode: 'idle', pending: 0, lastSync: null, error: null }, sessions: null }, new Set(['networth'] as const), new Set()).length === 1;
+};
+// Every figure asked, left as the app has it.
+const checkAll = (g: Goals, day: string): Goals => {
+  const w = workAccounts(g, [], ME, day);
+  return applyCheckIn(g, Object.fromEntries(checkInAsks(g, w, day).map((a) => [a.id, a.expected])), w, day, `${day}T10:00:00.000Z`);
+};
+
+test('the check-in note goes once everything asked is answered, a loan left at its estimate included, and comes back next month', () => {
+  assert.equal(noteOn(goals(), '2026-12-01'), true);
+  const done = checkAll(goals(), '2026-12-01');
+  assert.equal((done[LOAN] as WorthItem).d, '2026-11-01', 'the estimate keeps counting from the day it was typed');
+  assert.equal(noteOn(done, '2026-12-01'), false);
+  assert.equal(noteOn(done, '2026-12-31'), false);
+  assert.equal(noteOn(done, '2027-01-01'), true, 'a new month asks again');
+  assert.equal(noteOn(checkAll(done, '2027-01-03'), '2027-01-03'), false);
+  // all but the bank: it stays
+  const w = workAccounts(goals(), [], ME, '2026-12-01');
+  const most = Object.fromEntries(checkInAsks(goals(), w, '2026-12-01').filter((a) => a.id !== BANK).map((a) => [a.id, a.expected]));
+  assert.equal(noteOn(applyCheckIn(goals(), most, w, '2026-12-01', NOW), '2026-12-01'), true);
+});
+
+test('changing what moves an account is not a check-in: the note stays, and the day it was last checked is kept', () => {
+  const { [LOAN]: _loan, ...noLoan } = goals();
+  const change = (g: Goals, day: string) => changeAccount(g, BANK, { ...settingsOf(g[BANK] as WorthItem)!, pay: ['UPI', 'Cash'] }, workAccounts(g, [], ME, day), day, `${day}T10:00:00.000Z`);
+  const changed = change(noLoan, '2026-12-05');
+  assert.equal((changed[MF] as WorthItem).d, '2026-12-05', 'confirmed at today\'s figure');
+  assert.equal(settingsOf(changed[MF] as WorthItem)!.ck, '2026-11-01', 'but not checked');
+  assert.equal(settingsOf(changed[BANK] as WorthItem)!.ck, '2026-11-01', 'the one changed neither');
+  assert.equal(noteOn(changed, '2026-12-05'), true);
+  assert.equal(noteOn(change(changed, '2026-12-07'), '2026-12-07'), true, 'however often');
+  assert.equal(noteOn(checkAll(changed, '2026-12-08'), '2026-12-08'), false);
+  assert.equal(noteOn(change(checkAll(noLoan, '2026-12-02'), '2026-12-09'), '2026-12-09'), false, 'a Change after the check-in does not bring it back');
+  // the set-up counts as given; the day goes through a sync; a copy saved by an older version (no such day) falls back to its own day
+  const started = startAccounts(noLoan, { [BANK]: 80000, [MF]: 200000, [FD]: 100000, [CARD]: 0 }, '2026-12-03', NOW);
+  assert.equal(noteOn(started, '2026-12-03'), false);
+  assert.equal(settingsOf(cleanGoals(JSON.parse(JSON.stringify(changed)))[MF] as WorthItem)!.ck, '2026-11-01');
+  assert.equal(settingsOf(noLoan[MF] as WorthItem)!.ck, null);
+  assert.equal(lastCheckIn(noLoan, workAccounts(noLoan, [], ME, TODAY), TODAY), '2026-11-01');
+  // an item kept by hand, set up from its page: the day it was typed
+  const hand: Goals = { ...noLoan, [MF]: { ...item(MF, 'Mutual funds', 'a', 'invest', 200000), d: '2026-11-15' } };
+  assert.equal(settingsOf(changeAccount(hand, MF, { ...NO_SETTINGS, mk: true }, workAccounts(hand, [], ME, '2026-12-05'), '2026-12-05', NOW)[MF] as WorthItem)!.ck, '2026-11-15');
+});
+
+const correction = (amount: string, over = {}) => ({ name: 'Mutual funds', side: 'a' as const, cls: 'invest', amount, emi: '', rate: '', ...over });
+
+test('correcting a figure typed wrong puts it right as of its day: payments since still count, and it is not a market move', () => {
+  const sip = [pay({ amount: 5000, category: 'SIP', date: '2026-12-02' })];
+  const from = '2026-11-30';
+  const at = (g: Goals, day: string) => whyItMoved(g, sip, ME, 0, from, day).markets;
+  // a set-up typo, put right the next day
+  const started = startAccounts(goals(), { [MF]: 290000 }, TODAY, NOW);
+  const fixed = correctAccount(started, MF, correction('210000'), '2026-12-03T10:00:00.000Z');
+  assert.ok(fixed.ok);
+  const mf = fixed.items[MF] as WorthItem;
+  assert.deepEqual([mf.a, mf.d, mf.p, mf.pd], [210000, TODAY, null, ''], 'as of the same day');
+  assert.equal(settingsOf(mf)!.at, NOW, 'a payment logged later that day still counts');
+  assert.equal(at(fixed.items, '2026-12-03'), 0);
+  assert.equal(workAccounts(fixed.items, sip, ME, '2026-12-03')[MF]!.value, 215000, 'the SIP since is on top');
+  assert.ok(mf.t > (started[MF] as WorthItem).t, 'it syncs');
+  assert.equal(marketUnchecked(fixed.items, from), true, 'it is not a check-in');
+  // a check-in typed wrong (2,90,000 for 2,10,000, expected 2,00,000) shows its real move
+  const checked = applyCheckIn(goals(), { [MF]: 290000 }, workAccounts(goals(), [], ME, TODAY), TODAY, NOW);
+  assert.equal(at(checked, TODAY), 90000);
+  const right = correctAccount(checked, MF, correction('210000'), '2026-12-03T10:00:00.000Z');
+  assert.ok(right.ok);
+  assert.equal(at(right.items, '2026-12-03'), 10000);
+  assert.deepEqual([settingsOf(right.items[MF] as WorthItem)!.ck, lastCheckIn(right.items, {}, TODAY)], [TODAY, '2026-11-01']);
+  // a name or a kind alone changes no figure
+  const named = correctAccount(checked, MF, correction('290000', { name: 'Index fund', cls: 'retire' }), NOW);
+  assert.ok(named.ok);
+  const n2 = named.items[MF] as WorthItem;
+  assert.deepEqual([n2.n, n2.c, n2.a, n2.d, n2.p], ['Index fund', 'retire', 290000, TODAY, 200000]);
+  assert.deepEqual(settingsOf(n2), settingsOf(checked[MF] as WorthItem), 'what moves it stays');
+  // refused: a bad figure, the other side, something gone
+  assert.equal(correctAccount(checked, MF, correction('abc'), NOW).ok, false);
+  assert.equal(correctAccount(checked, MF, correction('-5'), NOW).ok, false);
+  assert.equal(correctAccount(checked, MF, correction('5', { side: 'd', cls: 'card' }), NOW).ok, false);
+  assert.equal(correctAccount({ ...checked, [MF]: { ...(checked[MF] as WorthItem), x: 1 } }, MF, correction('5'), NOW).ok, false);
+  assert.equal(correctAccount(checked, U(999), correction('5'), NOW).ok, false);
 });
