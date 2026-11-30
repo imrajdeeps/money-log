@@ -165,4 +165,6 @@ test('only an expense changed after the share was added is looked at: what you c
   assert.deepEqual(found(rentOf({ updated_at: T5, entry_date: '2026-12-01' })), [], 'the same moment');
   assert.equal(found(rentOf({ entry_date: '2026-12-01' }), handShare({ updated_at: '2027-01-01T00:00:00.000Z' })).length, 1, 'changed after it was added, though the payment was edited later (or put back by Undo)');
   assert.deepEqual(found(rentOf({ entry_date: '2026-12-01' }), handShare({ kind: 'in' })), []);
+  assert.equal(found(rentOf({ ...asMade, deleted_at: T5 }))[0]?.gone, true, 'a deletion is always said, also from a phone whose clock is behind');
+  assert.equal(found(rentOf({ ...asMade, shares: { [PRIYA]: 9000 } }))[0]?.gone, true);
 });

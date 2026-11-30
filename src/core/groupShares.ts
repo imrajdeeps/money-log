@@ -85,9 +85,9 @@ export interface StaleShare { mine: Entry; of: Entry; share: number; moved: bool
 export const keptKey = (s: StaleShare): string => [s.mine.id, s.mine.entry_date, s.mine.amount, s.of.entry_date, s.share].join('|');
 
 function compareShare(mine: Entry, of: Entry, me: string): StaleShare | null {
-  if (parseTs(of.updated_at) <= parseTs(mine.created_at)) return null;
   const share = of.deleted_at ? 0 : myShare(of, me);
   const gone = share <= 0;
+  if (!gone && parseTs(of.updated_at) <= parseTs(mine.created_at)) return null; // gone is never a choice, so no clock decides it
   const moved = !gone && monthOf(of.entry_date) !== monthOf(mine.entry_date);
   const amount = !gone && share !== mine.amount;
   return gone || moved || amount ? { mine, of, share, moved, amount, gone } : null;
