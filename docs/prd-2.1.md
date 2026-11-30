@@ -10,7 +10,7 @@
 5. "net-worth is a complex feature, take a flag in the setting by default turned off, only the user turned on the flag will be able to see the networth section, but this does not mean that on turning off the existing data will vanish"; "add more sections like hide the plan section in setting, by default off".
 6. In my month: "when i turned this on this should ask counted from, by default start of this month".
 7. "an option in the group setting whether to simplify the repayments or not, if turned on then only simplify the repayments as splitwise is doing, if turned off then no repayments simplifies".
-8. "me and one of my flatmate friend share the recurring payments like room rent … 15000 … my share is 9k and his share is 6k, how can i add this".
+8. "me and one of my flatmate friend share the recurring payments like room rent … how can i add this" (the amounts are left out here).
 9. Logo: "The letter of hindi look weird, so use C · Hisaab barabar".
 
 ## Decisions
@@ -30,7 +30,7 @@
 4. Group settings: Counted from, Simplify repayments (SQL), the fixes from the independent review, and the release (2.1.0, README, the what's-new cards).
 
 ## Not in this plan
-- Repeats in a group (rent split ₹9,000 / ₹6,000): drawn on the canvas first, then built as 2.2. The idea so far: a group expense repeats every month with its payer and its split, the members see it coming, anyone logs it with one tap on its day, and a month is logged only once (the expense id comes from the repeat and the month).
+- Repeats in a group (rent split ₹10,000 / ₹8,000): drawn on the canvas first, then built as 2.2. The idea so far: a group expense repeats every month with its payer and its split, the members see it coming, anyone logs it with one tap on its day, and a month is logged only once (the expense id comes from the repeat and the month).
 - Shared-goal invitations while Plan is off (they show on the Plan page only): decided with the 2.2 design.
 - Net worth worked out from accounts moved by payments (the proposal on the canvas): a release of its own.
 - Opening the app on Groups instead of the Overview.

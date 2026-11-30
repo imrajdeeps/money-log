@@ -2,7 +2,7 @@ import { useApp } from '../../data/context.tsx';
 import { useSpendEntries } from '../../data/useSpendEntries.ts';
 import { worthAuto } from '../../data/phonePrefs.ts';
 import { groupLookup } from '../../core/analytics.ts';
-import { settingsOf } from '../../core/accounts.ts';
+import { marketUnchecked, settingsOf } from '../../core/accounts.ts';
 import type { Worked } from '../../core/accounts.ts';
 import { budgetEntries, fmtINR, isoDate } from '../../core/logic.ts';
 import { classLabel, debtShare, groupsNet, isEstimated, movedUp, runwayMonths, usualMonthlySpend, valueNow, worthItems, worthMoves } from '../../core/worth.ts';
@@ -132,14 +132,12 @@ function MovesCard({ moves }: Readonly<{ moves: ReturnType<typeof worthMoves> }>
 function WhyCard({ view, onWhy }: Readonly<{ view: WorthView; onWhy: () => void }>) {
   const app = useApp();
   const w = useWhy(view);
-  // A market account not yet checked in this month (its value was last given on or before the day before the month).
-  const unchecked = Object.values(app.goals).some((g) => g.k === 'w' && !g.x && settingsOf(g)?.mk === true && g.d <= w.from);
   return (
     <section className="flex flex-col gap-2">
       <h3 className={SECTION_H}>{tr('Why it moved')}</h3>
       <div className="bg-card border border-line rounded-card px-4 py-1">
         <WhyRows w={w} />
-        {w.markets === 0 && unchecked && <p className="m-0 pb-2 text-[13px] text-muted">{tr('Markets: check in to know.')}</p>}
+        {w.markets === 0 && marketUnchecked(app.goals, w.from) && <p className="m-0 pb-2 text-[13px] text-muted">{tr('Markets: check in to know.')}</p>}
         <button type="button" className="w-full min-h-11 border-0 border-t border-line bg-transparent text-brand text-[14px] font-[650] text-left cursor-pointer [font-family:inherit]" onClick={onWhy}>{tr('See why it moved this month')}</button>
       </div>
     </section>

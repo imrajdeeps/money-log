@@ -28,7 +28,7 @@ test('a long message is cut, and anything after ? or # in an address is removed'
 });
 
 test('an email address in an error text is hidden', () => {
-  const d = describeError(new Error('Sign-in failed for rajdeep.s+test@example.co.in: not allowed'));
+  const d = describeError(new Error('Sign-in failed for rohan.s+test@example.co.in: not allowed'));
   assert.ok(!d.message.includes('@') && d.message.includes('(email)'), d.message);
   assert.equal(describeError('Mail a@b to c').message, 'Mail a@b to c', 'something that is not an address is left alone');
 });

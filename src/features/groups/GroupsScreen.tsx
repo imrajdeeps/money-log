@@ -111,7 +111,7 @@ function GroupCard({ id, news, onOpen }: Readonly<{ id: string; news: number; on
   );
 }
 
-// "You, Aakash and Meera"
+// "You, Aarav and Meera"
 function listNames(names: string[]): string {
   if (names.length <= 1) return names.join('');
   return tr('{0} and {1}', names.slice(0, -1).join(', '), names.at(-1)!);

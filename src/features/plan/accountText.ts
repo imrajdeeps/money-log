@@ -1,7 +1,8 @@
 // The words around an account (version 2.3, from the design): the line under it in the list, what moves it, and each payment's line on its
 // page. Kept apart from the components so they stay short.
-import type { AccountSettings, Flow, Worked } from '../../core/accounts.ts';
+import type { AccountSettings, Flow, WhyMoved, Worked } from '../../core/accounts.ts';
 import { shortDate } from '../../core/format.ts';
+import { wholePercents } from '../../core/groupSummary.ts';
 import type { WorthItem } from '../../core/goals.ts';
 import { fmtINR } from '../../core/logic.ts';
 import type { Method } from '../../core/logic.ts';
@@ -55,3 +56,11 @@ export function flowLine(f: Flow, names: ReadonlyMap<string, string>): string {
 
 /** "+₹1,40,000" / "−₹5,000" */
 export const signed = (n: number): string => `${n >= 0 ? '+' : '−'}${fmtINR(Math.abs(n))}`;
+
+/** "91% from what you saved, 8% markets, 1% everything else", of the parts that raised it; whole percentages that add up to 100. */
+export function whyShares(w: Pick<WhyMoved, 'saved' | 'markets' | 'interest' | 'other'>): string {
+  const parts = [{ n: tr('from what you saved'), v: w.saved }, { n: tr('markets'), v: w.markets }, { n: tr('interest'), v: w.interest }, { n: tr('everything else'), v: w.other }].filter((p) => p.v > 0);
+  const total = parts.reduce((s, p) => s + p.v, 0);
+  const pct = wholePercents(parts.map((p) => p.v / total));
+  return parts.map((p, i) => `${pct[i]}% ${p.n}`).join(', ');
+}
