@@ -403,6 +403,7 @@ export const HI: Record<string, string> = {
   'The date can be at most a year from today.': 'तारीख़ आज से ज़्यादा से ज़्यादा एक साल आगे की हो सकती है।',
   'A shared expense that repeats starts this month. Pick a day this month, or untick Repeat every month.': 'हर महीने दोहराया जाने वाला साझा खर्च इसी महीने से शुरू होता है। इसी महीने का कोई दिन चुनें, या "हर महीने दोहराएँ" से टिक हटाएँ।',
   'Upcoming': 'आगे का',
+  '{0} expenses of this repeat count for {1}. If it was logged twice, delete one.': 'इस दोहराव के {0} खर्च {1} में गिने जा रहे हैं। अगर दो बार दर्ज हो गया है, तो एक हटा दें।',
   'Moved to {0}': '{0} पर ले जाया गया',
   '{0} already has one from this repeat: this would be a second.': '{0} के लिए इसका एक खर्च पहले से है: यह दूसरा होगा।',
   'It was logged for {0}. With this date it counts as {1}, so {1} is not asked again.': 'यह {0} के लिए दर्ज हुआ था। इस तारीख़ से यह {1} का गिना जाएगा, इसलिए {1} फिर से नहीं पूछा जाएगा।',

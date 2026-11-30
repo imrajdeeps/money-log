@@ -403,6 +403,7 @@ export const HINGLISH: Record<string, string> = {
   'The date can be at most a year from today.': 'Tareekh aaj se zyada se zyada ek saal aage ki ho sakti hai.',
   'A shared expense that repeats starts this month. Pick a day this month, or untick Repeat every month.': 'Har mahine repeat hone wala shared kharch isi mahine se shuru hota hai. Isi mahine ka din chunein, ya "Har mahine dohrayein" se tick hata dein.',
   'Upcoming': 'Aage ka',
+  '{0} expenses of this repeat count for {1}. If it was logged twice, delete one.': 'Is repeat ke {0} kharch {1} mein gine ja rahe hain. Agar do baar log ho gaya hai, to ek hata dein.',
   'Moved to {0}': '{0} par le jaaya gaya',
   '{0} already has one from this repeat: this would be a second.': '{0} ke liye iska ek kharch pehle se hai: yeh doosra hoga.',
   'It was logged for {0}. With this date it counts as {1}, so {1} is not asked again.': 'Yeh {0} ke liye log hua tha. Is tareekh se yeh {1} ka gina jayega, isliye {1} phir se nahi poocha jayega.',

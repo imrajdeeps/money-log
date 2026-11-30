@@ -158,10 +158,10 @@ everything else in one go, and is safe to repeat.)
 ## A repeat's month follows its date (version 2.3.4)
 No SQL, no new package. A month logged from a group repeat is stamped on the expense (`repeat_month`, which the server never changes), and the card read only that stamp: an expense whose date was corrected to the 1st of next month left this month *logged* and next month asked again, so it could be counted twice.
 
-- **An expense counts** for the month it was logged for, or for the month of its date when that is later. Paid early (logged for December, dated 30 November) it keeps its month.
-- **The card** says *Moved to 1 Dec* for the month it left, *December logged* for the one it went to (not asked again), and the next date after it. *Skip* and *Change* leave such a month out. Deleting the expense, or moving its date back, asks again.
-- **Edit** says which month the new date counts for, and warns when that month has one already.
-- **Older versions** (before 2.3.4) still offer the month, and the server still lets them log it. Nothing moves by itself: *Skip* on an older device does the same.
+- **An expense counts** for the month it was logged for, or for the later month its date was moved to. Paid early (logged for December, dated 30 November) it keeps its month. Moved to a day before that month's own, it counts for the nearer of the two: a repeat on the 31st dated the 1st was paid a day late.
+- **The card** says *Moved to 1 Dec* for the month it left, *December logged* for the one it went to (not asked again), and the next date after it. *Skip* and *Change* leave such a month out. Deleting the expense, or moving its date back, asks again (unless that month was skipped).
+- **Edit** says which month the new date counts for, and warns when that month has one already. The card says so when two expenses count for a month.
+- **Not covered:** the server checks only the months it marked itself, so a device before 2.3.4, or one that has not yet pulled the moved date, still offers the month and can log it; the card then shows two. *Skip* on such a device avoids it.
 - **Checks:** `npm run check`, `npm test` (new tests for the month an expense counts for, the card, Skip, Change and the notes).
 
 ## The check-in note, corrections and a long history (version 2.3.3)
