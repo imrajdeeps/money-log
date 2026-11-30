@@ -413,11 +413,12 @@ export interface GoalProgress {
 }
 
 // `entries` are budget entries (shared expenses already at this account's own share, see logic.budgetEntries). The three
-// sources are separate on purpose: a saving is logged as a payment in the linked category, or added as a top-up, not both.
-export function goalProgress(goal: Goal, items: Goals, entries: Entry[]): GoalProgress {
+// sources are separate on purpose: a saving is logged as a payment in the linked category, or added as a top-up, not both. A payment
+// for a later day counts from its day.
+export function goalProgress(goal: Goal, items: Goals, entries: Entry[], todayIso: string): GoalProgress {
   const fromTopUps = fromPaiseSum(topUpsOf(items, goal.id).map((t) => t.a));
   const key = goal.c === '' ? null : catKey(goal.c);
-  const fromPayments = key === null ? 0 : fromPaiseSum(entries.filter((e) => !e.deleted_at && catKey(e.category) === key && e.entry_date >= goal.b).map((e) => e.amount));
+  const fromPayments = key === null ? 0 : fromPaiseSum(entries.filter((e) => !e.deleted_at && catKey(e.category) === key && e.entry_date >= goal.b && e.entry_date <= todayIso).map((e) => e.amount));
   const saved = fromPaiseSum([goal.s, fromTopUps, fromPayments]);
   const remaining = Math.max(0, Math.round((goal.a - saved) * 100) / 100);
   return { fromStart: goal.s, fromTopUps, fromPayments, saved, remaining, fraction: goal.a > 0 ? Math.min(1, saved / goal.a) : 0, reached: remaining === 0 };

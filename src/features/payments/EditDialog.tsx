@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { activeMembers, computeShares } from '../../core/groups.ts';
-import { METHODS, fmtINR, isValidDate, isoDate, parseAmount } from '../../core/logic.ts';
+import { METHODS, fmtINR, isoDate, parseAmount } from '../../core/logic.ts';
 import type { Entry, EntryKind, Method, NewEntryInput } from '../../core/logic.ts';
+import { dayProblem, latestDay } from './formChecks.ts';
 import { KindCategory } from './KindCategory.tsx';
 import { KindSwitch } from './KindSwitch.tsx';
 import { HistoryList } from './HistoryList.tsx';
@@ -64,8 +65,8 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     const amt = parseAmount(amount);
     if (amt === null) return setError(tr('Amount must be a positive number with at most 2 decimals.'));
     if (!category) return setError(tr('Pick a category.'));
-    if (!isValidDate(date)) return setError(tr('Pick a valid date.'));
-    if (date > isoDate()) return setError(tr('The date cannot be in the future.'));
+    const badDay = dayProblem(date, isoDate(), kind);
+    if (badDay) return setError(badDay);
     const changes: Partial<NewEntryInput> = { category, method, note: note.trim(), date, kind };
     if (!shared) changes.amount = amt;
     else if (!frozen) {
@@ -120,7 +121,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
           <div><label className={ui.label} htmlFor="edit-cat">{tr('Category')}</label><KindCategory kind={kind} id="edit-cat" value={category} onChange={setCategory} /></div>
           <label className={ui.fieldBare}>
             <span>{tr('Date')}</span>
-            <input type="date" value={date} max={isoDate()} onChange={(e) => setDate(e.target.value)} />
+            <input type="date" value={date} max={latestDay(isoDate(), kind)} onChange={(e) => setDate(e.target.value)} />
           </label>
         </div>
         <label className={ui.fieldBare}>

@@ -7,7 +7,7 @@ import { monthlyTotals, monthsEnding, averageOf } from './analytics.ts';
 import type { GroupOf } from './analytics.ts';
 import { groupBalances, fromPaise } from './groups.ts';
 import type { Group, Settlement } from './groups.ts';
-import { laterThan, newId, normName, round2, shiftMonth } from './logic.ts';
+import { laterThan, newId, normName, round2, shiftMonth, untilDay } from './logic.ts';
 import type { Entry } from './logic.ts';
 import type { Worked } from './accounts.ts';
 import { tr } from './i18n.ts';
@@ -245,10 +245,14 @@ export function recordWorked(items: Goals, net: number, todayIso: string, nowIso
 }
 const daysApart = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
-/** What friends owe the person less what the person owes them, across every group (above zero: owed to them). */
-export function groupsNet(groups: readonly Pick<Group, 'id'>[], entries: readonly Entry[], settlements: readonly Settlement[], me: string | null): number {
+/**
+ * What friends owe the person less what the person owes them, across every group (above zero: owed to them). An expense for a later day
+ * counts from its day, when the money moves; before that it would raise or lower net worth with nothing paid.
+ */
+export function groupsNet(groups: readonly Pick<Group, 'id'>[], entries: readonly Entry[], settlements: readonly Settlement[], me: string | null, todayIso: string): number {
   if (!me) return 0;
+  const past = untilDay(entries, todayIso);
   let paise = 0;
-  for (const g of groups) paise += groupBalances(g.id, [...entries], [...settlements])[me] ?? 0;
+  for (const g of groups) paise += groupBalances(g.id, past, [...settlements])[me] ?? 0;
   return fromPaise(paise);
 }

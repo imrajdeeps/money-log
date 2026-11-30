@@ -8,7 +8,8 @@ import type { Group } from '../../core/logic.ts';
 import type { netNow } from '../../core/goals.ts';
 import type { cashFlow } from '../../core/income.ts';
 import type { udhaarTotals } from '../../core/udhaar.ts';
-import type { CoupleTile as Couple, GoalTile, MonthOverview, dueOverview, groupsOverview, topCategories } from './dashboard.ts';
+import { topCategories } from './dashboard.ts';
+import type { CoupleTile as Couple, GoalTile, MonthOverview, dueOverview, groupsOverview } from './dashboard.ts';
 import type { Section } from './HomeScreen.tsx';
 import * as hs from '../../ui/tileStyles.ts';
 import { tr } from '../../core/i18n.ts';
@@ -132,10 +133,10 @@ export function CashFlowTile({ flow, open, openAddIncome }: Readonly<{ flow: Ret
 
 type Cats = ReturnType<typeof topCategories>;
 
-export function InsightsTile({ usual, projected, ov, cats, open }: Readonly<{ usual: number; projected: number | null; ov: MonthOverview; cats: Cats; open: Open }>) {
+export function InsightsTile({ usual, projected, ov, open }: Readonly<{ usual: number; projected: number | null; ov: MonthOverview; open: Open }>) {
   const toDate = ov.daily.at(-1) ?? 0;
   const likely = projected !== null && ov.day < ov.days ? Math.round(projected) : null;
-  if (!(usual > 0)) return <FirstMonthInsights toDate={toDate} likely={likely} cats={cats} open={open} />;
+  if (!(usual > 0)) return <FirstMonthInsights toDate={toDate} likely={likely} cats={topCategories(ov.soFar)} open={open} />;
   const vs = likely === null ? 0 : likely - usual;
   return (
     <BentoCard title={tr('Insights')} span={3} chevron onOpen={() => open('analytics')} openLabel={tr('Open insights')}>

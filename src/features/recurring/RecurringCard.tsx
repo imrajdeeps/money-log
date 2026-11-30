@@ -2,13 +2,13 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { CategorySelect } from '../../ui/CategorySelect.tsx';
-import { METHODS, fmtINR, isoDate, parseAmount } from '../../core/logic.ts';
+import { METHODS, fmtINR, isoDate, parseAmount, shiftMonth } from '../../core/logic.ts';
 import type { Method } from '../../core/logic.ts';
-import { activeRecurring, scheduledDate } from '../../core/recurring.ts';
+import { activeRecurring, scheduledDate, standOf } from '../../core/recurring.ts';
 import type { RecurItem } from '../../core/recurring.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
-import { ordinal, shortDate } from '../../core/format.ts';
+import { monthLabel, ordinal, shortDate } from '../../core/format.ts';
 
 export const describeRecurring = (it: RecurItem) => [fmtINR(it.a), tr('on the {0}', ordinal(it.d)), it.m, it.n].filter(Boolean).join(' · ');
 
@@ -50,11 +50,15 @@ export function RecurringCard() {
   }
 
   const month = today.slice(0, 7);
-  const logged = items.filter((it) => it.l >= month).length;
-  const stateOf = (it: RecurItem) => (it.l >= month ? { text: tr('Logged this month'), tone: 'bg-good-bg text-good' } : { text: tr('Due {0}', shortDate(scheduledDate(it, month))), tone: 'bg-press text-ink' });
+  const count = (s: ReturnType<typeof standOf>) => items.filter((it) => standOf(it, month) === s).length;
+  const stateOf = (it: RecurItem) => {
+    const s = standOf(it, month);
+    if (s === 'done') return { text: tr('Logged this month'), tone: 'bg-good-bg text-good' };
+    return { text: s === 'due' ? tr('Due {0}', shortDate(scheduledDate(it, month))) : tr('From {0}', monthLabel(shiftMonth(it.l, 1))), tone: 'bg-press text-ink' };
+  };
   return (
     <>
-      {items.length > 0 && <div className="bg-card border border-line rounded-card px-4 py-3.5 flex justify-between items-center text-[15px]"><span>{tr('This month')}</span><strong>{tr('{0} logged · {1} due', logged, items.length - logged)}</strong></div>}
+      {items.length > 0 && <div className="bg-card border border-line rounded-card px-4 py-3.5 flex justify-between items-center text-[15px]"><span>{tr('This month')}</span><strong>{tr('{0} logged · {1} due', count('done'), count('due'))}</strong></div>}
       {items.length > 0 && (
         <ul className="list-none m-0 p-0 flex flex-col gap-2.5">
           {items.map((it) => {

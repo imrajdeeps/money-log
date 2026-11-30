@@ -39,7 +39,7 @@ export function useNotices(): Notice[] {
       recurring: recurringThisMonth(recurring, today),
       budgetRows: summarizeMonth(own, planForMonth(mine, month), month).rows,
       goals: activeGoals(goals).map((goal) => {
-        const progress = goalProgress(goal, goals, own);
+        const progress = goalProgress(goal, goals, own, today);
         return { goal, progress, line: goalLine(goal, progress, today) };
       }),
       groups: groups

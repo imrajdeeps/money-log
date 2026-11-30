@@ -155,6 +155,14 @@ everything else in one go, and is safe to repeat.)
 
 (`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
 
+## An expense for a later day (version 2.3.1)
+No SQL, no new package. Add, Edit and *Add my share to my budget* take a day up to a year from today for an expense; money received still cannot be dated ahead (it has not come in yet). The database never limited the day, so devices on an older version show these payments too; until updated they refuse to edit one while its day is still ahead, cannot open a later month on the Month page, and count it in goals, Insights and the group line of net worth at once.
+
+- **Counts at once:** its month's budget, safe to spend, the cash flow, and (shared) what the group owes. Add says so under the date, the Overview says how much of the month is upcoming (its likely month end is never below what is recorded), lists of payments and the group's history mark it *Upcoming*, and the Month page opens a later month once it has one. With newest day first, the Overview's recent payments keep two rows for upcoming ones (the nearest), more when little has been paid.
+- **Counts from its day:** goals, the accounts and the group line of net worth (no money has moved yet). That includes a repeat logged before its day, which is dated on its day as before. Insights looks only up to today, so this month is compared with the same days of the last; only its likely month end takes what is recorded for later days into account.
+- **Repeat every month:** a private one can start in a later month (Recurring payments says from when). A shared one starts this month (the server sets it up with its first expense), so a later month is refused before anything is saved.
+- **Checks:** `npm run check`, `npm test` (new tests for the latest day, the form, repeats, months, goals and the group line).
+
 ## Net worth worked out from your accounts (version 2.3.0)
 No SQL, no new package: everything lives in the synced goals block, like net worth before. Needs 2.2.1 on every device first (it keeps the new account settings when it saves an item). From `docs/prd-2.3.md` and the proposal on the Claude Design canvas (row *Net worth, worked out*); still off by default (Settings, Features, Net worth).
 

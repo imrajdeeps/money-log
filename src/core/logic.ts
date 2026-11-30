@@ -332,6 +332,14 @@ export function budgetEntries(entries: Entry[], me: string | null): Entry[] {
   return out;
 }
 
+/** What has happened by a day: the entries dated on it or before. An expense for a later day (2.3.1) is left out until its day. */
+export const untilDay = (entries: readonly Entry[], dayIso: string): Entry[] => entries.filter((e) => e.entry_date <= dayIso);
+
+/** The last month there is something to see in: `month`, or a later one that already has a payment. */
+export function lastMonthWith(entries: readonly Entry[], month: string): string {
+  return entries.reduce((last, e) => (!e.deleted_at && monthOf(e.entry_date) > last ? monthOf(e.entry_date) : last), month);
+}
+
 // Our live income entries (private by rule, so only the owner's own).
 export const incomeEntries = (entries: readonly Entry[], me: string | null): Entry[] =>
   entries.filter((e) => !e.deleted_at && isIncome(e) && isMine(e, me));

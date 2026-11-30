@@ -3,7 +3,7 @@ import { useApp } from '../../data/context.tsx';
 import { BentoCard } from '../../ui/Bento.tsx';
 import { shortDate, monthLabel } from '../../core/format.ts';
 import { fmtINR, isoDate } from '../../core/logic.ts';
-import { activeRecurring, recurringThisMonth } from '../../core/recurring.ts';
+import { activeRecurring, recurringThisMonth, standOf } from '../../core/recurring.ts';
 import * as ui from '../../ui/styles.ts';
 import * as hs from '../../ui/tileStyles.ts';
 import { tr } from '../../core/i18n.ts';
@@ -16,8 +16,10 @@ export function RecurringTile() {
   const app = useApp();
   const today = isoDate();
   const todo = useMemo(() => recurringThisMonth(app.recurring, today), [app.recurring, today]);
-  const any = useMemo(() => activeRecurring(app.recurring).length > 0, [app.recurring]);
-  if (!any) return null;
+  const month = today.slice(0, 7);
+  const active = useMemo(() => activeRecurring(app.recurring), [app.recurring]);
+  if (active.length === 0) return null;
+  const logged = active.some((it) => standOf(it, month) === 'done'); // with none logged and none due, they all start in a later month
   const rows = [...todo.filter((t) => t.state === 'due'), ...todo.filter((t) => t.state === 'upcoming')].slice(0, SHOWN);
 
   async function act(id: string, how: 'log' | 'skip', label: string) {
@@ -30,11 +32,13 @@ export function RecurringTile() {
   }
 
   const left = todo.length;
+  const none = logged ? tr('All recurring payments are logged for {0}.', monthLabel(month)) : tr('No recurring payment is due in {0}.', monthLabel(month));
+  const doneText = logged ? tr('All logged') : tr('None due');
   return (
-    <BentoCard title={tr('Recurring payments')} span={4} pad="list" gap={0} action={<span className="text-[13px] text-muted">{left === 0 ? tr('All logged') : tr('{0} due this month', left)}</span>}>
+    <BentoCard title={tr('Recurring payments')} span={4} pad="list" gap={0} action={<span className="text-[13px] text-muted">{left === 0 ? doneText : tr('{0} due this month', left)}</span>}>
       <div className="pb-1.5" />
       {rows.length === 0 ? (
-        <p className="m-0 py-3 border-t border-line text-[13px] text-muted">{tr('All recurring payments are logged for {0}.', monthLabel(today.slice(0, 7)))}</p>
+        <p className="m-0 py-3 border-t border-line text-[13px] text-muted">{none}</p>
       ) : (
         <ul className={hs.rows}>
           {rows.map(({ item, date }) => (

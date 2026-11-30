@@ -4,7 +4,7 @@ import { worthAuto } from '../../data/phonePrefs.ts';
 import { groupLookup } from '../../core/analytics.ts';
 import { settingsOf } from '../../core/accounts.ts';
 import type { Worked } from '../../core/accounts.ts';
-import { budgetEntries, fmtINR } from '../../core/logic.ts';
+import { budgetEntries, fmtINR, isoDate } from '../../core/logic.ts';
 import { classLabel, debtShare, groupsNet, isEstimated, movedUp, runwayMonths, usualMonthlySpend, valueNow, worthItems, worthMoves } from '../../core/worth.ts';
 import { udhaarTotals } from '../../core/udhaar.ts';
 import type { AutoLine, WorthItem, WorthSummary } from '../../core/worth.ts';
@@ -74,16 +74,22 @@ function Side({ title, total, items, lines, view, onOpen }: Readonly<{ title: st
   );
 }
 
+function acrossGroups(net: number): string {
+  if (net === 0) return tr('All settled across groups');
+  return net > 0 ? tr('Owed to you {0} across groups', fmtINR(net)) : tr('You owe {0} across groups', fmtINR(-net));
+}
+
 // Which automatic lines are on (group balances, Udhaar): switches, each the person's choice, kept on this phone only. Worked out from
 // accounts (2.3) both always count, as the owner chose.
 function AutoToggles({ always }: Readonly<{ always: boolean }>) {
   const app = useApp();
   const on = worthAuto.use();
   if (always) return <p className="m-0 text-[13px] leading-[19px] text-muted">{tr('Group balances and Udhaar count automatically: what people owe you adds to it, and what you owe them takes from it.')}</p>;
-  const groups = groupsNet(app.groups, app.groupEntries, app.settlements, app.me);
+  const groups = groupsNet(app.groups, app.groupEntries, app.settlements, app.me, isoDate());
+  const later = groupsNet(app.groups, app.groupEntries, app.settlements, app.me, '9999-12-31') !== groups; // an expense for a later day is not in it yet
   const u = udhaarTotals(app.goals);
   const rows = [
-    { key: 'groups' as const, title: tr('Group balances'), sub: groups === 0 ? tr('All settled across groups') : groups > 0 ? tr('Owed to you {0} across groups', fmtINR(groups)) : tr('You owe {0} across groups', fmtINR(-groups)) },
+    { key: 'groups' as const, title: tr('Group balances'), sub: later ? tr('{0}, upcoming expenses left out', acrossGroups(groups)) : acrossGroups(groups) },
     { key: 'udhaar' as const, title: tr('Udhaar'), sub: [u.owedToMe > 0 ? tr('Owed to you {0}', fmtINR(u.owedToMe)) : '', u.iOwe > 0 ? tr('you owe {0}', fmtINR(u.iOwe)) : ''].filter(Boolean).join(' · ') || tr('All settled') },
   ];
   return (

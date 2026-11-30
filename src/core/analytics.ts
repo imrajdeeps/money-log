@@ -118,18 +118,19 @@ export function biggestPayments(entries: readonly Entry[], groupOf: GroupOf, mon
 /**
  * Where the month will probably end. Money does not go out evenly (rent and EMIs come early), so when last month is known the guess
  * follows last month's shape: spent so far, times how much bigger last month's end was than last month's same day. With no last month
- * to go by it carries the average pace of the days so far. Null before the 3rd day (too little to go on).
+ * to go by it carries the average pace of the days so far. Null before the 3rd day (too little to go on). `recorded`: what the month
+ * already holds, later days included (2.3.1): the guess is never below it.
  */
-export function projectedMonthEnd(dailyCumulative: readonly number[], month: string, lastMonthDaily?: readonly number[]): number | null {
+export function projectedMonthEnd(dailyCumulative: readonly number[], month: string, lastMonthDaily: readonly number[] = [], recorded = 0): number | null {
   const day = dailyCumulative.length;
   if (day < 3) return null;
   const days = daysInMonth(month);
   const spent = dailyCumulative[day - 1] ?? 0;
   if (day >= days) return spent;
-  const lastToDate = lastMonthDaily?.[day - 1] ?? 0;
-  const lastEnd = lastMonthDaily?.at(-1) ?? 0;
-  if (lastToDate > 0 && lastEnd >= lastToDate) return round2(spent * (lastEnd / lastToDate));
-  return round2((spent / day) * days);
+  const lastToDate = lastMonthDaily[day - 1] ?? 0;
+  const lastEnd = lastMonthDaily.at(-1) ?? 0;
+  const guess = lastToDate > 0 && lastEnd >= lastToDate ? spent * (lastEnd / lastToDate) : (spent / day) * days;
+  return Math.max(round2(guess), recorded);
 }
 
 /** What share of the month's spending each group took (Saving left out), largest first, only groups with something. */

@@ -3,8 +3,9 @@ import { dayBefore } from './quickLog.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
-// The day of the payment: Today, Yesterday, or another day. `date` is null for today.
-export function DateChips({ date, today, onChange, bare = false }: Readonly<{ date: string | null; today: string; onChange: (d: string | null) => void; bare?: boolean }>) {
+// The day of the payment: Today, Yesterday, or another day (up to `max`: a later day for an expense). `date` is null for today; `note`
+// says what a later day means.
+export function DateChips({ date, today, max, note, onChange, bare = false }: Readonly<{ date: string | null; today: string; max: string; note: string | null; onChange: (d: string | null) => void; bare?: boolean }>) {
   const yesterday = dayBefore(today);
   const [pick, setPick] = useState(false);
   const other = date !== null && date !== today && date !== yesterday;
@@ -20,9 +21,10 @@ export function DateChips({ date, today, onChange, bare = false }: Readonly<{ da
       {showInput && (
         <label className={ui.field}>
           <span className="sr-only">{tr('Date')}</span>
-          <input type="date" value={date ?? today} max={today} onChange={(e) => onChange(e.target.value || null)} />
+          <input type="date" value={date ?? today} max={max} onChange={(e) => onChange(e.target.value || null)} />
         </label>
       )}
+      {note && <p className={ui.hint} role="status">{note}</p>}
     </div>
   );
 }

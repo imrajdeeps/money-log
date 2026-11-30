@@ -4,7 +4,7 @@ import { useSpendEntries } from '../../data/useSpendEntries.ts';
 import { activeGoals, goalLine, goalProgress } from '../../core/goals.ts';
 import { averageOf, biggestPayments, categoryTrends, cumulativeByDay, groupLookup, groupShares, monthlyTotals, monthsEnding, pctChange, projectedMonthEnd, weekdaySpend } from '../../core/analytics.ts';
 import { monthLabel, monthShort, shortDate, weekdayShort } from '../../core/format.ts';
-import { budgetEntries, daysInMonth, fmtINR, isoDate, monthOf } from '../../core/logic.ts';
+import { budgetEntries, daysInMonth, fmtINR, isoDate, monthOf, untilDay } from '../../core/logic.ts';
 import { tr } from '../../core/i18n.ts';
 import * as ui from '../../ui/styles.ts';
 import { Sparkline } from './charts.tsx';
@@ -23,7 +23,8 @@ export function AnalyticsScreen() {
   const today = isoDate();
   const thisMonth = monthOf(today);
   const spend = useSpendEntries();
-  const entries = useMemo(() => budgetEntries(spend, app.me), [spend, app.me]);
+  const recorded = useMemo(() => budgetEntries(spend, app.me), [spend, app.me]);
+  const entries = useMemo(() => untilDay(recorded, today), [recorded, today]); // up to today: this month is compared with the same days of the last
   const groupOf = useMemo(() => groupLookup(app.categories), [app.categories]);
   const months = useMemo(() => monthsEnding(thisMonth, range), [thisMonth, range]);
   const totals = useMemo(() => monthlyTotals(entries, groupOf, months), [entries, groupOf, months]);
@@ -32,7 +33,7 @@ export function AnalyticsScreen() {
   const biggest = useMemo(() => biggestPayments(entries, groupOf, thisMonth, 5), [entries, groupOf, thisMonth]);
   const shares = useMemo(() => groupShares(entries, groupOf, thisMonth), [entries, groupOf, thisMonth]);
   const goals = useMemo(() => activeGoals(app.goals).map((goal) => {
-    const progress = goalProgress(goal, app.goals, entries);
+    const progress = goalProgress(goal, app.goals, entries, today);
     return { goal, progress, line: goalLine(goal, progress, today) };
   }), [app.goals, entries, today]);
 
@@ -40,7 +41,7 @@ export function AnalyticsScreen() {
   const daily = cumulativeByDay(entries, groupOf, thisMonth, day);
   const spentNow = daily.at(-1) ?? 0;
   const lastMonth = monthsEnding(thisMonth, 2)[0]!;
-  const projected = projectedMonthEnd(daily, thisMonth, cumulativeByDay(entries, groupOf, lastMonth, daysInMonth(lastMonth)));
+  const projected = projectedMonthEnd(daily, thisMonth, cumulativeByDay(entries, groupOf, lastMonth, daysInMonth(lastMonth)), cumulativeByDay(recorded, groupOf, thisMonth, daysInMonth(thisMonth)).at(-1));
   const finished = totals.slice(0, -1).filter((t) => t.spent > 0); // months that are over and had spending
   const usual = averageOf(finished.map((t) => t.spent));
   const saved = totals.reduce((a, t) => a + t.saved, 0);
