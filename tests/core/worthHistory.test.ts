@@ -200,3 +200,27 @@ test('room is made only from 360 updates on, oldest worked-out points first, and
   // all of them within this month and the last (several devices, many a day): left alone
   assert.deepEqual(removed(add(worked(380, (i) => day(1 + (i % 44))))), []);
 });
+
+test('a worked-out point changed by hand is the person\'s figure: flagged like one, brought back by Undo, kept, and never overwritten', async () => {
+  const { recordWorked } = await import('../../src/core/worth.ts');
+  const D = '2026-12-05';
+  const base = recordWorked(recordWorked({}, 430000, '2026-11-20', T), 570000, D, T);
+  const id = netUpdates(base)[0]!.id;
+  const edited = editNetUpdate(base, id, 0, D, D, T);
+  assert.ok(edited.ok);
+  assert.equal(netUpdates(edited.items)[0]!.s, 't');
+  assert.equal(historyRows(netUpdates(edited.items))[0]!.odd, true, 'a ₹0 typed by mistake is asked about');
+  assert.equal(recordWorked(edited.items, 570000, D, T), edited.items, 'Plan, opened that day, leaves it');
+  assert.deepEqual(netUpdates(recordWorked(edited.items, 575000, '2026-12-06', T)).map((x) => [x.d, x.a]), [['2026-12-06', 575000], [D, 0], ['2026-11-20', 430000]], 'and the next day comes beside it');
+  // deleted, a new one made, then Undo: the person's figure is back, alone
+  const gone = recordWorked(removeNetUpdate(edited.items, id, T), 570000, D, T);
+  assert.deepEqual(netUpdates(restoreNetUpdate(gone, id, T)).map((x) => [x.d, x.a, x.s]), [[D, 0, 't'], ['2026-11-20', 430000, 'w']]);
+  // a check-in or a typed figure changed by hand stays what it was
+  for (const s of ['c', 't'] as const) {
+    const one = addNetUpdate({}, 1, D, D, T, 'z', s);
+    assert.ok(one.ok);
+    const e = editNetUpdate(one.items, 'z', 2, D, D, T);
+    assert.ok(e.ok);
+    assert.equal(netUpdates(e.items)[0]!.s, s);
+  }
+});

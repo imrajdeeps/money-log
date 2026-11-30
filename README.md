@@ -156,12 +156,12 @@ everything else in one go, and is safe to repeat.)
 (`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
 
 ## The check-in note, corrections and a long history (version 2.3.3)
-No SQL, no new package. Fixes to 2.3.0 to 2.3.2. An account's settings gain the day its figure was last really given (`ck`); a device on an older version keeps working and simply falls back to the day the account was confirmed.
+No SQL, no new package. Fixes to 2.3.0 to 2.3.2. An account's settings gain the day its figure was last really given (`ck`); a device on an older version keeps working; where it saves the settings without that day, the day the account was confirmed counts.
 
-- **The check-in note on the bell** goes once everything it asks is answered. With an EMI loan left at its estimate it never did. *Change* on an account page no longer hides it: it confirms every account at today's worked-out figure, but nobody was asked.
+- **The check-in note on the bell** goes once everything it asks is answered. With an EMI loan left at its estimate it never did. *Change* on an account page no longer hides it: it confirms every account at today's worked-out figure, but nobody was asked (*Keep it by hand instead* does not hide it either).
 - **Correct or rename it** (an account's own form) shows the figure confirmed on its day and puts a typo right as of that day: payments since then still count, and the difference is not counted as a move of the market. *Confirm today's balance* stays a check-in.
-- **The history makes room before it is full** (400 updates): from 360 on, the oldest worked-out points go, down to 320. Never a figure typed or checked in, never the last one of a month, none of this month or the last. Used every day with a monthly check-in it lasts until 2043.
-- **The history page:** a figure the app worked out is never asked about as a typo (salary day is not one), and Undo of a delete no longer leaves two points on one day.
+- **The history makes room before it is full** (400 updates): from 360 on, the oldest worked-out points go, down to 320. Never a figure typed or checked in, never the last one of a month, none of this month or the last. Used every day with a monthly check-in it lasts into the 2040s.
+- **The history page:** a worked-out point is never asked about as a typo (one made by a check-in or typed still is, also on salary day), one changed by hand becomes a typed figure, and Undo of a delete no longer leaves a worked-out point beside another of the same day.
 - **Checks:** `npm run check`, `npm test` (new tests for each, and each fix checked by breaking it on purpose).
 
 ## Market figures on net worth (version 2.3.2)

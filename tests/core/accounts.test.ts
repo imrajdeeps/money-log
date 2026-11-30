@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_SETTINGS, applyCheckIn, cashMoves, changeAccount, correctAccount, dayBeforeMonth, startAccounts, checkInAsks, interestOn, isWorkedOut, lastCheckIn, marketUnchecked, setSettings, settingsField, settingsOf, whyItMoved, workAccounts, workedForYou } from '../../src/core/accounts.ts';
+import { NO_SETTINGS, applyCheckIn, cashMoves, changeAccount, correctAccount, editItem, formFigure, dayBeforeMonth, startAccounts, checkInAsks, interestOn, isWorkedOut, lastCheckIn, marketUnchecked, setSettings, settingsField, settingsOf, whyItMoved, workAccounts, workedForYou } from '../../src/core/accounts.ts';
 import type { AccountSettings } from '../../src/core/accounts.ts';
 import { addNetUpdate } from '../../src/core/goals.ts';
 import type { Goals, WorthItem } from '../../src/core/goals.ts';
@@ -435,4 +435,54 @@ test('correcting a figure typed wrong puts it right as of its day: payments sinc
   assert.equal(correctAccount(checked, MF, correction('5', { side: 'd', cls: 'card' }), NOW).ok, false);
   assert.equal(correctAccount({ ...checked, [MF]: { ...(checked[MF] as WorthItem), x: 1 } }, MF, correction('5'), NOW).ok, false);
   assert.equal(correctAccount(checked, U(999), correction('5'), NOW).ok, false);
+});
+
+test('the form of an item: an account is corrected and starts from its confirmed figure; anything else gets its new value today', () => {
+  const g = goals();
+  const acc = editItem(g, MF, correction('250000'), '2026-12-05', NOW);
+  assert.ok(acc.ok);
+  assert.deepEqual([(acc.items[MF] as WorthItem).a, (acc.items[MF] as WorthItem).d, (acc.items[MF] as WorthItem).p], [250000, '2026-11-01', null], 'as of its day, no earlier figure kept');
+  const gold = U(6);
+  const hand: Goals = { ...g, [gold]: item(gold, 'Gold', 'a', 'gold', 50000) };
+  const val = editItem(hand, gold, correction('60000', { name: 'Gold', cls: 'gold' }), '2026-12-05', NOW);
+  assert.ok(val.ok);
+  assert.deepEqual([(val.items[gold] as WorthItem).a, (val.items[gold] as WorthItem).d, (val.items[gold] as WorthItem).p], [60000, '2026-12-05', 50000], 'by hand: a new value today, as before');
+  assert.equal(editItem(g, U(999), correction('1'), '2026-12-05', NOW).ok, false);
+  assert.equal(formFigure(g[MF] as WorthItem, '2026-12-05'), 200000);
+  assert.equal(formFigure(g[LOAN] as WorthItem, '2026-12-01'), 16200, 'a loan kept by hand starts from its estimate');
+  const odd: WorthItem = { ...(g[CARD] as WorthItem), c: 'loan', a: 20000, e: 4000, r: 12 };
+  assert.equal(formFigure(odd, '2026-12-01'), 20000, 'an account never does');
+  // terms and the change time of a correction
+  const loan = correctAccount({ ...g, [CARD]: odd }, CARD, { name: 'Card', side: 'd', cls: 'card', amount: '20000', emi: '', rate: '' }, '2020-01-01T00:00:00.000Z');
+  assert.ok(loan.ok);
+  const c = loan.items[CARD] as WorthItem;
+  assert.deepEqual([c.c, c.e, c.r], ['card', 0, 0], 'terms belong to a loan only');
+  assert.ok(c.t > odd.t, 'a device whose clock is behind still wins');
+});
+
+test('the day last checked survives a second Change, keep by hand, another account taking its way of paying, and a clock that was ahead', () => {
+  const { [LOAN]: _loan, ...g } = goals();
+  const w = (x: Goals, d: string) => workAccounts(x, [], ME, d);
+  const at = (d: string) => `${d}T10:00:00.000Z`;
+  const bank = (x: Goals, pay: AccountSettings['pay'], d: string) => changeAccount(x, BANK, { ...settingsOf(x[BANK] as WorthItem)!, pay }, w(x, d), d, at(d));
+  const twice = bank(bank(g, ['UPI', 'Cash'], '2026-12-05'), ['UPI'], '2026-12-06');
+  assert.equal(settingsOf(twice[BANK] as WorthItem)!.ck, '2026-11-01');
+  assert.equal(noteOn(twice, '2026-12-06'), true);
+  // the bank is answered on the 2nd, the fund is not and is kept by hand on the 5th: it is still to be asked
+  const half = applyCheckIn(g, { [BANK]: 80000 }, w(g, '2026-12-02'), '2026-12-02', at('2026-12-02'));
+  const hand = changeAccount(half, MF, null, w(half, '2026-12-05'), '2026-12-05', at('2026-12-05'));
+  assert.equal(settingsOf(hand[MF] as WorthItem), null);
+  assert.deepEqual([(hand[MF] as WorthItem).a, (hand[MF] as WorthItem).d], [200000, '2026-11-01']);
+  assert.equal(noteOn(hand, '2026-12-05'), true);
+  const again = changeAccount(hand, MF, { ...NO_SETTINGS, mk: true }, w(hand, '2026-12-07'), '2026-12-07', at('2026-12-07'));
+  assert.equal(noteOn(again, '2026-12-07'), true, 'set up again: still');
+  assert.equal(noteOn(checkAll(again, '2026-12-08'), '2026-12-08'), false);
+  // the fund takes UPI from the bank: the bank keeps its day
+  const changed = bank(g, ['UPI', 'Cash'], '2026-12-05');
+  const taken = setSettings(changed, MF, { ...settingsOf(changed[MF] as WorthItem)!, pay: ['UPI'] }, at('2026-12-06'));
+  assert.deepEqual([settingsOf(taken[BANK] as WorthItem)!.pay, settingsOf(taken[BANK] as WorthItem)!.ck], [['Cash'], '2026-11-01']);
+  // a check-in saved while the clock was ahead does not hide the notes until then
+  const ahead = checkAll(g, '2027-08-01');
+  const back = bank(ahead, ['UPI', 'Cash'], '2026-12-05');
+  assert.equal(noteOn(back, '2027-01-01'), true);
 });

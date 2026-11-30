@@ -1695,7 +1695,7 @@ export const HINGLISH: Record<string, string> = {
   '{0} paid off': '{0} chukaye',
   'Correct or rename it, or remove it': 'Ise theek karein ya naam badlein, ya hatayein',
   'Value on {0}': '{0} ko value',
-  'Correct it if it was typed wrong: payments since then still count. For what it holds today, close this and check in.': 'Agar galat likha gaya tha to theek karein: uske baad ke payment gine jaate rahenge. Aaj isme kitna hai, yeh batane ke liye ise band karke check-in karein.',
+  "Correct it if it was typed wrong: payments since then still count. To say what it holds today, close this and use Confirm today's balance.": 'Agar galat likha gaya tha to theek karein: uske baad ke payment gine jaate rahenge. Aaj isme kitna hai, yeh batane ke liye ise band karke "Aaj ka balance confirm karein" dabayein.',
   'Remind me each month on the': 'Har mahine yaad dilayein, tareekh',
   'The day of the month for the check-in': 'Check-in ke liye mahine ki tareekh',
   'Worked out': 'Nikala gaya',

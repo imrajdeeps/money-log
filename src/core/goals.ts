@@ -180,13 +180,16 @@ export function removeNetUpdate(items: Goals, id: string, nowIso: string): Goals
   return cur?.k !== 'n' || cur.x ? items : { ...items, [id]: { ...cur, x: 1, t: laterThan(cur.t, nowIso) } };
 }
 
-/** Change an update's figure or day (version 2.1, the net worth history): checked like a new one, same id. */
+/**
+ * Change an update's figure or day (version 2.1, the net worth history): checked like a new one, same id. A worked-out one becomes a typed
+ * one: it is the person's figure now, so it is flagged like one, never thinned and never overwritten.
+ */
 export function editNetUpdate(items: Goals, id: string, amount: number, date: string, todayIso: string, nowIso: string): GoalResult {
   const cur = items[id];
   if (cur?.k !== 'n' || cur.x) return { ok: false, error: tr('That update is gone.') };
   if (!netOk(amount)) return { ok: false, error: tr('Enter your net worth as a number, with at most two decimals. It can be negative.') };
   if (!isValidDate(date) || date > todayIso) return { ok: false, error: tr('Pick a date that is today or earlier.') };
-  return { ok: true, items: { ...items, [id]: { ...cur, a: amount, d: date, t: laterThan(cur.t, nowIso) } } };
+  return { ok: true, items: { ...items, [id]: { ...cur, a: amount, d: date, ...(cur.s === 'w' ? { s: 't' as const } : {}), t: laterThan(cur.t, nowIso) } } };
 }
 
 /**

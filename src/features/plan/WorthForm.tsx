@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { ask } from '../../ui/confirm.tsx';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
-import { settingsOf } from '../../core/accounts.ts';
+import { formFigure, settingsOf } from '../../core/accounts.ts';
 import { shortDate } from '../../core/format.ts';
-import { classLabel, classesOf, valueNow } from '../../core/worth.ts';
+import { classLabel, classesOf } from '../../core/worth.ts';
 import { isoDate } from '../../core/logic.ts';
 import type { AutoLine, WorthItem, WorthSide } from '../../core/worth.ts';
 import { PageDialog } from '../../ui/PageDialog.tsx';
@@ -21,7 +21,7 @@ export function WorthForm({ item, auto, onDone, onWorkOut }: Readonly<{ item?: W
   const [side, setSide] = useState<WorthSide>(item?.s ?? 'a');
   const [cls, setCls] = useState(item?.c ?? 'liquid');
   const [name, setName] = useState(item?.n ?? '');
-  const [amount, setAmount] = useState(item ? String(account ? item.a : valueNow(item, isoDate())) : ''); // a loan shows its estimate: saving without a change must not put back the balance typed months ago
+  const [amount, setAmount] = useState(item ? String(formFigure(item, isoDate())) : ''); // a loan shows its estimate: saving without a change must not put back the balance typed months ago
   const [emi, setEmi] = useState(item && item.e > 0 ? String(item.e) : '');
   const [rate, setRate] = useState(item && item.r > 0 ? String(item.r) : '');
   const [error, setError] = useState('');
@@ -63,12 +63,12 @@ export function WorthForm({ item, auto, onDone, onWorkOut }: Readonly<{ item?: W
         )}
         <fieldset className={ui.chipsBare}>
           <legend>{tr('Kind')}</legend>
-          {classesOf(side).map((c) => <button key={c} type="button" className={ui.chipTick} aria-pressed={cls === c} onClick={() => { setCls(c); setError(''); }}>{classLabel(side, c)}</button>)}
+          {classesOf(side).filter((c) => !account || c !== 'loan' || cls === 'loan').map((c) => <button key={c} type="button" className={ui.chipTick} aria-pressed={cls === c} onClick={() => { setCls(c); setError(''); }}>{classLabel(side, c)}</button>)}
         </fieldset>
         <label className={ui.fieldBare}><span>{tr('Name')}</span><input value={name} maxLength={40} placeholder={side === 'a' ? tr('HDFC savings, Gold, Flat') : tr('Home loan, Card')} onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
         <div>
           <label className={ui.fieldBare}><span>{amountLabel}</span><input inputMode="decimal" placeholder="₹" value={amount} onChange={(e) => { setAmount(e.target.value); setError(''); }} /></label>
-          {account && <p className={ui.hint}>{tr('Correct it if it was typed wrong: payments since then still count. For what it holds today, close this and check in.')}</p>}
+          {account && <p className={ui.hint}>{tr('Correct it if it was typed wrong: payments since then still count. To say what it holds today, close this and use Confirm today\'s balance.')}</p>}
         </div>
         {loan && (
           <>

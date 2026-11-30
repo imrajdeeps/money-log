@@ -15,7 +15,7 @@ import { clearLastBackup } from './backupSeen.ts';
 import { dismissNotice as dismissNoticeIn, dismissedKeys, enabledKinds, setNoticeKind as setNoticeKindIn, showDismissedAgain } from '../core/notifications.ts';
 import type { NoticeKind } from '../core/noticeKinds.ts';
 import { chosenFeatures as chosenFeaturesIn, featuresOn, setCheckInDay as setCheckInDayIn, setFeature as setFeatureIn } from '../core/features.ts';
-import { accountEntries, applyCheckIn, cashMoves, changeAccount, correctAccount, isWorkedOut, setSettings, settingsOf, startAccounts, workAccounts } from '../core/accounts.ts';
+import { accountEntries, applyCheckIn, cashMoves, changeAccount, editItem, isWorkedOut, setSettings, startAccounts, workAccounts } from '../core/accounts.ts';
 import type { AccountSettings } from '../core/accounts.ts';
 import type { AccountsSetup } from './appApi.ts';
 import type { Feature } from '../core/features.ts';
@@ -26,7 +26,7 @@ import type { Receipt } from '../core/receipts.ts';
 import { joinCodeFromHash, makeSettlement, softDeleteSettlement } from '../core/groups.ts';
 import { circleCodeFromHash } from '../core/circle.ts';
 import type { UdhaarInput } from '../core/udhaar.ts';
-import { addWorthItem as addWorthItemTo, checkInWorth as checkInWorthIn, editWorthItem as editWorthItemIn, recordWorked, removeWorthItem as removeWorthItemFrom, snapshotWorth, worthItems, worthSummary } from '../core/worth.ts';
+import { addWorthItem as addWorthItemTo, checkInWorth as checkInWorthIn, recordWorked, removeWorthItem as removeWorthItemFrom, snapshotWorth, worthItems, worthSummary } from '../core/worth.ts';
 import type { AutoLine, WorthInput } from '../core/worth.ts';
 import { addUdhaar as addUdhaarTo, editUdhaar as editUdhaarIn, removeUdhaar as removeUdhaarFrom, setUdhaarSettled as setUdhaarSettledIn, udhaarList } from '../core/udhaar.ts';
 import type { Group, Invite, Member, NewSettlementInput, Settlement, UsualSplit } from '../core/groups.ts';
@@ -604,9 +604,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     return r.ok ? { ok: true, items: withSnapshot(r.items, auto, nowIso) } : r;
   }), [runGoals]);
   const editWorthItem = useCallback((id: string, i: WorthInput, auto: readonly AutoLine[]) => runGoals((items, nowIso) => {
-    const cur = items[id];
-    const account = cur?.k === 'w' && settingsOf(cur) !== null; // worked out from payments: its form corrects the figure of its day
-    const r = account ? correctAccount(items, id, i, nowIso) : editWorthItemIn(items, id, i, isoDate(), nowIso);
+    const r = editItem(items, id, i, isoDate(), nowIso);
     return r.ok ? { ok: true, items: withSnapshot(r.items, auto, nowIso) } : r;
   }), [runGoals]);
   const checkInWorth = useCallback((values: Readonly<Record<string, number>>, auto: readonly AutoLine[]) => changeGoals((items, nowIso) => withSnapshot(checkInWorthIn(items, values, isoDate(), nowIso), auto, nowIso)), [changeGoals]);

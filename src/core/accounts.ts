@@ -7,7 +7,7 @@
 import type { Goals, UdhaarItem, WorthItem } from './goals.ts';
 import { netUpdates } from './goals.ts';
 import type { Settlement } from './groups.ts';
-import { checkInWorth, checkWorth, valueNow } from './worth.ts';
+import { checkInWorth, checkWorth, editWorthItem, valueNow } from './worth.ts';
 import type { WorthInput, WorthResult } from './worth.ts';
 import { METHODS, catKey, daysInMonth, isValidDate, isoDate, laterThan, normName, parseTs, round2, shiftMonth } from './logic.ts';
 import type { Entry, Method } from './logic.ts';
@@ -230,7 +230,7 @@ const withAt = (it: WorthItem, nowIso: string, ck: string): Record<string, unkno
  */
 function checkedOn(it: WorthItem): string {
   const s = settingsOf(it);
-  if (s) return s.ck ?? it.d;
+  if (s) return s.ck !== null && s.ck < it.d ? s.ck : it.d; // never later than its own day (a clock that was ahead once)
   return it.pd > it.d ? it.pd : it.d;
 }
 
@@ -258,7 +258,9 @@ export function changeAccount(items: Goals, id: string, s: AccountSettings | nul
     const value = Math.max(0, round2(figureOf(it, worked, todayIso)));
     out[it.id] = { ...it, a: value, d: todayIso, ...keptSurprise(it, value, todayIso), w: withAt(it, nowIso, checkedOn(it)), t: laterThan(it.t, nowIso) };
   }
-  return setSettings(out, id, s ? { ...s, at: nowIso, ck: checkedOn(cur) } : null, nowIso);
+  const checked = checkedOn(cur);
+  if (!s) out[id] = { ...(out[id] as WorthItem), d: checked }; // kept by hand: its day is the day its figure was last given
+  return setSettings(out, id, s ? { ...s, at: nowIso, ck: checked } : null, nowIso);
 }
 
 /**
@@ -274,6 +276,16 @@ export function correctAccount(items: Goals, id: string, i: WorthInput, nowIso: 
   if (c.side !== cur.s) return { ok: false, error: tr('An item cannot change from owned to owed: remove it and add it again.') };
   return { ok: true, items: { ...items, [id]: { ...cur, n: c.name, c: c.cls, a: c.amount, e: c.emi, r: c.rate, t: laterThan(cur.t, nowIso) } } };
 }
+
+/** Save an item's own form: an account is corrected (above), anything else gets its new value today. */
+export function editItem(items: Goals, id: string, i: WorthInput, todayIso: string, nowIso: string): WorthResult {
+  const cur = items[id];
+  const account = cur?.k === 'w' && settingsOf(cur) !== null;
+  return account ? correctAccount(items, id, i, nowIso) : editWorthItem(items, id, i, todayIso, nowIso);
+}
+
+/** The figure an item's own form starts with: an account's as confirmed on its day; a loan's estimate today, so saving without a change does not put back an old balance. */
+export const formFigure = (it: WorthItem, todayIso: string): number => (settingsOf(it) ? it.a : valueNow(it, todayIso));
 
 // ---------------------------------------------------------------- the check-in
 export type AskKind = 'market' | 'bank' | 'kept';
