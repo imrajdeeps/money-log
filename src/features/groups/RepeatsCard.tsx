@@ -7,7 +7,7 @@ import { monthName } from '../../core/format.ts';
 import type { Group } from '../../core/groups.ts';
 import { fmtINR, isoDate, newId } from '../../core/logic.ts';
 import type { Entry } from '../../core/logic.ts';
-import { doneText, dueNote, errorStatus, peopleIn, repeatError, repeatLine, repeatName, repeatTag } from './repeatText.ts';
+import { doneText, dueNote, errorStatus, peopleIn, repeatError, repeatLine, repeatName, repeatTag, twiceText } from './repeatText.ts';
 import { RepeatSheet } from './RepeatSheet.tsx';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
@@ -52,6 +52,7 @@ function RepeatCard({ r, entries, me, closed, nameOf, onMore }: Readonly<{ r: Gr
   const s = repeatState(r, isoDate(), entries);
   const mine = inRepeat(r, me);
   const tag = repeatTag(s);
+  const twice = twiceText(s);
   return (
     <div className={ui.cx('bg-card rounded-card px-4 py-3.5 flex flex-col gap-2.5', s.kind === 'due' ? 'border-[1.5px] border-accent' : 'border border-line')}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_44px] gap-2 items-center">
@@ -64,6 +65,7 @@ function RepeatCard({ r, entries, me, closed, nameOf, onMore }: Readonly<{ r: Gr
       </div>
       {s.kind === 'due' && <DueActions key={s.month} r={r} s={s} mine={mine} closed={closed} />}
       {s.kind !== 'due' && s.kind !== 'upcoming' && <span className="text-[14px] leading-5">{doneText(s, me, nameOf)}</span>}
+      {twice && <p className={ui.msg('bad')} role="status">{twice}</p>}
     </div>
   );
 }

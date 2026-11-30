@@ -32,6 +32,7 @@ export function repeatTag(s: RepeatState): { text: string; tone: 'warn' | 'good'
   if (s.kind === 'due') return { text: s.today ? tr('Due today') : tr('Due since {0}', shortDate(s.date)), tone: 'warn' };
   if (s.kind === 'upcoming') return { text: tr('Next on {0}', shortDate(s.date)), tone: 'plain' };
   if (s.kind === 'logged') return { text: tr('{0} logged', monthName(s.month)), tone: 'good' };
+  if (s.kind === 'moved') return { text: tr('Moved to {0}', shortDate(s.entry.entry_date)), tone: 'good' };
   if (s.kind === 'skipped') return { text: tr('{0} skipped', monthName(s.month)), tone: 'plain' };
   return { text: tr('{0} done', monthName(s.month)), tone: 'plain' };
 }
@@ -49,7 +50,7 @@ function moneyText(paidBy: string, amount: number, mine: number | undefined, me:
 /** What the card says once this month is done, with the next date. */
 export function doneText(s: Exclude<RepeatState, { kind: 'due' } | { kind: 'upcoming' }>, me: string, nameOf: NameOf): string {
   const next = tr('Next on {0}.', shortDate(s.next));
-  if (s.kind === 'logged') {
+  if (s.kind === 'logged' || s.kind === 'moved') {
     const e = s.entry;
     const day = shortDate(isoDate(new Date(e.created_at)));
     const who = e.owner_id === me ? tr('You logged it on {0}', day) : tr('{0} logged it on {1}', nameOf(e.owner_id ?? ''), day);
@@ -82,3 +83,7 @@ export function repeatError(e: unknown, month: string): string {
   const m = e instanceof Error ? e.message : String(e);
   return m === 'No connection' ? tr('You are offline. Logging, skipping and changing a repeat need a connection.') : m;
 }
+
+/** When more than one expense counts for the month (it was logged twice, or one was moved to it): said under the card's line. */
+export const twiceText = (s: RepeatState): string | null =>
+  (s.kind === 'logged' && s.count > 1 ? tr('{0} expenses of this repeat count for {1}. If it was logged twice, whoever added one can delete it.', s.count, monthName(s.month)) : null);

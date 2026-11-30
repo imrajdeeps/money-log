@@ -155,6 +155,15 @@ everything else in one go, and is safe to repeat.)
 
 (`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
 
+## A repeat's month follows its date (version 2.3.4)
+No SQL, no new package. A month logged from a group repeat is stamped on the expense (`repeat_month`, which the server never changes), and the card read only that stamp: an expense whose date was corrected to the 1st of next month left this month *logged* and next month asked again, so it could be counted twice.
+
+- **An expense counts** for the month it was logged for, or for the later month its date was moved to. Paid early (logged for December, dated 30 November) it keeps its month. A payment made late and dated in the next month counts for that month too (its date cannot tell the two apart): Edit says so, and leaving its date in its own month avoids it.
+- **The card** says *Moved to 1 Dec* for the month it left, *December logged* for the one it went to (not asked again), and the next date after it. *Skip* and *Change* leave such a month out. Deleting the expense, or moving its date back, asks again (unless that month was skipped).
+- **Edit** says which month the new date counts for, and warns when that month has one already. The card says so when two expenses count for a month.
+- **Not covered:** the server checks only the months it marked itself, so a device before 2.3.4, or one that has not yet pulled the moved date, still offers the month and can log it; the card then shows two. *Skip* on such a device avoids it.
+- **Checks:** `npm run check`, `npm test` (new tests for the month an expense counts for, the card, Skip, Change and the notes).
+
 ## The check-in note, corrections and a long history (version 2.3.3)
 No SQL, no new package. Fixes to 2.3.0 to 2.3.2. An account's settings gain the day its figure was last really given (`ck`); a device on an older version keeps working; where it saves the settings without that day, the day the account was confirmed counts.
 
