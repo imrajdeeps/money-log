@@ -158,8 +158,8 @@ everything else in one go, and is safe to repeat.)
 ## A share added by hand that no longer matches (version 2.3.5)
 No SQL, no new package. *Add my share to my budget* makes a payment of your own. It stays as it was when the friend changes the expense afterwards, and while it exists the expense is not counted by itself: a rent moved to December left December empty and November with it.
 
-- **The app says so**, on the expense and on the Month page (the month the payment is in, and the month the expense is in now): the expense is in another month, your share is another figure, or the expense was deleted or no longer has you in it. Another day of the same month changes no total and is not asked about.
-- **Update my share** sets the figure, and the day when the month differs; **Remove my share** when it is gone. Both have Undo (except a removal with photos). **Leave it as it is** is remembered on this device, until the payment or the expense changes again.
+- **The app says so**, on the expense and on the Month page (the month the payment is in, and the month the expense is in now): the expense is in another month, your share is another figure, or the expense was deleted (Month only, it cannot be opened) or no longer has you in it. Another day of the same month changes no total and is not asked about, nor is a day or figure you chose yourself when adding your share, until the friend changes the expense.
+- **Update my share** sets the figure, and the day when the month differs; **Remove my share**, which asks first, when it is gone. All three choices have Undo (except a removal with photos, whose files go for good). **Leave it as it is** is remembered on this device, until the payment or the expense changes again.
 - **Nothing changes by itself:** it is your own payment.
 - **Checks:** `npm run check`, `npm test` (new tests for what matches, the words, the fix and what is left).
 

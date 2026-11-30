@@ -4,7 +4,7 @@
 // past month changes by itself. The rule that keeps it honest: an expense you already added a share of by hand is never counted twice.
 // Pure: no DOM, no storage.
 import { monthLabel, shortDate } from './format.ts';
-import { fmtINR, monthOf, myShare } from './logic.ts';
+import { fmtINR, isIncome, monthOf, myShare, parseTs } from './logic.ts';
 import type { Entry, NewEntryInput } from './logic.ts';
 import type { Group } from './groups.ts';
 import type { GroupKind } from './groupKinds.ts';
@@ -76,7 +76,8 @@ export function shareEntries(
  * "Add my share to my budget" makes a payment of your own, which stays as it was when the expense it came from is changed afterwards, and
  * while it exists the expense is not counted by itself. So the app says when the two no longer match; it never changes the payment itself.
  * moved: the expense is in another month now (another day of the same month changes no total). amount: your share is another figure. gone:
- * the expense was deleted, or you no longer share in it.
+ * the expense was deleted, or you no longer share in it. Only an expense changed after you added your share is looked at: a day or a figure
+ * you chose yourself when adding it is your own choice.
  */
 export interface StaleShare { mine: Entry; of: Entry; share: number; moved: boolean; amount: boolean; gone: boolean }
 
@@ -84,6 +85,7 @@ export interface StaleShare { mine: Entry; of: Entry; share: number; moved: bool
 export const keptKey = (s: StaleShare): string => [s.mine.id, s.mine.entry_date, s.mine.amount, s.of.entry_date, s.share].join('|');
 
 function compareShare(mine: Entry, of: Entry, me: string): StaleShare | null {
+  if (parseTs(of.updated_at) <= parseTs(mine.created_at)) return null;
   const share = of.deleted_at ? 0 : myShare(of, me);
   const gone = share <= 0;
   const moved = !gone && monthOf(of.entry_date) !== monthOf(mine.entry_date);
@@ -98,7 +100,7 @@ export function staleShares(mine: readonly Entry[], shared: readonly Entry[], me
   const left = new Set(kept);
   return mine
     .flatMap((e) => {
-      const of = e.share_of && !e.group_id && !e.deleted_at ? byId.get(e.share_of) : undefined;
+      const of = e.share_of && !e.group_id && !e.deleted_at && !isIncome(e) ? byId.get(e.share_of) : undefined;
       return (of && compareShare(e, of, me)) ?? [];
     })
     .filter((s) => !left.has(keptKey(s)))
@@ -109,7 +111,7 @@ export function staleShares(mine: readonly Entry[], shared: readonly Entry[], me
 export const shareFix = (s: StaleShare): Partial<NewEntryInput> => ({ amount: s.share, ...(s.moved ? { date: s.of.entry_date } : {}) });
 
 /** What the expense is called: the first part of its note, or its category. */
-const shareName = (e: Entry): string => e.note.split(' · ')[0] || e.category;
+export const shareName = (e: Entry): string => e.note.split(' · ')[0] || e.category;
 
 /** In words: what changed, and what your budget still has. */
 export function staleText(s: StaleShare): string {

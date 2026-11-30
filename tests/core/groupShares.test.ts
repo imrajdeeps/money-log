@@ -84,7 +84,7 @@ test('turning it on counts from the start of this month; the chips name the day 
 
 // ---- a share added by hand whose expense changed since (2.3.5)
 const T5 = '2026-11-29T10:00:00.000Z';
-const rentOf = (over: Partial<Entry> = {}): Entry => shared('r1', PRIYA, FLAT, 9000, { [ME]: 3000, [PRIYA]: 6000 }, { entry_date: '2026-11-29', note: 'Room rent · flat', ...over });
+const rentOf = (over: Partial<Entry> = {}): Entry => shared('r1', PRIYA, FLAT, 9000, { [ME]: 3000, [PRIYA]: 6000 }, { entry_date: '2026-11-29', note: 'Room rent · flat', updated_at: '2026-11-30T10:00:00.000Z', ...over });
 const handShare = (over: Partial<Entry> = {}): Entry =>
   ({ ...makeEntry({ amount: 3000, category: 'Rent', date: '2026-11-29', method: null, note: 'my share', shareOf: 'r1' }, T5), id: 'm1', owner_id: ME, ...over });
 const found = (of: Entry, mine: Entry = handShare(), kept: string[] = []): StaleShare[] => staleShares([mine], [of], ME, kept);
@@ -156,4 +156,13 @@ test('the words say what changed and what the budget still has', () => {
   assert.equal(says(rentOf({ shares: { [ME]: 3500, [PRIYA]: 5500 } })), 'Your share of Room rent is ₹3,500 now. Your budget has ₹3,000.');
   assert.equal(says(rentOf({ entry_date: '2026-12-01', shares: { [ME]: 3500, [PRIYA]: 5500 } })), `Room rent is on ${shortDate('2026-12-01')} now and your share is ₹3,500. Your budget has ₹3,000 in November 2026.`);
   assert.equal(says(rentOf({ deleted_at: T5, note: '' })), 'Rent was deleted, or you no longer share in it. Your budget still has ₹3,000 of it.');
+});
+
+test('only an expense changed after the share was added is looked at: what you chose yourself is your own choice; income never is', () => {
+  const asMade = { updated_at: '2026-11-29T09:00:00.000Z' };
+  assert.deepEqual(found(rentOf(asMade), handShare({ entry_date: '2026-12-01' })), [], 'another day picked when adding');
+  assert.deepEqual(found(rentOf(asMade), handShare({ amount: 2500 })), [], 'another figure');
+  assert.deepEqual(found(rentOf({ updated_at: T5, entry_date: '2026-12-01' })), [], 'the same moment');
+  assert.equal(found(rentOf({ entry_date: '2026-12-01' }), handShare({ updated_at: '2027-01-01T00:00:00.000Z' })).length, 1, 'changed after it was added, though the payment was edited later (or put back by Undo)');
+  assert.deepEqual(found(rentOf({ entry_date: '2026-12-01' }), handShare({ kind: 'in' })), []);
 });

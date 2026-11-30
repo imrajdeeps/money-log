@@ -23,7 +23,7 @@ export function ExpenseDialog({ entry, group, onClose }: Readonly<{ entry: Entry
   const ref = useRef<HTMLDialogElement>(null);
   const share = myShare(entry, app.me);
   const added = app.entries.find((x) => x.share_of === entry.id);
-  const stale = useStaleShares().find((s) => s.mine.id === added?.id); // your share, added by hand, no longer matches it
+  const stale = useStaleShares().filter((s) => s.of.id === entry.id); // your share, added by hand, no longer matches it
   const from = shareFrom(group, shareSwitches.use(), sharesFrom.use() || isoDate()); // the group's switch: your share counts in your Month by itself, from a day on
   const counted = from !== null && entry.entry_date >= from;
   const [adding, setAdding] = useState(false);
@@ -55,7 +55,7 @@ export function ExpenseDialog({ entry, group, onClose }: Readonly<{ entry: Entry
       </ul>
       <PhotoStrip entryId={entry.id} canEdit={false} />
 
-      {stale && <StaleShareNote s={stale} />}
+      {stale.map((s) => <StaleShareNote key={s.mine.id} s={s} onDone={() => ref.current?.close()} />)}
       {share > 0 && !added && counted && (
         <p className={ui.msg('good')} role="status">{tr('Your {0} is counted in your Month automatically. You can switch that off in Group settings.', fmtINR(share))}</p>
       )}

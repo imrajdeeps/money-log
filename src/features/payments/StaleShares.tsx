@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
+import { ask } from '../../ui/confirm.tsx';
 import { useApp } from '../../data/context.tsx';
-import { keptKey, shareFix, staleShares, staleText } from '../../core/groupShares.ts';
+import { keptKey, shareFix, shareName, staleShares, staleText } from '../../core/groupShares.ts';
 import type { StaleShare } from '../../core/groupShares.ts';
 import { monthOf } from '../../core/logic.ts';
 import { sharesKept } from '../../data/phonePrefs.ts';
@@ -17,22 +18,38 @@ export function useStaleShares(): StaleShare[] {
   return useMemo(() => staleShares(app.entries, [...app.groupEntries, ...app.deletedGroupEntries], app.me, kept), [app.entries, app.groupEntries, app.deletedGroupEntries, app.me, kept]);
 }
 
-export function StaleShareNote({ s }: Readonly<{ s: StaleShare }>) {
+/** onDone: called after a choice, so a dialog it sits in closes and the message with Undo can be reached. */
+export function StaleShareNote({ s, onDone }: Readonly<{ s: StaleShare; onDone?: () => void }>) {
   const app = useApp();
-  const fix = async () => {
-    const before = s.mine; // what Undo goes back to
-    // removing a payment also removes its photos for good, which Undo cannot bring back
-    const photos = s.gone && app.receipts.some((r) => r.entry_id === before.id && !r.deleted_at);
-    if (s.gone) await app.removeEntry(before.id);
-    else await app.updateEntry(before.id, shareFix(s));
-    app.toast(s.gone ? tr('Removed from your budget') : tr('Your share is updated'), photos ? undefined : { label: tr('Undo'), run: async () => { await app.undoEntry(before); app.toast(tr('Back as it was.')); } });
+  const textId = useId();
+  const before = s.mine; // what Undo goes back to
+  const undo = (run: () => void | Promise<void>) => ({ label: tr('Undo'), run: async () => { await run(); app.toast(tr('Back as it was.')); } });
+  const update = async () => {
+    await app.updateEntry(before.id, shareFix(s));
+    app.toast(tr('Your share is updated'), undo(() => app.undoEntry(before)));
+    onDone?.();
+  };
+  // asked first: after a tap the next note moves up under the finger, and a payment's photos go for good
+  const remove = async () => {
+    const photos = app.receipts.some((r) => r.entry_id === before.id && !r.deleted_at);
+    const question = photos ? tr('Remove your share of {0} from your budget? Its photos go for good.', shareName(s.of)) : tr('Remove your share of {0} from your budget?', shareName(s.of));
+    if (!(await ask(question, tr('Remove')))) return;
+    await app.removeEntry(before.id);
+    app.toast(tr('Removed from your budget'), photos ? undefined : undo(() => app.undoEntry(before)));
+    onDone?.();
+  };
+  const leave = () => {
+    const key = keptKey(s);
+    sharesKept.save([...sharesKept.load(), key]);
+    app.toast(tr('Left as it is'), undo(() => sharesKept.save(sharesKept.load().filter((k) => k !== key))));
+    onDone?.();
   };
   return (
     <div role="note" className="bg-warn-bg rounded-xl p-3 flex flex-col gap-2.5">
-      <span className="text-[14px] leading-5 text-ink">{staleText(s)}</span>
+      <span id={textId} className="text-[14px] leading-5 text-ink">{staleText(s)}</span>
       <div className="flex gap-2 flex-wrap">
-        <button type="button" className={ui.btn('solid', 'none', 'min-h-11 px-4 text-[15px]')} onClick={() => void fix()}>{s.gone ? tr('Remove my share') : tr('Update my share')}</button>
-        <button type="button" className={ui.btn('outline', 'none', 'min-h-11 px-4 text-[15px]')} onClick={() => sharesKept.save([...sharesKept.load(), keptKey(s)])}>{tr('Leave it as it is')}</button>
+        <button type="button" aria-describedby={textId} className={ui.btn('solid', 'none', 'min-h-11 px-4 text-[15px]')} onClick={() => void (s.gone ? remove() : update())}>{s.gone ? tr('Remove my share') : tr('Update my share')}</button>
+        <button type="button" aria-describedby={textId} className={ui.btn('outline', 'none', 'min-h-11 px-4 text-[15px]')} onClick={leave}>{tr('Leave it as it is')}</button>
       </div>
     </div>
   );
