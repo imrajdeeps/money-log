@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { ask } from '../../ui/confirm.tsx';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
-import { classLabel, classesOf, valueNow } from '../../core/worth.ts';
+import { formFigure, settingsOf } from '../../core/accounts.ts';
+import { shortDate } from '../../core/format.ts';
+import { classLabel, classesOf } from '../../core/worth.ts';
 import { isoDate } from '../../core/logic.ts';
 import type { AutoLine, WorthItem, WorthSide } from '../../core/worth.ts';
 import { PageDialog } from '../../ui/PageDialog.tsx';
@@ -11,18 +13,23 @@ import { tr } from '../../core/i18n.ts';
 
 // One thing the person owns or owes: which side, what kind, a name and a value; a loan can also have an EMI and a yearly rate, from which
 // the app estimates the balance month by month. Removing asks first.
+// An account (2.3.3) shows the figure confirmed on its day: correcting it here puts a typo right, it is not a check-in.
 // onWorkOut (2.3): offered for an item kept by hand once net worth is worked out from accounts: set it up to move with payments instead.
 export function WorthForm({ item, auto, onDone, onWorkOut }: Readonly<{ item?: WorthItem; auto: readonly AutoLine[]; onDone: () => void; onWorkOut?: () => void }>) {
   const app = useApp();
+  const account = item !== undefined && settingsOf(item) !== null;
   const [side, setSide] = useState<WorthSide>(item?.s ?? 'a');
   const [cls, setCls] = useState(item?.c ?? 'liquid');
   const [name, setName] = useState(item?.n ?? '');
-  const [amount, setAmount] = useState(item ? String(valueNow(item, isoDate())) : ''); // a loan shows its estimate: saving without a change must not put back the balance typed months ago
+  const [amount, setAmount] = useState(item ? String(formFigure(item, isoDate())) : ''); // a loan shows its estimate: saving without a change must not put back the balance typed months ago
   const [emi, setEmi] = useState(item && item.e > 0 ? String(item.e) : '');
   const [rate, setRate] = useState(item && item.r > 0 ? String(item.r) : '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const loan = side === 'd' && cls === 'loan';
+
+  const plainLabel = account ? tr('Value on {0}', shortDate(item.d)) : tr('Value now');
+  const amountLabel = loan ? tr('Balance still to pay') : plainLabel;
 
   function pickSide(next: WorthSide) { setSide(next); setCls(next === 'a' ? 'liquid' : 'loan'); setError(''); }
 
@@ -56,10 +63,13 @@ export function WorthForm({ item, auto, onDone, onWorkOut }: Readonly<{ item?: W
         )}
         <fieldset className={ui.chipsBare}>
           <legend>{tr('Kind')}</legend>
-          {classesOf(side).map((c) => <button key={c} type="button" className={ui.chipTick} aria-pressed={cls === c} onClick={() => { setCls(c); setError(''); }}>{classLabel(side, c)}</button>)}
+          {classesOf(side).filter((c) => !account || c !== 'loan' || cls === 'loan').map((c) => <button key={c} type="button" className={ui.chipTick} aria-pressed={cls === c} onClick={() => { setCls(c); setError(''); }}>{classLabel(side, c)}</button>)}
         </fieldset>
         <label className={ui.fieldBare}><span>{tr('Name')}</span><input value={name} maxLength={40} placeholder={side === 'a' ? tr('HDFC savings, Gold, Flat') : tr('Home loan, Card')} onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
-        <label className={ui.fieldBare}><span>{loan ? tr('Balance still to pay') : tr('Value now')}</span><input inputMode="decimal" placeholder="₹" value={amount} onChange={(e) => { setAmount(e.target.value); setError(''); }} /></label>
+        <div>
+          <label className={ui.fieldBare}><span>{amountLabel}</span><input inputMode="decimal" placeholder="₹" value={amount} onChange={(e) => { setAmount(e.target.value); setError(''); }} /></label>
+          {account && <p className={ui.hint}>{tr('Correct it if it was typed wrong: payments since then still count. To say what it holds today, close this and use Confirm today\'s balance.')}</p>}
+        </div>
         {loan && (
           <>
             <label className={ui.fieldBare}><span>{tr('EMI each month')}</span><input inputMode="decimal" placeholder="₹" value={emi} onChange={(e) => { setEmi(e.target.value); setError(''); }} /></label>

@@ -37,7 +37,7 @@
 
   A gap in the bank shows as spending you did not log ("₹3,000 went out that you did not log"), with *Add ₹3,000 to Other* or *Leave it out*.
 - **Why it moved** (`NwWhy`) splits a month's change into what you saved, markets and interest, lists *Moved, not changed* apart, and says how much of what came in you kept ("You kept 58% of what came in this month").
-- **History:** every figure you typed before stays in the history and the chart. From the switch on, the worked-out figure is recorded when it changes, at most one such point a week, and at each check-in.
+- **History:** every figure you typed before stays in the history and the chart. From the switch on, the worked-out figure is recorded when it changes, at most one such point a week, and at each check-in. When the history nears its cap, the oldest worked-out points make room (never a typed or checked-in figure, nor the last one of a month).
 - Still **off by default**, inside Plan (Settings, Features). Off only hides it; nothing is deleted.
 
 ## Data (goals block, no SQL)
