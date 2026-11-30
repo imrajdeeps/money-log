@@ -61,8 +61,8 @@ test('why your simplified payment is that amount', () => {
   assert.equal(w.changed, true);
   assert.deepEqual(whyLines(w, ME, nameOf), ['₹732 you owe Aarav, plus ₹160 you owe Meera.', 'Simplified, you pay the same ₹892 in all: ₹892 to Aarav.']);
   const forAarav = myWhy(AARAV, simplifyDebts(bal), pairwiseDebts(G, entries, []));
-  const asAarav = (u: string) => ({ [ME]: 'Rajdeep', [MEERA]: 'Meera', [AARAV]: 'You' })[u]!;
-  assert.deepEqual(whyLines(forAarav, AARAV, asAarav), ['Rajdeep owes you ₹732, plus Meera owes you ₹572.', 'Simplified, you get the same ₹1,304 in all: ₹892 from Rajdeep, ₹412 from Meera.']);
+  const asAarav = (u: string) => ({ [ME]: 'Rohan', [MEERA]: 'Meera', [AARAV]: 'You' })[u]!;
+  assert.deepEqual(whyLines(forAarav, AARAV, asAarav), ['Rohan owes you ₹732, plus Meera owes you ₹572.', 'Simplified, you get the same ₹1,304 in all: ₹892 from Rohan, ₹412 from Meera.']);
   const two = [ex('Dinner', AARAV, { [ME]: 100, [AARAV]: 100 })];
   assert.equal(myWhy(ME, simplifyDebts(groupBalances(G, two, [])), pairwiseDebts(G, two, [])).changed, false, 'nothing to explain when simplifying changes nothing');
 });

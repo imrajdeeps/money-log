@@ -1740,7 +1740,7 @@ declare
   q constant text := 'f2200001-0000-4000-8000-000000000002';
   r constant text := 'f2200001-0000-4000-8000-000000000003';
   s constant text := 'f2200001-0000-4000-8000-000000000004';
-  rp1 constant uuid := 'f2200002-0000-4000-8000-000000000001'; -- Rent, P pays, P 9,000 and Q 6,000
+  rp1 constant uuid := 'f2200002-0000-4000-8000-000000000001'; -- Rent, P pays, P 10,000 and Q 8,000
   rp2 constant uuid := 'f2200002-0000-4000-8000-000000000002'; -- Internet, on the 1st, started last month
   rp3 constant uuid := 'f2200002-0000-4000-8000-000000000003'; -- in a trip that gets closed
   rp4 constant uuid := 'f2200002-0000-4000-8000-000000000004'; -- stopped while this month is still open

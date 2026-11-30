@@ -276,6 +276,28 @@ test('confirming accounts by changing one is not a market move: an earlier figur
   assert.equal(markets(second, '2026-12-15', sip), 5000, 'and the next surprise adds to it');
 });
 
+test('what confirming without a check-in keeps: nothing in the month an account was set up, nothing from the last day of the month before, never below zero', () => {
+  const day = '2026-12-10';
+  const change = (g: Goals) => changeAccount(g, BANK, { ...NO_SETTINGS, pay: ['UPI'] }, workAccounts(g, [], ME, day), day, `${day}T10:00:00.000Z`);
+  const mf = (over: Partial<WorthItem>): Goals => ({ ...goals(), [MF]: { ...(goals()[MF] as WorthItem), a: 210000, d: '2026-12-02', p: 200000, pd: '2026-11-01', ...over } });
+  const after = (g: Goals) => { const it = change(g)[MF] as WorthItem; return [it.a, it.d, it.p, it.pd]; };
+  assert.deepEqual(after(mf({})), [210000, day, 200000, '2026-11-01'], 'checked in this month: kept, with the day it counts from');
+  assert.deepEqual(after(mf({ p: null, pd: '' })), [210000, day, null, ''], 'set up this month, not checked yet');
+  assert.deepEqual(after(mf({ d: '2026-11-30' })), [210000, day, null, ''], 'the last day of the month before is not this month');
+  assert.deepEqual(after(mf({ d: '2026-12-01' }))[2], 200000, 'the 1st is');
+  // checked in at 10,000 when 2,000 was expected, then 9,000 paid from it: 8,000 of surprise would put the earlier figure below zero
+  const paid = [pay({ amount: 9000, category: 'Groceries', method: 'Cash', date: '2026-12-05' })];
+  const low: Goals = { ...goals(), [MF]: { ...item(MF, 'Mutual funds', 'a', 'invest', 10000, { mk: true, pay: ['Cash'] }), d: '2026-12-02', p: 2000, pd: '2026-11-01' } };
+  const below = changeAccount(low, BANK, { ...NO_SETTINGS, pay: ['UPI'] }, workAccounts(low, paid, ME, day), day, `${day}T10:00:00.000Z`)[MF] as WorthItem;
+  assert.deepEqual([below.a, below.p, below.pd], [1000, null, ''], 'an item with a figure below zero would be dropped by other devices');
+  // a bank's or a deposit's difference at a check-in is not a market move
+  const bank: Goals = { ...goals(), [BANK]: { ...(goals()[BANK] as WorthItem), d: '2026-12-02', p: 70000, pd: '2026-11-01' } };
+  assert.equal((change(bank)[BANK] as WorthItem).p, null);
+  // marketUnchecked has the same edge
+  assert.equal(marketUnchecked(mf({ d: '2026-11-30' }), '2026-11-30'), true);
+  assert.equal(marketUnchecked(mf({ d: '2026-12-01' }), '2026-11-30'), false);
+});
+
 test('an item kept by hand and set up from its page starts fresh: the difference from an old typed value is not a market move', () => {
   const hand: Goals = { ...goals(), [MF]: { ...item(MF, 'Mutual funds', 'a', 'invest', 250000), p: 200000, pd: '2026-09-01' } };
   const up = changeAccount(hand, MF, { ...NO_SETTINGS, mk: true }, workAccounts(hand, [], ME, TODAY), TODAY, NOW);

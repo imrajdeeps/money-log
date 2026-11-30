@@ -1405,7 +1405,7 @@ test('the latest profile change wins on both phones, whichever phone pushes firs
   await saveProfileOn(a, 'Raj', '', iso(-5000));
   await a.sync.sync(); await b.sync.sync();
   await saveProfileOn(b, 'Raj Singh', '+919876543210', iso(-1000)); // the later change, made on B
-  await saveProfileOn(a, 'Rajdeep', '', iso(-3000)); // an earlier change made offline on A
+  await saveProfileOn(a, 'Rohan', '', iso(-3000)); // an earlier change made offline on A
   await a.sync.sync(); // A pushes its older change first: it is accepted only if it is newer than the cloud's (it is not)
   await b.sync.sync(); await a.sync.sync();
   for (const d of [a, b]) assert.deepEqual([(await profileOf(d))!.name, (await profileOf(d))!.whatsapp], ['Raj Singh', '+919876543210']);
