@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../../data/context.tsx';
-import { checkInAsks, dayBeforeMonth, recordedAhead, settingsOf, workedForYou } from '../../core/accounts.ts';
+import { aheadText, checkInAsks, dayBeforeMonth, recordedAhead, settingsOf, workedForYou } from '../../core/accounts.ts';
 import { checkInDay } from '../../core/features.ts';
 import type { Ask } from '../../core/accounts.ts';
 import { ordinal, shortDate } from '../../core/format.ts';
@@ -90,7 +90,7 @@ export function AccountsCheckIn({ view, onDone }: Readonly<{ view: WorthView; on
   const app = useApp();
   const asks = useMemo(() => checkInAsks(app.goals, view.worked, view.today), [app.goals, view.worked, view.today]);
   const forYou = useMemo(() => workedForYou(app.goals, view.worked, view.today), [app.goals, view.worked, view.today]);
-  const ahead = useMemo(() => recordedAhead(view.entries, app.settlements, app.me, view.today), [view.entries, app.settlements, app.me, view.today]);
+  const ahead = useMemo(() => aheadText(recordedAhead(Object.values(view.worked), view.entries, app.settlements, app.me, view.today)), [view.worked, view.entries, app.settlements, app.me, view.today]);
   const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries(asks.filter((a) => a.kind !== 'bank').map((a) => [a.id, String(a.expected)])));
   const [banks, setBanks] = useState<Record<string, BankAnswer>>(() => Object.fromEntries(asks.filter((a) => a.kind === 'bank').map((a) => [a.id, { same: null, text: String(a.expected), gap: null }])));
   const [error, setError] = useState('');
@@ -138,7 +138,7 @@ export function AccountsCheckIn({ view, onDone }: Readonly<{ view: WorthView; on
         <h3 className="m-0 text-[20px] font-bold">{tr('Check in')}</h3>
         <p className="m-0 text-[14px] text-muted">{asks.length === 1 ? tr('Only the 1 figure the app cannot work out. The rest moved with your payments.') : tr('Only the {0} figures the app cannot work out. The rest moved with your payments.', asks.length)}</p>
       </div>
-      {ahead.length > 0 && <p className={ui.msg()} role="note">{tr('Already counted, dated today: {0}. If it has not happened yet, check in after it has.', ahead.map((a) => `${a.label} ${fmtINR(a.amount)}`).join(', '))}</p>}
+      {ahead && <p className={ui.msg()} role="note">{ahead}</p>}
       <div className="flex flex-col px-4 bg-card border border-line rounded-card [&>*+*]:border-t [&>*+*]:border-line">
         {asks.map((a) => {
           if (a.kind === 'market') return <MarketAsk key={a.id} a={a} item={itemOf(a.id)} text={texts[a.id] ?? ''} onText={(t) => { setTexts({ ...texts, [a.id]: t }); setError(''); }} />;

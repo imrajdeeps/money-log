@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../../data/context.tsx';
-import { NO_SETTINGS, settingsOf } from '../../core/accounts.ts';
+import { aheadText, recordedAhead, NO_SETTINGS, settingsOf } from '../../core/accounts.ts';
 import type { AccountSettings } from '../../core/accounts.ts';
 import { shortDate } from '../../core/format.ts';
 import type { WorthItem } from '../../core/goals.ts';
@@ -95,6 +95,8 @@ function InOut({ item, inflow, outflow, interest }: Readonly<{ item: WorthItem; 
 // Confirm today's balance: the figure the account really holds, which the payments then move on from.
 function ConfirmBalance({ item, expected, view, onDone }: Readonly<{ item: WorthItem; expected: number; view: WorthView; onDone: () => void }>) {
   const app = useApp();
+  const worked = view.worked[item.id];
+  const ahead = worked ? aheadText(recordedAhead([worked], view.entries, app.settlements, app.me, view.today)) : null;
   const [text, setText] = useState(String(expected));
   const [error, setError] = useState('');
   const save = async () => {
@@ -107,6 +109,7 @@ function ConfirmBalance({ item, expected, view, onDone }: Readonly<{ item: Worth
   return (
     <div className="flex flex-col gap-2.5 bg-press rounded-card p-3.5">
       <label className={ui.fieldBare}><span>{tr("Today's balance")}</span><input inputMode="decimal" value={text} onChange={(e) => { setText(e.target.value); setError(''); }} /></label>
+      {ahead && <p className={ui.msg()} role="note">{ahead}</p>}
       {error && <p className={ui.msg('bad')} role="alert">{error}</p>}
       <div className="flex gap-2.5 [&>*]:flex-1">
         <button type="button" className={ui.btn()} onClick={() => void save()}>{tr('Confirm')}</button>

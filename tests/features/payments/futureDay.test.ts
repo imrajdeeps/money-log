@@ -13,7 +13,7 @@ import { standOf } from '../../../src/core/recurring.ts';
 import type { PlanData } from '../../../src/core/logic.ts';
 import type { Settlement } from '../../../src/core/groups.ts';
 import { cashFlow, upcomingFlow, upcomingText } from '../../../src/core/income.ts';
-import { NO_SETTINGS, cashMoves, recordedAhead, settingsField, whyItMoved, workAccounts } from '../../../src/core/accounts.ts';
+import { NO_SETTINGS, aheadText, cashMoves, recordedAhead, settingsField, whyItMoved, workAccounts } from '../../../src/core/accounts.ts';
 import type { Goals, WorthItem } from '../../../src/core/goals.ts';
 
 const TODAY = '2026-11-30';
@@ -189,15 +189,25 @@ test('the cash flow says what of it is still to come, this month and later', () 
   assert.equal(upcomingText({ in: 0, out: 0, laterIn: 770 }), '₹770 to come in is recorded for later months.');
 });
 
-test('the check-in names what is dated today but was recorded before today, and nothing else', () => {
+test('the check-in names what is dated today, was recorded before today, and is really in an account\'s figure; each once', () => {
   const D = '2026-12-01';
   const early = { created_at: '2026-11-29T10:00:00.000Z' };
   const today = { created_at: '2026-12-01T12:00:00.000Z' };
+  const acc = (id: string, over: object, w: object): WorthItem => ({ id, k: 'w', n: 'A', s: 'a', c: 'liquid', a: 10000, d: '2026-11-01', p: null, pd: '', e: 0, r: 0, x: 0, t: T9, w: settingsField({ ...NO_SETTINGS, ...w }), ...over });
+  const [bank, fund] = [U(910), U(911)];
+  const items: Goals = { [bank]: acc(bank, {}, { pay: ['UPI'], inc: true }), [fund]: acc(fund, { c: 'invest' }, { cat: ['SIP'] }) };
   const salary = pay(D, 50000, { kind: 'in', category: 'Salary', method: null, ...early });
   const rent = pay(D, 1000, { group_id: G, paid_by: ME, shares: { [ME]: 600, [RAVI]: 400 }, note: 'Rent · flat', ...early });
-  const list = [salary, rent, pay(D, 5, today), pay('2026-11-30', 6, early), pay('2026-12-02', 7, early), pay(D, 8, { ...early, deleted_at: T9 }), pay(D, 9, { ...early, group_id: G, paid_by: RAVI, shares: { [ME]: 9 } }), pay(D, 10, { ...early, share_of: U(5) })];
+  const sip = pay(D, 11, { category: 'SIP', ...early }); // out of one account, into the other: named once
+  const list = [salary, rent, sip, pay(D, 5, today), pay('2026-11-30', 6, early), pay('2026-12-02', 7, early), pay(D, 8, { ...early, deleted_at: T9 }), pay(D, 9, { ...early, group_id: G, paid_by: RAVI, shares: { [ME]: 9 } }), pay(D, 10, { ...early, share_of: U(5) }), pay(D, 900, { ...early, method: 'Card' })];
   const st = [{ ...paid(D), ...early }, { ...paid(D, RAVI, ME, 70), ...early }, { ...paid('2026-12-02'), ...early }, { ...paid(D, ME, RAVI, 1), ...today }, { ...paid(D, RAVI, U(7), 2), ...early }, { ...paid(D, ME, RAVI, 3), ...early, deleted_at: T9 }];
-  assert.deepEqual(recordedAhead(list, st, ME, D), [{ label: 'Salary', amount: 50000 }, { label: 'Rent', amount: 1000 }, { label: 'You paid back', amount: 400 }, { label: 'Paid back to you', amount: 70 }]);
-  assert.deepEqual(recordedAhead([], [], ME, D), []);
+  const worked = (g: Goals) => workAccounts(g, list, ME, D, cashMoves(st, g, ME));
+  const names = (g: Goals, only?: string) => recordedAhead(only ? [worked(g)[only]!] : Object.values(worked(g)), list, st, ME, D).map((a) => `${a.label} ${a.amount}`);
+  assert.deepEqual(names(items), ['Salary 50000', 'Rent 1000', 'SIP 11', 'You paid back 400', 'Paid back to you 70'], 'the card payment has no account');
+  assert.deepEqual(names(items, fund), ['SIP 11'], 'one account: only its own');
+  assert.deepEqual(names({ [bank]: acc(bank, {}, { pay: ['Cash'] }) }), ['You paid back 400', 'Paid back to you 70'], 'no account for the salary or UPI');
+  assert.deepEqual(names({ [bank]: acc(bank, { d: D }, { pay: ['UPI'], inc: true, at: '2026-12-01T11:00:00.000Z' }) }), [], 'confirmed today: nothing recorded earlier is counted any more');
+  assert.equal(aheadText([]), null);
+  assert.equal(aheadText([{ label: 'Salary', amount: 50000 }, { label: 'Rent', amount: 1000 }]), 'Already counted, dated today: Salary ₹50,000, Rent ₹1,000. If it has not happened yet, check in after it has.');
 });
 const T9 = '2026-11-30T10:00:00.000Z';
