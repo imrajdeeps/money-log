@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { shortDate } from '../../src/core/format.ts';
 import assert from 'node:assert/strict';
 import { MAX_SEEN, groupActivity, seenKeys } from '../../src/core/groupActivity.ts';
 import { makeEntry } from '../../src/core/logic.ts';
@@ -83,4 +84,13 @@ test('2.2: someone else setting up, changing, skipping or stopping a repeat is l
   const seen = seenKeys([], [], G, { repeats });
   assert.deepEqual(groupActivity([], [], G, ME, seen, name, { repeats }).items, [], 'seen once, not listed again');
   assert.equal(seen.includes('repeat|r6|' + at(7)), false, 'another group\'s repeat is not this group\'s news');
+});
+
+test('2.3.6: a payment recorded for a later day says the day, and that it was recorded, not paid', () => {
+  const at = '2026-11-30T10:00:00.000Z';
+  const text = (over: Partial<Settlement>) => groupActivity([], [{ ...settle('s1', PRIYA, ME, PRIYA, 500, at), settle_date: '2026-11-30', ...over }], G, ME, [], name).items.map((a) => a.text);
+  assert.deepEqual(text({}), ['Priya recorded that You paid Priya ₹500']);
+  assert.deepEqual(text({ settle_date: '2026-11-29' }), ['Priya recorded that You paid Priya ₹500'], 'an earlier day');
+  assert.deepEqual(text({ settle_date: '2026-12-05' }), [`Priya recorded ₹500 from You to Priya for ${shortDate('2026-12-05')}`]);
+  assert.deepEqual(text({ settle_date: '2026-12-05', from_user: PRIYA, to_user: ME }), [`Priya recorded ₹500 from Priya to You for ${shortDate('2026-12-05')}`]);
 });

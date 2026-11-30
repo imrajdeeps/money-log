@@ -11,6 +11,9 @@ import { monthOverview, topCategories } from '../../../src/features/home/dashboa
 import { firstPayments } from '../../../src/core/paymentSort.ts';
 import { standOf } from '../../../src/core/recurring.ts';
 import type { PlanData } from '../../../src/core/logic.ts';
+import type { Settlement } from '../../../src/core/groups.ts';
+import { NO_SETTINGS, cashMoves, settingsField, workAccounts } from '../../../src/core/accounts.ts';
+import type { Goals, WorthItem } from '../../../src/core/goals.ts';
 
 const TODAY = '2026-11-30';
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -124,4 +127,34 @@ test('a repeat set up with an expense for a later month is not "logged" before i
   assert.equal(standOf({ l: '2026-11' }, '2026-12'), 'due');
   assert.equal(standOf({ l: '2026-12' }, '2026-12'), 'done');
   assert.equal(standOf({ l: '2027-06' }, '2026-12'), 'later');
+});
+
+// ---- a payment between two people recorded for a later day (2.3.6)
+const paid = (date: string, from = ME, to = RAVI, amount = 400): Settlement =>
+  ({ id: U(++n), group_id: G, from_user: from, to_user: to, amount, settle_date: date, created_by: ME, created_at: '2026-11-30T10:00:00.000Z', updated_at: '2026-11-30T10:00:00.000Z', deleted_at: null, dirty: 0 });
+
+test('a payment for a later day counts in the group\'s balances at once, and in net worth only from its day', () => {
+  const owed = pay('2026-11-10', 1000, { group_id: G, paid_by: RAVI, shares: { [ME]: 400, [RAVI]: 600 } }); // you owe 400
+  const later = paid('2026-12-05');
+  assert.equal(groupBalances(G, [owed], [later])[ME] ?? 0, 0, 'settled in the group');
+  assert.equal(groupsNet([{ id: G }], [owed], [later], ME, TODAY), -400, 'still owed: no money has moved');
+  assert.equal(groupsNet([{ id: G }], [owed], [later], ME, '2026-12-04'), -400);
+  assert.equal(groupsNet([{ id: G }], [owed], [later], ME, '2026-12-05'), 0);
+  assert.equal(groupsNet([{ id: G }], [owed], [paid(TODAY)], ME, TODAY), 0, 'today has happened');
+  assert.equal(groupsNet([{ id: G }], [owed], [later, paid('2026-11-30', ME, RAVI, 100)], ME, TODAY), -300);
+  assert.equal(groupsNet([{ id: G }], [pay('2026-11-10', 1000, { group_id: G, paid_by: ME, shares: { [ME]: 600, [RAVI]: 400 } })], [paid('2026-12-05', RAVI, ME)], ME, TODAY), 400, 'one you will receive: still owed to you');
+});
+
+test('net worth as a whole does not move when it is recorded, nor on its day: the bank and the group line change together', () => {
+  const bank = U(900);
+  const items: Goals = { [bank]: { id: bank, k: 'w', n: 'Bank', s: 'a', c: 'liquid', a: 10000, d: '2026-11-01', p: null, pd: '', e: 0, r: 0, x: 0, t: '2026-11-01T10:00:00.000Z', w: settingsField({ ...NO_SETTINGS, pay: ['UPI'], inc: true }) } satisfies WorthItem };
+  const owed = pay('2026-11-10', 1000, { group_id: G, paid_by: RAVI, shares: { [ME]: 400, [RAVI]: 600 }, owner_id: RAVI });
+  const total = (st: Settlement[], day: string) => workAccounts(items, [owed], ME, day, cashMoves(st, items, ME))[bank]!.value + groupsNet([{ id: G }], [owed], st, ME, day);
+  for (const day of [TODAY, '2026-12-04', '2026-12-05', '2026-12-31']) {
+    assert.equal(total([], day), 9600, 'before');
+    assert.equal(total([paid('2026-12-05')], day), 9600, `paying, on ${day}`);
+    assert.equal(total([paid('2026-12-05', RAVI, ME)], day), 9600, `receiving, on ${day}`);
+  }
+  assert.equal(workAccounts(items, [owed], ME, '2026-12-04', cashMoves([paid('2026-12-05')], items, ME))[bank]!.value, 10000);
+  assert.equal(workAccounts(items, [owed], ME, '2026-12-05', cashMoves([paid('2026-12-05')], items, ME))[bank]!.value, 9600);
 });

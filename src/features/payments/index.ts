@@ -2,6 +2,7 @@
 
 export { AllPayments } from './AllPayments.tsx';
 export { EditDialog } from './EditDialog.tsx';
+export { dayProblem, latestDay } from './formChecks.ts';
 export { ExpenseDialog } from './ExpenseDialog.tsx';
 export { QuickLog } from './QuickLog.tsx';
 export { RecentList } from './RecentList.tsx';

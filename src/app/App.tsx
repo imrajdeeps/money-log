@@ -91,7 +91,9 @@ function Shell() {
   const params = useParams({ strict: false }) as { part?: string; groupId?: string };
   const section = cleanSection(params.part); // the part of Settings that is open, if any
   const groupId = params.groupId; // the group that is open, if any
-  const group = useSearch({ from: '/month', shouldThrow: false })?.g; // the Month page shows just this group's categories
+  const monthSearch = useSearch({ from: '/month', shouldThrow: false });
+  const group = monthSearch?.g; // the Month page shows just this group's categories
+  const month = monthSearch?.m; // and this month, when it is not the current one
   const addSearch = useSearch({ from: '/add', shouldThrow: false });
   const addCategory = addSearch?.category; // Add expense starts with this category
   const addKind = addSearch?.kind; // or on Received
@@ -131,6 +133,9 @@ function Shell() {
   const goAddFor = useCallback((category: string) => { void navigate({ to: '/add', search: { category } }); }, [navigate]);
   const goPage = useCallback((to: Section, part?: string) => { anchor.current = part; void navigate({ to: ROUTES[to] }); }, [navigate]);
   const goMonth = useCallback((g?: Group) => { void navigate({ to: '/month', search: g ? { g } : {} }); }, [navigate]);
+  // on the Month page itself: a group keeps the month, a month keeps the group and takes the place of the last one in the history
+  const pickGroup = useCallback((g?: Group) => { void navigate({ to: '/month', search: { ...(g ? { g } : {}), ...(month ? { m: month } : {}) } }); }, [navigate, month]);
+  const pickMonth = useCallback((m?: string) => { void navigate({ to: '/month', search: { ...(group ? { g: group } : {}), ...(m ? { m } : {}) }, replace: true }); }, [navigate, group]);
   const goGroup = useCallback((id?: string, settings = false) => {
     if (!id) void navigate({ to: '/groups' });
     else void navigate(settings ? { to: '/groups/$groupId/settings', params: { groupId: id } } : { to: '/groups/$groupId', params: { groupId: id } });
@@ -229,7 +234,7 @@ function Shell() {
         <div hidden={page !== 'add'} className="animate-page-in">
           <PageBody title={tr('Add expense')} back onBack={goHome} wide><QuickLog amountRef={amountRef} onSaved={goHome} category={addCategory} kind={addKind} group={addGroup} sms={sms} onSms={clearSms} onSeeAll={() => goPage('payments')} /></PageBody>
         </div>
-        {page === 'month' && <div className="animate-page-in"><MonthScreen group={group} onGroup={goMonth} onAddExpense={goAddFor} onInsights={() => goPage('analytics')} onCashFlow={() => goPage('cashflow')} /></div>}
+        {page === 'month' && <div className="animate-page-in"><MonthScreen group={group} month={month} onGroup={pickGroup} onMonth={pickMonth} onAddExpense={goAddFor} onInsights={() => goPage('analytics')} onCashFlow={() => goPage('cashflow')} /></div>}
         {(page === 'plan' || page === 'goals') && <div className="animate-page-in"><FeatureGate feature="plan" heading={TITLES.plan} onOpen={openFeatures}><PlanScreen onUdhaar={() => goPage('udhaar')} onFeatures={openFeatures} onNetWorth={() => goPage('networth')} /></FeatureGate></div>}
         {page === 'groups' && <div className="animate-page-in"><GroupsScreen groupId={groupId} settings={routeId === '/groups/$groupId/settings'} onOpen={goGroup} openSettings={() => goSettings('account')} openCircle={() => goPage('circle')} openUdhaar={() => goPage('udhaar')} onAdd={goAddGroup} /></div>}
         {page === 'udhaar' && <PageBody title={TITLES.udhaar} intro={tr('Money lent or borrowed with friends. Private unless you share an entry with someone in your Circle.')} back onBack={goHome} wide><FeatureGate feature="udhaar" onOpen={openFeatures}><UdhaarScreen /></FeatureGate></PageBody>}

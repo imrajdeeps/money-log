@@ -10,6 +10,7 @@ import { StaleSharesCard } from '../payments/index.ts';
 import { BudgetsDialog } from './BudgetsDialog.tsx';
 import { CategoryActions } from './CategoryActions.tsx';
 import { planForMonth } from '../../core/categories.ts';
+import { addressMonth } from '../../core/monthAddress.ts';
 import { splitColumns } from '../../core/columns.ts';
 import type { Group } from '../../core/logic.ts';
 import { GROUPS, budgetEntries, fmtINR, isoDate, lastMonthWith, monthOf, shiftMonth, summarizeMonth } from '../../core/logic.ts';
@@ -89,11 +90,13 @@ function GroupSection({ g, rows, total, over, onPick, first }: Readonly<{ g: Gro
 const MONTH_BTN = 'w-11 h-11 rounded-xl border border-control-line bg-card text-ink flex items-center justify-center cursor-pointer disabled:border-line disabled:bg-transparent disabled:text-disabled-ink disabled:cursor-not-allowed';
 const LINK_TILE = 'flex justify-between items-center min-h-[52px] p-3.5 bg-card border border-line rounded-card text-ink text-[15px] font-[650] text-left cursor-pointer [font-family:inherit] [&>svg]:text-muted';
 
-// group: show only that group's categories (a tile on the Overview was tapped); onGroup() shows them all again.
-export function MonthScreen({ group, onGroup, onAddExpense, onInsights, onCashFlow }: Readonly<{ group?: Group; onGroup: (g?: Group) => void; onAddExpense: (category: string) => void; onInsights: () => void; onCashFlow: () => void }>) {
+// group: show only that group's categories (a tile on the Overview was tapped); onGroup() shows them all again. month: the one in the
+// address, none for this month (2.3.6: a refresh stays on it).
+export function MonthScreen({ group, month: chosen, onGroup, onMonth, onAddExpense, onInsights, onCashFlow }: Readonly<{ group?: Group; month?: string; onGroup: (g?: Group) => void; onMonth: (m?: string) => void; onAddExpense: (category: string) => void; onInsights: () => void; onCashFlow: () => void }>) {
   const app = useApp();
   const current = monthOf(isoDate());
-  const [month, setMonth] = useState(current);
+  const month = chosen ?? current;
+  const setMonth = (m: string) => onMonth(addressMonth(m, current));
   const [editing, setEditing] = useState(false);
   const [focusCat, setFocusCat] = useState<string | undefined>(undefined); // the budgets dialog opens on this category
   const [picked, setPicked] = useState<string | null>(null); // the category whose button was tapped
