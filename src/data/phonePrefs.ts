@@ -13,6 +13,9 @@ export const sharesFrom = localPref<string>('money-log.shares-from', (v) => (typ
 /** The shares added by hand that the person chose to leave as they are although the expense changed (2.3.5, core/groupShares.ts keptKey). */
 export const sharesKept = localPref<string[]>('money-log.shares-kept', (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length < 200).slice(-300) : []), []);
 
+/** What Month leaves out that the person chose to leave out (2.3.9, core/groupShares.ts leftKey). */
+export const leftKept = localPref<string[]>('money-log.left-out-kept', (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length < 100).slice(-200) : []), []);
+
 /** Which automatic lines the person added to net worth: what friends owe (group balances) and money lent and borrowed (Udhaar). */
 export interface WorthAuto { groups: boolean; udhaar: boolean }
 export const worthAuto = localPref<WorthAuto>('money-log.worth-auto', (v) => {
