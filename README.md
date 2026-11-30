@@ -160,9 +160,10 @@ No SQL, no new package. Fixes to 2.3.0.
 
 - **"Markets: check in to know"** shows again for a market account in the month it was set up, until its first check-in.
 - **Change on an account page** confirms every account at today's figure. It no longer carries an old "expected" figure along: a market move of an earlier month, or the difference from a value typed long ago, showed as this month's markets. A check-in of this month keeps its move, unless the account stops being a market value in between. Net worth itself was not affected; only the split in *Why it moved* was. What an earlier *Change* left behind goes away by itself next month.
+- **The history keeps each month's last figure.** The weekly point of the worked-out figure moved forward every time it was used, so a month lost the figure it starts from ("Up since 1 Dec") and earlier points were overwritten. It now moves only within a week of the month, so a month keeps the figure of the last day Plan was opened in it. Points already overwritten cannot be brought back, and a device still on 2.3.1 or older can overwrite one until it is updated.
 - **The shares in *Why it moved*** add up to 100%.
 - Examples in the docs and tests are made up.
-- **Checks:** `npm run check`, `npm test` (new tests for the hint, *Change*, an item set up from its page, and the shares).
+- **Checks:** `npm run check`, `npm test` (new tests for the hint, *Change*, an item set up from its page, the history used every day, and the shares).
 
 ## An expense for a later day (version 2.3.1)
 No SQL, no new package. Add, Edit and *Add my share to my budget* take a day up to a year from today for an expense; money received still cannot be dated ahead (it has not come in yet). The database never limited the day, so devices on an older version show these payments too; until updated they refuse to edit one while its day is still ahead, cannot open a later month on the Month page, and count it in goals, Insights and the group line of net worth at once.

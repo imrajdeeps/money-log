@@ -235,6 +235,37 @@ test('the worked-out figure is kept in the history at most once a week, and a ch
   assert.equal(recordWorked(same, 135, '2026-12-11', NOW), same, 'nothing to change');
 });
 
+test('used every day, the history keeps a point a week and each month\'s last figure, so the next month is measured from it', () => {
+  const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+  let g: Goals = {};
+  let v = 400000;
+  for (let t = Date.UTC(2026, 10, 28); t <= Date.UTC(2027, 0, 5); t += 86_400_000) {
+    v += 1000;
+    g = recordWorked(g, v, day(t), `${day(t)}T10:00:00.000Z`);
+    if (day(t) === '2026-12-05' || day(t) === '2027-01-05') {
+      const why = whyItMoved(g, [], ME, v, dayBeforeMonth(day(t)), day(t));
+      assert.equal(why.change, 5000, `five days of 1,000 by ${day(t)}`);
+    }
+  }
+  assert.deepEqual(netUpdates(g).map((u) => u.d), ['2027-01-05', '2026-12-31', '2026-12-28', '2026-12-21', '2026-12-14', '2026-12-07', '2026-11-30', '2026-11-28']);
+  // a check-in, or a figure typed, is never moved: a worked-out point comes beside it
+  for (const src of ['c', undefined] as const) {
+    const h = addNetUpdate({}, 500, '2026-12-01', '2026-12-01', NOW, U(721), src);
+    assert.ok(h.ok);
+    assert.deepEqual(netUpdates(recordWorked(h.items, 510, '2026-12-02', NOW)).map((u) => [u.d, u.a]), [['2026-12-02', 510], ['2026-12-01', 500]]);
+  }
+  // the same week of the same month a year on is another week
+  const year = recordWorked(recordWorked({}, 1, '2026-12-02', NOW), 2, '2027-12-02', NOW);
+  assert.deepEqual(netUpdates(year).map((u) => u.d), ['2027-12-02', '2026-12-02']);
+  // a point dated ahead (the clock was wrong once) comes back to today instead of adding a point every day
+  let ahead = recordWorked({}, 1, '2027-06-15', NOW);
+  for (const d of ['2026-12-01', '2026-12-09', '2026-12-10']) ahead = recordWorked(ahead, 2, d, NOW);
+  assert.deepEqual(netUpdates(ahead).map((u) => u.d), ['2026-12-10', '2026-12-01']);
+  // not opened for weeks: the point of the week it was last open in stays where it is
+  const later = recordWorked(g, v + 1, '2027-03-02', NOW);
+  assert.deepEqual(netUpdates(later).slice(0, 2).map((u) => u.d), ['2027-03-02', '2027-01-05']);
+});
+
 test('a market value is unchecked until a check-in this month, the month it was set up included; other accounts never are', () => {
   const NOV = '2026-11-30'; // the day before the month
   const started = startAccounts(goals(), { [MF]: 210000, [BANK]: 150000 }, TODAY, NOW);
