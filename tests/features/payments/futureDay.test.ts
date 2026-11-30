@@ -106,13 +106,16 @@ test('the likely month end is not touched by what it already covers', () => {
   assert.equal(cumulativeByDay([pay('2026-12-05', 10), pay('2026-12-28', 5)], spend, '2026-12', 31).at(-1), 15);
 });
 
-test('the Overview\'s recent payments show at most two upcoming ones, the nearest, then what has been paid', () => {
+test('the Overview\'s recent payments show two upcoming ones, the nearest, then what has been paid; spare rows take more upcoming ones', () => {
   const later = ['2026-12-01', '2026-12-05', '2026-12-10', '2027-01-01', '2027-02-01'].map((d) => pay(d));
   const past = ['2026-11-30', '2026-11-28', '2026-11-27', '2026-11-26'].map((d) => pay(d));
   const days = (list: Entry[]) => list.map((e) => e.entry_date);
   assert.deepEqual(days(firstPayments([...past, ...later], 'date-desc', ME, TODAY, 5)), ['2026-12-05', '2026-12-01', '2026-11-30', '2026-11-28', '2026-11-27']);
   assert.deepEqual(days(firstPayments(past, 'date-desc', ME, TODAY, 2)), ['2026-11-30', '2026-11-28'], 'nothing upcoming: as before');
   assert.deepEqual(days(firstPayments(later, 'date-desc', ME, TODAY, 1)), ['2026-12-01']);
+  assert.deepEqual(days(firstPayments([past[0]!, ...later.slice(0, 4)], 'date-desc', ME, TODAY, 5)), ['2027-01-01', '2026-12-10', '2026-12-05', '2026-12-01', '2026-11-30'], 'one paid: the spare rows take upcoming ones');
+  assert.equal(firstPayments(later, 'date-desc', ME, TODAY, 5).length, 5, 'none paid');
+  assert.equal(firstPayments([...past, ...later], 'date-desc', ME, TODAY, 0).length, 0);
   assert.deepEqual(days(firstPayments([...past, ...later], 'date-asc', ME, TODAY, 2)), ['2026-11-26', '2026-11-27'], 'another order is the person\'s own choice');
 });
 
