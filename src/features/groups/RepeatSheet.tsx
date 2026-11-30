@@ -51,7 +51,7 @@ function EditRepeat({ r, group, me, nameOf, onDone, onCancel }: Readonly<{ r: Gr
   const [base, setBase] = useState<Shares>(r.shares); // what a new amount scales from: the saved split, or the last one typed
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const from = changeFrom(r, isoDate());
+  const from = changeFrom(r, isoDate(), app.groupEntries);
   const amt = parseAmount(amount);
   const shares = typedShares(values);
   const total = shares ? sharesTotal(shares) : null;
@@ -116,7 +116,7 @@ function EditRepeat({ r, group, me, nameOf, onDone, onCancel }: Readonly<{ r: Gr
 function Menu({ r, onEdit, onClose, stopOnly }: Readonly<{ r: GroupRepeat; onEdit: () => void; onClose: () => void; stopOnly: boolean }>) {
   const app = useApp();
   const [error, setError] = useState('');
-  const skip = skipMonth(r, isoDate());
+  const skip = skipMonth(r, isoDate(), app.groupEntries);
   const name = repeatName(r);
   const run = async (fn: () => Promise<void>, done: string, month: string) => {
     setError('');
