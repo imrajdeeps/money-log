@@ -21,6 +21,7 @@ import { GroupsScreen } from '../features/groups/index.ts';
 import { HomeScreen } from '../features/home/index.ts';
 import type { Section } from '../features/home/index.ts';
 import type { Group } from '../core/logic.ts';
+import { groupInAddress, monthInAddress, monthSearch } from '../core/monthAddress.ts';
 import { MonthScreen } from '../features/month/index.ts';
 import { NotificationBell, NotificationsScreen } from '../features/notifications/index.ts';
 import { NetWorthHistory, PlanScreen } from '../features/plan/index.ts';
@@ -91,9 +92,9 @@ function Shell() {
   const params = useParams({ strict: false }) as { part?: string; groupId?: string };
   const section = cleanSection(params.part); // the part of Settings that is open, if any
   const groupId = params.groupId; // the group that is open, if any
-  const monthSearch = useSearch({ from: '/month', shouldThrow: false });
-  const group = monthSearch?.g; // the Month page shows just this group's categories
-  const month = monthSearch?.m; // and this month, when it is not the current one
+  const onMonth = useSearch({ from: '/month', shouldThrow: false });
+  const group = groupInAddress(onMonth?.g); // the Month page shows just this group's categories
+  const month = monthInAddress(onMonth?.m); // and this month, when it is not the current one
   const addSearch = useSearch({ from: '/add', shouldThrow: false });
   const addCategory = addSearch?.category; // Add expense starts with this category
   const addKind = addSearch?.kind; // or on Received
@@ -132,10 +133,10 @@ function Shell() {
   const goAddGroup = useCallback((id: string) => { void navigate({ to: '/add', search: { group: id } }); }, [navigate]);
   const goAddFor = useCallback((category: string) => { void navigate({ to: '/add', search: { category } }); }, [navigate]);
   const goPage = useCallback((to: Section, part?: string) => { anchor.current = part; void navigate({ to: ROUTES[to] }); }, [navigate]);
-  const goMonth = useCallback((g?: Group) => { void navigate({ to: '/month', search: g ? { g } : {} }); }, [navigate]);
+  const goMonth = useCallback((g?: Group) => { void navigate({ to: '/month', search: monthSearch(g) }); }, [navigate]);
   // on the Month page itself: a group keeps the month, a month keeps the group and takes the place of the last one in the history
-  const pickGroup = useCallback((g?: Group) => { void navigate({ to: '/month', search: { ...(g ? { g } : {}), ...(month ? { m: month } : {}) } }); }, [navigate, month]);
-  const pickMonth = useCallback((m?: string) => { void navigate({ to: '/month', search: { ...(group ? { g: group } : {}), ...(m ? { m } : {}) }, replace: true }); }, [navigate, group]);
+  const pickGroup = useCallback((g?: Group) => { void navigate({ to: '/month', search: monthSearch(g, month) }); }, [navigate, month]);
+  const pickMonth = useCallback((m?: string) => { void navigate({ to: '/month', search: monthSearch(group, m), replace: true }); }, [navigate, group]);
   const goGroup = useCallback((id?: string, settings = false) => {
     if (!id) void navigate({ to: '/groups' });
     else void navigate(settings ? { to: '/groups/$groupId/settings', params: { groupId: id } } : { to: '/groups/$groupId', params: { groupId: id } });
