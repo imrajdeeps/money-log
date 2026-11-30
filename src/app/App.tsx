@@ -136,7 +136,7 @@ function Shell() {
   const goMonth = useCallback((g?: Group) => { void navigate({ to: '/month', search: monthSearch(g) }); }, [navigate]);
   // on the Month page itself: a group keeps the month, a month keeps the group and takes the place of the last one in the history
   const pickGroup = useCallback((g?: Group) => { void navigate({ to: '/month', search: monthSearch(g, month) }); }, [navigate, month]);
-  const pickMonth = useCallback((m?: string) => { void navigate({ to: '/month', search: monthSearch(group, m), replace: true }); }, [navigate, group]);
+  const pickMonth = useCallback((m?: string) => { void navigate({ to: '/month', search: monthSearch(group, m), replace: true, resetScroll: false }); }, [navigate, group]);
   const goGroup = useCallback((id?: string, settings = false) => {
     if (!id) void navigate({ to: '/groups' });
     else void navigate(settings ? { to: '/groups/$groupId/settings', params: { groupId: id } } : { to: '/groups/$groupId', params: { groupId: id } });
