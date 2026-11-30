@@ -61,13 +61,13 @@ test('a done month says whether it was logged (with its expense), skipped (and b
 });
 
 test('Skip is for this month while it is open, then next month, then nothing; a change starts at the first month not done', () => {
-  assert.equal(skipMonth({ id: U(20), day: 1, done_through: '2026-11' }, '2026-12-10', []), '2026-12');
-  assert.equal(skipMonth({ id: U(20), day: 1, done_through: null }, '2026-12-10', []), '2026-12');
-  assert.equal(skipMonth({ id: U(20), day: 1, done_through: '2026-12' }, '2026-12-10', []), '2027-01');
-  assert.equal(skipMonth({ id: U(20), day: 1, done_through: '2027-01' }, '2026-12-10', []), null);
-  assert.equal(changeFrom({ id: U(20), day: 1, done_through: '2026-11' }, '2026-12-10', []), '2026-12');
-  assert.equal(changeFrom({ id: U(20), day: 1, done_through: '2026-12' }, '2026-12-10', []), '2027-01');
-  assert.equal(changeFrom({ id: U(20), day: 1, done_through: '2027-01' }, '2026-12-10', []), '2027-02');
+  assert.equal(skipMonth({ id: U(20), done_through: '2026-11' }, '2026-12-10', []), '2026-12');
+  assert.equal(skipMonth({ id: U(20), done_through: null }, '2026-12-10', []), '2026-12');
+  assert.equal(skipMonth({ id: U(20), done_through: '2026-12' }, '2026-12-10', []), '2027-01');
+  assert.equal(skipMonth({ id: U(20), done_through: '2027-01' }, '2026-12-10', []), null);
+  assert.equal(changeFrom({ id: U(20), done_through: '2026-11' }, '2026-12-10', []), '2026-12');
+  assert.equal(changeFrom({ id: U(20), done_through: '2026-12' }, '2026-12-10', []), '2027-01');
+  assert.equal(changeFrom({ id: U(20), done_through: '2027-01' }, '2026-12-10', []), '2027-02');
 });
 
 test('only the people in it act on it; the group page lists the ones still going by their day', () => {
@@ -135,32 +135,25 @@ test('a local copy that wins the merge still takes the repeat link from the serv
 const toDec = (over: Partial<Entry> = {}): Entry => logged('2026-11', ME, { entry_date: '2026-12-01', ...over });
 
 test('an expense counts for the month it was logged for, or for the later month its date was moved to; paid early it keeps its month', () => {
-  assert.equal(logMonth(logged('2026-11'), 1), '2026-11');
-  assert.equal(logMonth(toDec(), 1), '2026-12');
-  assert.equal(logMonth(logged('2026-12', ME, { entry_date: '2026-11-30' }), 1), '2026-12', 'December\'s rent paid on 30 November');
-  assert.equal(logMonth(logged('2026-12', ME, { entry_date: '2027-02-03' }), 1), '2027-02');
-  assert.equal(logMonth(logged('2026-12', ME, { entry_date: '2027-01-01' }), 1), '2027-01', 'over the year');
-  assert.equal(logMonth({ entry_date: '2026-12-05' }, 1), '2026-12', 'no stamp: its date');
-  assert.deepEqual(loggedFor({ id: U(20), day: 1 }, '2026-12', [toDec(), logged('2026-12'), toDec({ deleted_at: T }), toDec({ repeat_id: U(21) })]).length, 2, 'live ones of this repeat only');
-  assert.deepEqual(loggedFor({ id: U(20), day: 1 }, '2026-11', [toDec()]), []);
+  assert.equal(logMonth(logged('2026-11')), '2026-11');
+  assert.equal(logMonth(toDec()), '2026-12');
+  assert.equal(logMonth(logged('2026-12', ME, { entry_date: '2026-11-30' })), '2026-12', 'December\'s rent paid on 30 November');
+  assert.equal(logMonth(logged('2026-12', ME, { entry_date: '2027-02-03' })), '2027-02');
+  assert.equal(logMonth(logged('2026-12', ME, { entry_date: '2027-01-01' })), '2027-01', 'over the year');
+  assert.equal(logMonth({ entry_date: '2026-12-05' }), '2026-12', 'no stamp: its date');
+  assert.deepEqual(loggedFor({ id: U(20) }, '2026-12', [toDec(), logged('2026-12'), toDec({ deleted_at: T }), toDec({ repeat_id: U(21) })]).length, 2, 'live ones of this repeat only');
+  assert.deepEqual(loggedFor({ id: U(20) }, '2026-11', [toDec()]), []);
 });
 
-test('moved to a day before that month\'s own, it counts for the nearer of the two: paid late, or moved ahead', () => {
-  const nov = (date: string) => logged('2026-11', ME, { entry_date: date });
-  assert.equal(logMonth(nov('2026-12-01'), 31), '2026-11', 'a repeat on the 31st (30 November), paid a day late');
-  assert.equal(logMonth(nov('2026-12-14'), 30), '2026-11', '14 days late, 16 early');
-  assert.equal(logMonth(nov('2026-12-15'), 30), '2026-12', '15 days either way: the month of its date');
-  assert.equal(logMonth(nov('2026-12-01'), 5), '2026-12', 'a repeat on the 5th, moved to the 1st: four days early, not 26 late');
-  assert.equal(logMonth(nov('2026-12-31'), 31), '2026-12', 'its own day');
-  assert.equal(logMonth(nov('2027-01-02'), 31), '2026-12', 'two months on, two days late: December');
-  assert.equal(logMonth(nov('2026-12-20'), 1), '2026-12', 'after its day it is that month\'s');
-  // so nothing is lost: December is asked after a November paid a day late
-  const late = nov('2026-12-01');
-  assert.equal(repeatState(rent({ day: 31 }), '2026-12-05', [late]).kind, 'upcoming');
-  assert.equal(repeatState(rent({ day: 31 }), '2026-12-31', [late]).kind, 'due');
-  assert.deepEqual(repeatState(rent({ day: 31 }), '2026-11-30', [late]), { kind: 'logged', month: '2026-11', entry: late, next: '2026-12-31', count: 1 });
-  assert.equal(skipMonth({ id: U(20), day: 31, done_through: '2026-11' }, '2026-11-30', [late]), '2026-12');
-  assert.equal(moveNote(logged('2026-11'), rent({ day: 31 }), '2026-12-01', []), null, 'and Edit says nothing');
+test('only the date decides, not the repeat\'s day: set up on the 29th and moved to the 1st, or its day changed later', () => {
+  const e = toDec();
+  for (const day of [1, 15, 17, 28, 29, 30, 31]) {
+    const r = rent({ day });
+    assert.equal(repeatState(r, '2026-11-30', [e]).kind, 'moved', `day ${day}`);
+    for (const on of ['2026-12-01', '2026-12-29', '2026-12-31']) assert.equal(repeatState(r, on, [e]).kind, 'logged', `day ${day}, ${on}`);
+    assert.equal(repeatState(r, '2027-01-31', [e]).kind, 'due', `day ${day}: January is asked`);
+    assert.equal(moveNote(logged('2026-11'), r, '2026-12-01', [])!.bad, false, 'and Edit says it');
+  }
 });
 
 test('a moved expense: this month says where it went, and the month it went to is logged, not asked again', () => {
@@ -196,7 +189,7 @@ test('an expense paid early (logged for December, dated November) is still Decem
 
 test('Skip and Change leave out a month that has an expense moved to it', () => {
   const e = toDec();
-  const nov = { id: U(20), day: 1, done_through: '2026-11' };
+  const nov = { id: U(20), done_through: '2026-11' };
   assert.equal(skipMonth(nov, '2026-11-30', []), '2026-12');
   assert.equal(skipMonth(nov, '2026-11-30', [e]), null, 'December needs no skip');
   assert.equal(skipMonth(nov, '2026-12-01', [e]), null);
@@ -205,8 +198,8 @@ test('Skip and Change leave out a month that has an expense moved to it', () => 
   assert.equal(changeFrom(nov, '2026-11-30', [e]), '2027-01');
   assert.equal(changeFrom(nov, '2026-12-01', [e]), '2027-01');
   assert.equal(changeFrom(nov, '2026-12-01', []), '2026-12');
-  assert.equal(changeFrom({ id: U(20), day: 1, done_through: null }, '2026-12-01', []), '2026-12');
-  assert.equal(changeFrom({ id: U(20), day: 1, done_through: null }, '2026-12-01', [e]), '2027-01');
+  assert.equal(changeFrom({ id: U(20), done_through: null }, '2026-12-01', []), '2026-12');
+  assert.equal(changeFrom({ id: U(20), done_through: null }, '2026-12-01', [e]), '2027-01');
 });
 
 test('the card and Edit say where a moved expense counts', () => {
@@ -220,7 +213,7 @@ test('the card and Edit say where a moved expense counts', () => {
   assert.equal(doneText(moved, ME, name), `You logged it on ${shortDate(isoDate(new Date(T)))}: you paid ₹18,000, and you are owed ₹8,000. Next on ${shortDate('2027-01-01')}.`);
   assert.deepEqual(repeatTag(repeatState(r, '2026-12-01', [e])), { text: 'December logged', tone: 'good' });
   const dec = logged('2026-12', AARAV, { id: U(31) });
-  assert.equal(twiceText(repeatState(rent({ done_through: '2026-12' }), '2026-12-03', [e, dec])), '2 expenses of this repeat count for December. If it was logged twice, delete one.');
+  assert.equal(twiceText(repeatState(rent({ done_through: '2026-12' }), '2026-12-03', [e, dec])), '2 expenses of this repeat count for December. If it was logged twice, whoever added one can delete it.');
   assert.equal(twiceText(repeatState(r, '2026-12-03', [e])), null);
   assert.equal(twiceText(moved), null);
   const nov = logged('2026-11');
@@ -245,15 +238,18 @@ test('the card and Edit say where a moved expense counts', () => {
   assert.equal(moveNote(nov, undefined, '2026-12-01', [nov]), null, 'a repeat that is not here');
   assert.equal(note(nov, '2026-12-01', [nov], rent({ stopped_at: T })), null, 'one that was stopped');
   assert.equal(note(nov, '', [nov]), null, 'no date yet');
+  assert.equal(note(nov, '2026-12-45', [nov]), null, 'not a date');
 });
 
 test('the next date steps over every month that has one, from the last month done', () => {
   const dec = toDec();
   const jan = logged('2026-11', ME, { id: U(35), entry_date: '2027-01-01' });
   assert.equal((repeatState(rent(), '2026-12-01', [dec, jan]) as { next: string }).next, '2027-02-01', 'two in a row');
+  assert.equal((repeatState(rent(), '2026-11-30', [dec, jan]) as { next: string }).next, '2027-02-01', 'two in a row, from this month');
+  assert.equal((repeatState(rent({ done_through: '2026-09' }), '2026-12-01', [dec]) as { next: string }).next, '2027-01-01', 'after a gap: never a month gone by');
   const feb = logged('2026-11', ME, { id: U(36), entry_date: '2027-02-01' });
   assert.equal((repeatState(rent(), '2026-12-01', [dec, feb]) as { next: string }).next, '2027-01-01', 'a gap is asked');
   assert.equal((repeatState(rent({ done_through: '2027-01' }), '2026-12-01', [dec]) as { next: string }).next, '2027-02-01', 'January is done on the server');
-  assert.equal(changeFrom({ id: U(20), day: 1, done_through: '2027-01' }, '2026-12-01', [dec]), '2027-02');
-  assert.equal(changeFrom({ id: U(20), day: 1, done_through: '2026-10' }, '2026-12-01', [jan]), '2026-12', 'this month is open');
+  assert.equal(changeFrom({ id: U(20), done_through: '2027-01' }, '2026-12-01', [dec]), '2027-02');
+  assert.equal(changeFrom({ id: U(20), done_through: '2026-10' }, '2026-12-01', [jan]), '2026-12', 'this month is open');
 });

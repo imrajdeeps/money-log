@@ -86,4 +86,4 @@ export function repeatError(e: unknown, month: string): string {
 
 /** When more than one expense counts for the month (it was logged twice, or one was moved to it): said under the card's line. */
 export const twiceText = (s: RepeatState): string | null =>
-  (s.kind === 'logged' && s.count > 1 ? tr('{0} expenses of this repeat count for {1}. If it was logged twice, delete one.', s.count, monthName(s.month)) : null);
+  (s.kind === 'logged' && s.count > 1 ? tr('{0} expenses of this repeat count for {1}. If it was logged twice, whoever added one can delete it.', s.count, monthName(s.month)) : null);
