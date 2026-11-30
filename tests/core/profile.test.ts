@@ -53,7 +53,7 @@ test('the round picture shows one or two letters', () => {
 });
 
 test('personLetters gives two letters for a list circle', () => {
-  assert.equal(personLetters('Aakash'), 'AK');
+  assert.equal(personLetters('Aarav'), 'AR');
   assert.equal(personLetters('Meera'), 'ME');
   assert.equal(personLetters('Rajdeep Singh'), 'RS');
   assert.equal(personLetters('Ravi Kumar Sharma'), 'RS');

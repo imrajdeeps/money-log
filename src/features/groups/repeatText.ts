@@ -10,19 +10,19 @@ type NameOf = (uid: string) => string;
 /** What a repeat is called: its note, or its category. */
 export const repeatName = (r: Pick<GroupRepeat, 'note' | 'category'>): string => r.note || r.category;
 
-/** "You ₹9,000, Aakash ₹6,000": you first, then the others in the order they were set. */
+/** "You ₹10,000, Aarav ₹8,000": you first, then the others in the order they were set. */
 export function sharesText(r: Pick<GroupRepeat, 'shares'>, me: string, nameOf: NameOf): string {
   const ids = Object.keys(r.shares).sort((a, b) => Number(b === me) - Number(a === me));
   return ids.map((id) => `${id === me ? tr('You') : nameOf(id)} ${fmtINR(r.shares[id]!)}`).join(', ');
 }
 
-/** "On the 1st · you pay · You ₹9,000, Aakash ₹6,000" */
+/** "On the 1st · you pay · You ₹10,000, Aarav ₹8,000" */
 export function repeatLine(r: GroupRepeat, me: string, nameOf: NameOf): string {
   const payer = r.paid_by === me ? tr('you pay') : tr('{0} pays', nameOf(r.paid_by));
   return tr('On the {0} · {1} · {2}', ordinal(r.day), payer, sharesText(r, me, nameOf));
 }
 
-/** "You pay · You ₹9,000, Aakash ₹6,000", at the top of its sheet. */
+/** "You pay · You ₹10,000, Aarav ₹8,000", at the top of its sheet. */
 export function payerLine(r: GroupRepeat, me: string, nameOf: NameOf): string {
   return `${r.paid_by === me ? tr('You pay') : tr('{0} pays', nameOf(r.paid_by))} · ${sharesText(r, me, nameOf)}`;
 }
@@ -36,7 +36,7 @@ export function repeatTag(s: RepeatState): { text: string; tone: 'warn' | 'good'
   return { text: tr('{0} done', monthName(s.month)), tone: 'plain' };
 }
 
-// "you paid ₹15,000, and you are owed ₹6,000" / "Aakash paid ₹15,000, and your share is ₹6,000": the money side of a logged month.
+// "you paid ₹18,000, and you are owed ₹8,000" / "Aarav paid ₹18,000, and your share is ₹8,000": the money side of a logged month.
 function moneyText(paidBy: string, amount: number, mine: number | undefined, me: string, nameOf: NameOf): string {
   if (paidBy === me) {
     const owed = amount - (mine ?? 0);

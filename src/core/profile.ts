@@ -56,7 +56,7 @@ export function initials(name: string, email?: string | null): string {
 }
 
 // Two letters for a person's circle in a list (Balances, Circle, Udhaar): the first letters of the first and last word,
-// or for a single word its first letter and the next one that differs from it (Aakash → AK, Meera → ME).
+// or for a single word its first letter and the next one that differs from it (Aarav → AR, Meera → ME).
 export function personLetters(name: string): string {
   const words = cleanName(name).split(' ').filter(Boolean);
   if (words.length === 0) return '?';

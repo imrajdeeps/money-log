@@ -25,7 +25,7 @@ import { personLetters } from '../../core/profile.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
-// The line under an expense in the history: who paid; for a month a repeat logged (2.2), "Every month · logged by Aakash · you paid ₹15,000".
+// The line under an expense in the history: who paid; for a month a repeat logged (2.2), "Every month · logged by Aarav · you paid ₹18,000".
 function expenseLine(e: Entry, me: string, nameOf: (uid: string) => string): string {
   const who = (uid: string | null) => (uid === me ? tr('you') : nameOf(uid ?? ''));
   if (!e.repeat_id) return tr('{0} paid {1}', nameOf(e.paid_by ?? ''), fmtINR(e.amount));

@@ -1762,7 +1762,7 @@ declare
   today constant date := utc::date;
   last_month_end constant date := (date_trunc('month', utc) - interval '1 day')::date;
   four_ago constant date := (date_trunc('month', utc) - interval '4 months')::date;
-  split constant jsonb := jsonb_build_object('f2200001-0000-4000-8000-000000000001', 9000, 'f2200001-0000-4000-8000-000000000002', 6000);
+  split constant jsonb := jsonb_build_object('f2200001-0000-4000-8000-000000000001', 10000, 'f2200001-0000-4000-8000-000000000002', 8000);
   half constant jsonb := jsonb_build_object('f2200001-0000-4000-8000-000000000001', 500, 'f2200001-0000-4000-8000-000000000002', 500);
   add_q constant text := $q$select public.add_group_repeat(%L, %L, 'Rent', '', %s, 1, %L, %L::jsonb, %L, %L)$q$;
   fn text;
@@ -1820,15 +1820,15 @@ begin
 
   -- setting one up: members who pay or share in it, a split that adds up among members, not in a later month
   perform pg_temp.act_as(s);
-  if not pg_temp.fails(format(add_q, rp1, g, 15000, p, split, e1, today)) then raise exception 'FAIL a stranger set up a repeat in a group'; end if;
+  if not pg_temp.fails(format(add_q, rp1, g, 18000, p, split, e1, today)) then raise exception 'FAIL a stranger set up a repeat in a group'; end if;
   perform pg_temp.act_as(r);
-  if not pg_temp.fails(format(add_q, rp1, g, 15000, p, split, e1, today)) then raise exception 'FAIL someone not in the split set up a repeat'; end if;
+  if not pg_temp.fails(format(add_q, rp1, g, 18000, p, split, e1, today)) then raise exception 'FAIL someone not in the split set up a repeat'; end if;
   perform pg_temp.act_as(p);
   if not pg_temp.fails(format(add_q, rp1, g, 14000, p, split, e1, today)) then raise exception 'FAIL a repeat whose shares do not add up was set up'; end if;
-  if not pg_temp.fails(format(add_q, rp1, g, 15000, p, jsonb_build_object(p, 9000, s, 6000), e1, today)) then raise exception 'FAIL a repeat gave a share to a stranger'; end if;
-  if not pg_temp.fails(format(add_q, rp1, g, 15000, p, split, e1, today + 45)) then raise exception 'FAIL a repeat started in a later month'; end if;
-  perform public.add_group_repeat(rp1, g, 'Rent', '', 15000, 1, p::uuid, split, e1, today);
-  perform public.add_group_repeat(rp1, g, 'Rent', '', 15000, 1, p::uuid, split, e1, today); -- a retry after a lost answer
+  if not pg_temp.fails(format(add_q, rp1, g, 18000, p, jsonb_build_object(p, 10000, s, 8000), e1, today)) then raise exception 'FAIL a repeat gave a share to a stranger'; end if;
+  if not pg_temp.fails(format(add_q, rp1, g, 18000, p, split, e1, today + 45)) then raise exception 'FAIL a repeat started in a later month'; end if;
+  perform public.add_group_repeat(rp1, g, 'Rent', '', 18000, 1, p::uuid, split, e1, today);
+  perform public.add_group_repeat(rp1, g, 'Rent', '', 18000, 1, p::uuid, split, e1, today); -- a retry after a lost answer
   if (select count(*) from public.entries where repeat_id = rp1) <> 1 or (select done_through from public.group_repeats where id = rp1) <> m
      or (select owner_id <> p::uuid or paid_by <> p::uuid or shares <> split or repeat_month <> m from public.entries where id = e1) then
     raise exception 'FAIL setting up a repeat did not add exactly this month''s expense and mark the month done'; end if;
@@ -1848,7 +1848,7 @@ begin
 
   -- the link from an expense to its repeat and month: written by the functions only, and fixed
   if not pg_temp.fails(format($q$insert into public.entries (id, owner_id, entry_date, category, amount, group_id, paid_by, shares, repeat_id, repeat_month)
-                                 values (%L, %L, %L, 'Rent', 15000, %L, %L, %L::jsonb, %L, %L)$q$, e4, q, today, g, p, split, rp1, nxt)) then
+                                 values (%L, %L, %L, 'Rent', 18000, %L, %L, %L::jsonb, %L, %L)$q$, e4, q, today, g, p, split, rp1, nxt)) then
     raise exception 'FAIL an app request wrote an expense as logged by a repeat'; end if;
   perform pg_temp.act_as(p);
   if not pg_temp.fails(format('update public.entries set repeat_month = %L, updated_at = now() where id = %L', nxt, e1)) then raise exception 'FAIL the month a repeat logged was changed'; end if;
@@ -1865,7 +1865,7 @@ begin
   perform pg_temp.act_as(q);
   if pg_temp.fails(format('select set_config(''hisaab.repeat_write'', %L, true)', rp1)) then raise exception 'FAIL setting a custom value failed in the test itself'; end if;
   if pg_temp.code(format($q$insert into public.entries (id, owner_id, entry_date, category, amount, group_id, paid_by, shares, repeat_id, repeat_month)
-                             values (%L, %L, %L, 'Rent', 15000, %L, %L, %L::jsonb, %L, %L)$q$, e4, q, today, g, p, split, rp1, far)) <> '42501' then
+                             values (%L, %L, %L, 'Rent', 18000, %L, %L, %L::jsonb, %L, %L)$q$, e4, q, today, g, p, split, rp1, far)) <> '42501' then
     raise exception 'FAIL a user''s own request wrote an expense as logged by a repeat'; end if;
   perform set_config('hisaab.repeat_write', '', true);
   perform pg_temp.act_as(p);
@@ -1911,15 +1911,15 @@ begin
 
   -- changing: the people in it, checked like an expense, and the months already logged keep their expenses
   perform pg_temp.act_as(r);
-  if pg_temp.code(format($q$select public.edit_group_repeat(%L, 16000, 1, %L::jsonb)$q$, rp1, jsonb_build_object(p, 9600, q, 6400))) <> '42501' then raise exception 'FAIL someone not in the repeat changed it'; end if;
+  if pg_temp.code(format($q$select public.edit_group_repeat(%L, 19800, 1, %L::jsonb)$q$, rp1, jsonb_build_object(p, 11000, q, 8800))) <> '42501' then raise exception 'FAIL someone not in the repeat changed it'; end if;
   perform pg_temp.act_as(q);
-  if pg_temp.code(format($q$select public.edit_group_repeat(%L, 15000, 1, %L::jsonb)$q$, rp1, jsonb_build_object(p, 9000, r, 6000))) <> '42501' then
+  if pg_temp.code(format($q$select public.edit_group_repeat(%L, 18000, 1, %L::jsonb)$q$, rp1, jsonb_build_object(p, 10000, r, 8000))) <> '42501' then
     raise exception 'FAIL someone moved their share onto another member and stepped out of the repeat'; end if;
-  if not pg_temp.fails(format($q$select public.edit_group_repeat(%L, 16000, 1, %L::jsonb)$q$, rp1, jsonb_build_object(p, 9600, q, 6000))) then raise exception 'FAIL a change whose shares do not add up was saved'; end if;
-  if not pg_temp.fails(format($q$select public.edit_group_repeat(%L, 16000, 0, %L::jsonb)$q$, rp1, jsonb_build_object(p, 9600, q, 6400))) then raise exception 'FAIL a repeat was moved to day 0'; end if;
-  if not pg_temp.fails(format($q$select public.edit_group_repeat(%L, 16000, 1, %L::jsonb)$q$, rp1, jsonb_build_object(p, 9600, s, 6400))) then raise exception 'FAIL a change gave a share to a stranger'; end if;
-  perform public.edit_group_repeat(rp1, 16000, 5, jsonb_build_object(p, 9600, q, 6400));
-  if (select amount <> 16000 or day <> 5 or change <> 'edit' or changed_by <> q::uuid or done_through <> nxt from public.group_repeats where id = rp1) then
+  if not pg_temp.fails(format($q$select public.edit_group_repeat(%L, 19800, 1, %L::jsonb)$q$, rp1, jsonb_build_object(p, 11000, q, 8000))) then raise exception 'FAIL a change whose shares do not add up was saved'; end if;
+  if not pg_temp.fails(format($q$select public.edit_group_repeat(%L, 19800, 0, %L::jsonb)$q$, rp1, jsonb_build_object(p, 11000, q, 8800))) then raise exception 'FAIL a repeat was moved to day 0'; end if;
+  if not pg_temp.fails(format($q$select public.edit_group_repeat(%L, 19800, 1, %L::jsonb)$q$, rp1, jsonb_build_object(p, 11000, s, 8800))) then raise exception 'FAIL a change gave a share to a stranger'; end if;
+  perform public.edit_group_repeat(rp1, 19800, 5, jsonb_build_object(p, 11000, q, 8800));
+  if (select amount <> 19800 or day <> 5 or change <> 'edit' or changed_by <> q::uuid or done_through <> nxt from public.group_repeats where id = rp1) then
     raise exception 'FAIL a change was not stored with who made it'; end if;
   if (select amount from public.entries where id = e1) <> 15500 then raise exception 'FAIL changing a repeat changed a month already logged'; end if;
 
@@ -1941,7 +1941,7 @@ begin
   perform pg_temp.act_as(p);
   perform public.stop_group_repeat(rp1);
   if (select stopped_at is null or change <> 'stop' or changed_by <> p::uuid from public.group_repeats where id = rp1) then raise exception 'FAIL stopping was not stored with who did it'; end if;
-  if not pg_temp.fails(format($q$select public.edit_group_repeat(%L, 16000, 1, %L::jsonb)$q$, rp1, jsonb_build_object(p, 9600, q, 6400))) then raise exception 'FAIL a stopped repeat was changed'; end if;
+  if not pg_temp.fails(format($q$select public.edit_group_repeat(%L, 19800, 1, %L::jsonb)$q$, rp1, jsonb_build_object(p, 11000, q, 8800))) then raise exception 'FAIL a stopped repeat was changed'; end if;
   if (select count(*) from public.entries where repeat_id = rp1 and deleted_at is null) <> 1 then raise exception 'FAIL stopping a repeat removed a month already logged'; end if;
   -- stopped with this month still open: log and skip are refused because it is stopped, nothing else
   perform public.add_group_repeat(rp4, g, 'Maid', '', 3000, 1, p::uuid, jsonb_build_object(p, 1500, q, 1500), gen_random_uuid(), last_month_end);
@@ -1965,7 +1965,7 @@ begin
     perform public.add_group_repeat(gen_random_uuid(), g, 'Bill ' || i, '', 100, 1, p::uuid, jsonb_build_object(p, 50, q, 50), gen_random_uuid(), today);
   end loop;
   if (select count(*) from public.group_repeats where group_id = g and stopped_at is null) <> 20 then raise exception 'FAIL the test did not reach 20 repeats'; end if;
-  if pg_temp.code(format(add_q, gen_random_uuid(), g, 15000, p, split, gen_random_uuid(), today)) <> '53400' then raise exception 'FAIL a group got a 21st repeat'; end if;
+  if pg_temp.code(format(add_q, gen_random_uuid(), g, 18000, p, split, gen_random_uuid(), today)) <> '53400' then raise exception 'FAIL a group got a 21st repeat'; end if;
   -- and at most 200 rows in a group, stopped ones included
   g3 := public.create_group('Flat 12', 'flatmates', 'Pia');
   reset role;

@@ -41,7 +41,7 @@ const entries = (): Entry[] => [
   pay({ amount: 12000, category: 'Shopping', method: 'Card', date: '2026-11-04' }),
   pay({ amount: 10000, category: 'Credit card bill', date: '2026-11-20' }),
   pay({ amount: 5000, category: 'SIP', date: '2026-11-10' }),
-  pay({ amount: 15000, category: 'Rent', date: '2026-11-05', group: { group_id: U(800), paid_by: ME, shares: { [ME]: 9000, [RAVI]: 6000 } } }),
+  pay({ amount: 18000, category: 'Rent', date: '2026-11-05', group: { group_id: U(800), paid_by: ME, shares: { [ME]: 10000, [RAVI]: 8000 } } }),
   pay({ amount: 800, category: 'Bills', date: '2026-11-06', group: { group_id: U(800), paid_by: RAVI, shares: { [ME]: 400, [RAVI]: 400 } } }, { owner_id: RAVI }),
   pay({ amount: 400, category: 'Bills', date: '2026-11-06' }, { share_of: U(999) }), // my share recorded privately: no money moved
   pay({ amount: 999, category: 'Groceries', date: '2026-11-07' }, { deleted_at: T }),
@@ -62,10 +62,10 @@ test('settings are read safely: malformed or missing means kept by hand; interes
 
 test('each account is worked out from the payments since its day: money received, spending, a card, moves between accounts, interest', () => {
   const w = workAccounts(goals(), entries(), ME, TODAY);
-  // 80,000 + salary 1,40,000 − groceries 5,000 − card bill 10,000 − SIP 5,000 − rent 15,000 (all of it: Ravi's share is in the group line)
-  assert.equal(w[BANK]!.value, 185000);
+  // 80,000 + salary 1,40,000 − groceries 5,000 − card bill 10,000 − SIP 5,000 − rent 18,000 (all of it: Ravi's share is in the group line)
+  assert.equal(w[BANK]!.value, 182000);
   assert.equal(w[BANK]!.inflow, 140000);
-  assert.equal(w[BANK]!.outflow, 35000);
+  assert.equal(w[BANK]!.outflow, 38000);
   assert.equal(w[BANK]!.flows.length, 5);
   assert.equal(w[CARD]!.value, 2000, 'spent 12,000 on the card, paid 10,000 of it');
   assert.equal(w[MF]!.value, 205000, 'the SIP went in');
@@ -74,8 +74,8 @@ test('each account is worked out from the payments since its day: money received
   assert.equal(w[LOAN], undefined, 'kept by hand');
   assert.deepEqual(w[MF]!.flows.map((f) => [f.kind, f.amount]), [['moved-in', 5000]]);
   // the summary uses the worked figures; the loan keeps its estimate
-  const sum = worthSummary(goals(), TODAY, [{ key: 'groups', label: '', amount: 5600 }], w);
-  assert.equal(sum.assets, 185000 + 205000 + 100583.33 + 5600);
+  const sum = worthSummary(goals(), TODAY, [{ key: 'groups', label: '', amount: 7600 }], w);
+  assert.equal(sum.assets, 182000 + 205000 + 100583.33 + 7600);
 });
 
 test('a payment with no way of paying comes from the UPI account (never a card); one by a way of paying not tracked moves nothing', () => {
@@ -109,7 +109,7 @@ test('interest is estimated monthly on the confirmed figure, for whole months on
 test('the check-in asks market values, then bank balances, then what is kept by hand; the rest is worked out for you', () => {
   const g = goals();
   const w = workAccounts(g, entries(), ME, TODAY);
-  assert.deepEqual(checkInAsks(g, w, TODAY).map((a) => [a.kind, a.name, a.expected]), [['market', 'Mutual funds', 205000], ['bank', 'HDFC savings', 185000], ['kept', 'TV loan', 20000 - (4000 - 200)]]);
+  assert.deepEqual(checkInAsks(g, w, TODAY).map((a) => [a.kind, a.name, a.expected]), [['market', 'Mutual funds', 205000], ['bank', 'HDFC savings', 182000], ['kept', 'TV loan', 20000 - (4000 - 200)]]);
   assert.equal(checkInAsks(g, w, TODAY)[0]!.put, 5000, 'what was put in since');
   assert.deepEqual(workedForYou(g, w, TODAY).map((x) => [x.name, x.value]).sort(), [['FD', 100583.33], ['HDFC credit card', 2000]]);
 });
@@ -117,15 +117,15 @@ test('the check-in asks market values, then bank balances, then what is kept by 
 test('saving a check-in confirms the accounts answered at today\'s figure; the rest keep counting from their own day', () => {
   const g = goals();
   const w = workAccounts(g, entries(), ME, TODAY);
-  const after = applyCheckIn(g, { [MF]: 212000, [BANK]: 182000 }, w, TODAY, NOW);
+  const after = applyCheckIn(g, { [MF]: 212000, [BANK]: 179000 }, w, TODAY, NOW);
   const mf = after[MF] as WorthItem;
   assert.deepEqual([mf.a, mf.d, mf.p, mf.pd], [212000, TODAY, 205000, '2026-11-01']);
   assert.equal(settingsOf(mf)!.at, NOW, 'the moment it was confirmed');
-  assert.deepEqual([(after[BANK] as WorthItem).a, (after[BANK] as WorthItem).p], [182000, 185000]);
+  assert.deepEqual([(after[BANK] as WorthItem).a, (after[BANK] as WorthItem).p], [179000, 182000]);
   assert.equal(after[CARD], g[CARD], 'worked out for you, not confirmed: a payment logged later with an earlier date still counts');
   assert.equal(after[LOAN], g[LOAN], 'not answered: kept as it was');
   const again = workAccounts(after, entries(), ME, TODAY);
-  assert.deepEqual([again[BANK]!.value, again[CARD]!.value, again[MF]!.value], [182000, 2000, 212000]);
+  assert.deepEqual([again[BANK]!.value, again[CARD]!.value, again[MF]!.value], [179000, 2000, 212000]);
   assert.equal(lastCheckIn(after, again, TODAY), '2026-11-01', 'the loan was not answered: the check-in is not done in full');
   assert.equal(lastCheckIn(applyCheckIn(after, { [LOAN]: 16000 }, again, TODAY, NOW), again, TODAY), TODAY);
 });
@@ -182,14 +182,14 @@ test('why it moved: what was saved, markets, interest, the rest, and money moved
   const after = applyCheckIn(g, { [MF]: 212000 }, w, TODAY, NOW);
   const why = whyItMoved(after, entries(), ME, 438300, '2026-11-01', TODAY);
   assert.equal(why.came, 140000);
-  assert.equal(why.saved, 140000 - (5000 + 12000 + 9000 + 400), 'groceries, the card shopping, my share of the rent and of Ravi\'s Wi-Fi; the card bill and the SIP only moved money');
+  assert.equal(why.saved, 140000 - (5000 + 12000 + 10000 + 400), 'groceries, the card shopping, my share of the rent and of Ravi\'s Wi-Fi; the card bill and the SIP only moved money');
   assert.equal(why.interest, 583.33, 'the FD\'s month of interest');
   assert.equal(why.markets, 7000);
   assert.equal(why.start, 350000);
   assert.equal(why.change, 88300);
-  assert.equal(why.other, round(88300 - 113600 - 7000 - why.interest));
+  assert.equal(why.other, round(88300 - 112600 - 7000 - why.interest));
   assert.deepEqual(why.moved, [{ name: 'HDFC credit card', amount: 10000 }, { name: 'Mutual funds', amount: 5000 }]);
-  assert.ok(why.kept !== null && Math.abs(why.kept - 113600 / 140000) < 1e-9);
+  assert.ok(why.kept !== null && Math.abs(why.kept - 112600 / 140000) < 1e-9);
 });
 const round = (x: number) => Math.round(x * 100) / 100;
 

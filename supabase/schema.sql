@@ -2093,7 +2093,7 @@ grant execute on function public.my_shared_udhaar()                             
 
 -- On (the default, and how every group worked before): the fewest payments that settle everyone, so someone may pay a person they did not
 -- share that expense with. Off: each person pays back exactly whom they owe, and two people's debts to each other cancel out. Everyone
--- in the group sees the same list. Who changed it last, and when, give the group its note ("Aakash turned off Simplify repayments").
+-- in the group sees the same list. Who changed it last, and when, give the group its note ("Aarav turned off Simplify repayments").
 alter table public.groups add column if not exists simplify boolean not null default true;
 alter table public.groups add column if not exists simplify_by uuid;
 alter table public.groups add column if not exists simplify_at timestamptz;
@@ -2124,7 +2124,7 @@ grant execute on function public.set_group_simplify(uuid, boolean) to authentica
 -- page, and the people in it log it with one tap. A month counts once, whoever taps first: logging adds the expense here, on the
 -- server, in the same step that marks the month done (done_through: the last month logged or skipped). Members of the group read
 -- this table; every change goes through the functions below. The change columns say what last happened (set up, changed, skipped,
--- stopped) and who did it, for the group's note ("Aakash skipped Rent for December"); a logged month is noted by its expense.
+-- stopped) and who did it, for the group's note ("Aarav skipped Rent for December"); a logged month is noted by its expense.
 create table if not exists public.group_repeats (
   id            uuid primary key,                       -- made on the phone, like an expense's
   group_id      uuid not null references public.groups (id) on delete cascade,

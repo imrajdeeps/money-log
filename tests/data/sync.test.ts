@@ -1641,7 +1641,7 @@ test('2.2: a repeat set up on one phone shows on the other; a month counts once;
   const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
   const rid = newId();
   const first = newId();
-  await a.sync.addGroupRepeat({ id: rid, groupId: gid, category: 'Rent', note: '', amount: 15000, day: 1, paidBy: A, shares: { [A]: 9000, [B]: 6000 }, entryId: first, date: lastMonth });
+  await a.sync.addGroupRepeat({ id: rid, groupId: gid, category: 'Rent', note: '', amount: 18000, day: 1, paidBy: A, shares: { [A]: 10000, [B]: 8000 }, entryId: first, date: lastMonth });
   const back = await a.store.getEntry(first);
   assert.equal(back?.repeat_id, rid, 'the first month came back from the server with its link');
   assert.equal(back?.repeat_month, lastMonth.slice(0, 7));
