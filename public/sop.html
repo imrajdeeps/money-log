@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f3">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="How to use every part of Hisaab, step by step.">
+<title>Hisaab guide</title>
+<script src="./theme-init.js"></script>
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="stylesheet" href="./sop.css">
+</head>
+<body id="top">
+<!-- The guide to every part of the app (Settings, About). Plain HTML, cached with the app, so it opens offline. Words in <b> are words on
+     the screen: tests/app/sop.test.ts fails when one of them is no longer in the app. -->
+<header>
+<a class="back" href="./settings/about">‹ Back to Hisaab</a>
+<h1>Hisaab guide</h1>
+<p>Every part, step by step: 81 procedures.</p>
+<label for="find">Find a step</label>
+<input id="find" type="search" placeholder="rent, card bill, backup" autocomplete="off">
+<p id="none" role="status" hidden>Nothing matches. Try another word.</p>
+</header>
+<div class="cols">
+<nav aria-label="Contents">
+<details><summary><a href="#start-here">Start here</a></summary>
+<ul>
+<li><a href="#start-here-your-routine">Your routine</a></li>
+<li><a href="#start-here-install-it-on-a-phone">Install it on a phone</a></li>
+<li><a href="#start-here-create-an-account-or-sign-in">Create an account or sign in</a></li>
+<li><a href="#start-here-first-settings">First settings</a></li>
+<li><a href="#start-here-use-a-second-device">Use a second device</a></li>
+<li><a href="#start-here-update-the-app">Update the app</a></li>
+</ul></details>
+<details><summary><a href="#payments">Payments</a></summary>
+<ul>
+<li><a href="#payments-add-an-expense">Add an expense</a></li>
+<li><a href="#payments-expense-for-a-later-day">Expense for a later day</a></li>
+<li><a href="#payments-money-received">Money received</a></li>
+<li><a href="#payments-repeat-every-month-private">Repeat every month (private)</a></li>
+<li><a href="#payments-one-line-entry">One-line entry</a></li>
+<li><a href="#payments-from-a-bank-message">From a bank message</a></li>
+<li><a href="#payments-receipt-photos">Receipt photos</a></li>
+<li><a href="#payments-change-delete-undo">Change, delete, undo</a></li>
+<li><a href="#payments-find-a-payment">Find a payment</a></li>
+</ul></details>
+<details><summary><a href="#month-and-budgets">Month and budgets</a></summary>
+<ul>
+<li><a href="#month-and-budgets-read-the-month">Read the month</a></li>
+<li><a href="#month-and-budgets-set-budgets">Set budgets</a></li>
+<li><a href="#month-and-budgets-add-or-remove-a-category">Add or remove a category</a></li>
+<li><a href="#month-and-budgets-something-is-missing-from-month">Something is missing from Month</a></li>
+<li><a href="#month-and-budgets-a-share-that-no-longer-matches">A share that no longer matches</a></li>
+<li><a href="#month-and-budgets-the-overview">The Overview</a></li>
+<li><a href="#month-and-budgets-cash-flow">Cash flow</a></li>
+<li><a href="#month-and-budgets-insights">Insights</a></li>
+</ul></details>
+<details><summary><a href="#groups">Groups</a></summary>
+<ul>
+<li><a href="#groups-which-kind-of-group">Which kind of group</a></li>
+<li><a href="#groups-create-a-group">Create a group</a></li>
+<li><a href="#groups-invite-people">Invite people</a></li>
+<li><a href="#groups-join-a-group">Join a group</a></li>
+<li><a href="#groups-add-a-shared-expense">Add a shared expense</a></li>
+<li><a href="#groups-rent-or-a-bill-that-repeats-in-a-group">Rent or a bill that repeats in a group</a></li>
+<li><a href="#groups-how-i-paid-shared-expenses">How I paid (shared expenses)</a></li>
+<li><a href="#groups-settle-up">Settle up</a></li>
+<li><a href="#groups-simplify-repayments">Simplify repayments</a></li>
+<li><a href="#groups-count-my-share-in-my-budget">Count my share in my budget</a></li>
+<li><a href="#groups-usual-split-flatmates">Usual split (Flatmates)</a></li>
+<li><a href="#groups-trip-days-summary-close">Trip: days, summary, close</a></li>
+<li><a href="#groups-admins">Admins</a></li>
+<li><a href="#groups-leave-or-remove-someone">Leave or remove someone</a></li>
+<li><a href="#groups-what-changed">What changed</a></li>
+<li><a href="#groups-your-circle">Your Circle</a></li>
+</ul></details>
+<details><summary><a href="#cards">Cards</a></summary>
+<ul>
+<li><a href="#cards-before-the-first-card">Before the first card</a></li>
+<li><a href="#cards-add-a-credit-card">Add a credit card</a></li>
+<li><a href="#cards-add-a-debit-card">Add a debit card</a></li>
+<li><a href="#cards-pay-with-a-card">Pay with a card</a></li>
+<li><a href="#cards-pay-the-bill">Pay the bill</a></li>
+<li><a href="#cards-i-paid-more-than-was-owed">I paid more than was owed</a></li>
+<li><a href="#cards-the-bank-says-something-else">The bank says something else</a></li>
+<li><a href="#cards-main-card-changes-stopping">Main card, changes, stopping</a></li>
+</ul></details>
+<details><summary><a href="#plan">Plan</a></summary>
+<ul>
+<li><a href="#plan-add-what-you-own-and-owe">Add what you own and owe</a></li>
+<li><a href="#plan-set-up-your-accounts">Set up your accounts</a></li>
+<li><a href="#plan-check-in-each-month">Check in each month</a></li>
+<li><a href="#plan-why-it-moved">Why it moved</a></li>
+<li><a href="#plan-net-worth-history">Net worth history</a></li>
+<li><a href="#plan-goals">Goals</a></li>
+<li><a href="#plan-shared-goals">Shared goals</a></li>
+<li><a href="#plan-due-soon">Due soon</a></li>
+<li><a href="#plan-put-due-items-in-your-calendar">Put due items in your calendar</a></li>
+</ul></details>
+<details><summary><a href="#udhaar">Udhaar</a></summary>
+<ul>
+<li><a href="#udhaar-add-an-entry">Add an entry</a></li>
+<li><a href="#udhaar-share-an-entry">Share an entry</a></li>
+<li><a href="#udhaar-settle-or-delete">Settle or delete</a></li>
+</ul></details>
+<details><summary><a href="#bell-and-reminders">Bell and reminders</a></summary>
+<ul>
+<li><a href="#bell-and-reminders-use-the-bell">Use the bell</a></li>
+<li><a href="#bell-and-reminders-daily-reminder">Daily reminder</a></li>
+</ul></details>
+<details><summary><a href="#settings">Settings</a></summary>
+<ul>
+<li><a href="#settings-profile">Profile</a></li>
+<li><a href="#settings-cloud-sync">Cloud sync</a></li>
+<li><a href="#settings-password-and-where-you-are-signed-in">Password, and where you are signed in</a></li>
+<li><a href="#settings-forgot-your-password">Forgot your password</a></li>
+<li><a href="#settings-app-lock">App lock</a></li>
+<li><a href="#settings-appearance-sound-and-language">Appearance, sound and language</a></li>
+<li><a href="#settings-features">Features</a></li>
+<li><a href="#settings-backup">Backup</a></li>
+<li><a href="#settings-sign-out">Sign out</a></li>
+<li><a href="#settings-erase-everything-on-this-device">Erase everything on this device</a></li>
+<li><a href="#settings-about">About</a></li>
+</ul></details>
+<details><summary><a href="#when-something-goes-wrong">When something goes wrong</a></summary>
+<ul>
+<li><a href="#when-something-goes-wrong-what-you-see-and-what-to-do">What you see, and what to do</a></li>
+</ul></details>
+<details><summary><a href="#for-whoever-runs-the-app">For whoever runs the app</a></summary>
+<ul>
+<li><a href="#for-whoever-runs-the-app-what-it-is-made-of">What it is made of</a></li>
+<li><a href="#for-whoever-runs-the-app-set-it-up-once">Set it up once</a></li>
+<li><a href="#for-whoever-runs-the-app-let-someone-in">Let someone in</a></li>
+<li><a href="#for-whoever-runs-the-app-work-on-the-code">Work on the code</a></li>
+<li><a href="#for-whoever-runs-the-app-release-a-version">Release a version</a></li>
+<li><a href="#for-whoever-runs-the-app-run-sql-on-the-live-database">Run SQL on the live database</a></li>
+<li><a href="#for-whoever-runs-the-app-go-back-a-version">Go back a version</a></li>
+<li><a href="#for-whoever-runs-the-app-keep-it-running">Keep it running</a></li>
+</ul></details>
+</nav>
+<main>
+<section class="part" id="start-here">
+<h2>Start here</h2>
+<p class="lead">Find your job in the list, follow the numbered steps, then do the check. Words in bold are the words on the screen.</p>
+<article id="start-here-your-routine">
+<h3>Your routine</h3>
+<p>Every day</p>
+<ol>
+<li>Add each payment as it happens.</li>
+<li>Open the bell. Act on each note, or tap <b>Dismiss</b>.</li>
+</ol>
+<p>Every week</p>
+<ol>
+<li>Read the week recap on the Overview (Monday and Tuesday).</li>
+<li>Open <b>Month</b> and look for amber (85% used) and red (over).</li>
+<li>Open each group and settle what is due.</li>
+</ol>
+<p>Every month</p>
+<ol>
+<li>On the 1st, log what repeats: the <b>Recurring payments</b> tile, and <b>Every month</b> in each group.</li>
+<li>On <b>Month</b>, read any <b>Not counted in this month</b> note and answer it.</li>
+<li>Pay your card bills from each card’s page.</li>
+<li>On your check-in day, open <b>Plan</b> and check in.</li>
+<li>Tap <b>Download backup</b> in <b>Settings</b>, <b>Backup</b>.</li>
+</ol>
+</article>
+<article id="start-here-install-it-on-a-phone">
+<h3>Install it on a phone</h3>
+<ol>
+<li>Open the app’s web address.</li>
+<li>iPhone: in Safari tap Share, then Add to Home Screen.</li>
+<li>Android: in Chrome open the menu, then Add to Home screen.</li>
+<li>Open it from the new icon, and choose a language.</li>
+</ol>
+<p class="check"><span>Check</span> it opens full screen, and works with no connection.</p>
+</article>
+<article id="start-here-create-an-account-or-sign-in">
+<h3>Create an account or sign in</h3>
+<ol>
+<li>Open <b>Settings</b>, <b>Cloud sync</b>.</li>
+<li>Choose <b>Create account</b> or <b>Sign in</b>.</li>
+<li>Type your email and a password of at least 10 characters.</li>
+<li>Wait for <b>Synced</b>.</li>
+</ol>
+<ul class="rules">
+<li>Without an account everything stays on this one device, and groups are off.</li>
+<li>New accounts work only while whoever runs the app allows sign-ups.</li>
+<li>One device holds one account’s data. To change account, sign out and erase first.</li>
+</ul>
+</article>
+<article id="start-here-first-settings">
+<h3>First settings</h3>
+<ol>
+<li><b>Settings</b>, <b>Profile</b>: your name, WhatsApp number and UPI id. Tap <b>Save profile</b>.</li>
+<li><b>Settings</b>, <b>Features</b>: turn on <b>Plan</b> and <b>Net worth</b> if you want them. Both start off.</li>
+<li><b>Month</b>, <b>Categories and budgets</b>: an amount for each category.</li>
+<li><b>Settings</b>, <b>Cards</b>: your credit and debit cards.</li>
+<li><b>Settings</b>, <b>App lock</b>: a 4-digit PIN.</li>
+</ol>
+</article>
+<article id="start-here-use-a-second-device">
+<h3>Use a second device</h3>
+<ol>
+<li>Install the app there and sign in with the same account.</li>
+<li>Wait for <b>Synced</b>.</li>
+<li>Set again what each device keeps for itself (see the list).</li>
+</ol>
+<div class="table"><table>
+<thead><tr><th scope="col">Follows your account</th><th scope="col">Set on each device</th></tr></thead>
+<tbody>
+<tr><td>Payments, categories, budgets, goals, net worth, udhaar</td><td>The PIN</td></tr>
+<tr><td>Recurring payments, cards, features, which notes appear</td><td>Theme, language, sound</td></tr>
+<tr><td>Your name and WhatsApp number</td><td>Your UPI id</td></tr>
+<tr><td>Groups and their settings</td><td><b>In my month</b> of each group</td></tr>
+</tbody></table></div>
+</article>
+<article id="start-here-update-the-app">
+<h3>Update the app</h3>
+<ol>
+<li>Open the app while online. It fetches the new version.</li>
+<li>Tap <b>Reload</b> when <b>A new version of Hisaab is ready</b> shows, or close the app and open it again.</li>
+<li>Read the version in <b>Settings</b>, <b>About</b>.</li>
+</ol>
+<ul class="rules">
+<li>Update every device of yours before you use something new.</li>
+<li>Finish a payment you are typing first: <b>Reload</b> loses it.</li>
+</ul>
+</article>
+</section>
+<section class="part" id="payments">
+<h2>Payments</h2>
+<p class="lead">Every payment starts at the + button. You can add, change and delete with no connection; it uploads later.</p>
+<article id="payments-add-an-expense">
+<h3>Add an expense</h3>
+<ol>
+<li>Tap <b>Add expense</b> (the + button).</li>
+<li>Type the amount.</li>
+<li>Tap a category. <b>+ New category</b> makes one.</li>
+<li>Tap how you paid under <b>Method</b>. For a card, pick which one.</li>
+<li>Pick <b>Today</b>, <b>Yesterday</b> or <b>Another day</b>.</li>
+<li>Type what it was for.</li>
+<li>Add up to three receipt photos (signed in only).</li>
+<li>Tap <b>Save payment</b>, or <b>Save and add another</b>.</li>
+</ol>
+<p class="check"><span>Check</span> it is at the top of your recent payments, and Month has gone up.</p>
+</article>
+<article id="payments-expense-for-a-later-day">
+<h3>Expense for a later day</h3>
+<ol>
+<li>Add it as usual and pick <b>Another day</b>, up to a year ahead.</li>
+<li>Read the line under the date: it says where it counts.</li>
+</ol>
+<ul class="rules">
+<li>It counts in its month and in group balances at once.</li>
+<li>It counts in net worth, cards and goals from its day.</li>
+<li>Lists mark it <b>Upcoming</b>.</li>
+</ul>
+</article>
+<article id="payments-money-received">
+<h3>Money received</h3>
+<ol>
+<li>Tap <b>Add expense</b>, then <b>Received</b>.</li>
+<li>Type the amount and pick a category (Salary, Refund, Cashback and more).</li>
+<li>Pick the date. It can be up to a year ahead.</li>
+<li>For a refund to a card, pick that card under <b>Method</b>.</li>
+<li>Tap <b>Save income</b>.</li>
+</ol>
+<ul class="rules">
+<li>Income is private and never counts as spending.</li>
+<li>To add your salary to your bank in net worth, see <a href="#plan-set-up-your-accounts">Set up your accounts</a>.</li>
+</ul>
+</article>
+<article id="payments-repeat-every-month-private">
+<h3>Repeat every month (private)</h3>
+<ol>
+<li>While adding an expense, tick <b>Repeat every month</b> and save.</li>
+<li>Each month, on its day, the Overview shows it. Tap <b>Log</b>, or skip it.</li>
+<li>To change or remove it: <b>Settings</b>, <b>Recurring payments</b>.</li>
+</ol>
+<ul class="rules">
+<li>Only this month is offered; a month you missed is not added later.</li>
+<li>A day of 29 to 31 is the last day of a shorter month.</li>
+<li>Up to 100.</li>
+</ul>
+</article>
+<article id="payments-one-line-entry">
+<h3>One-line entry</h3>
+<ol>
+<li>Tap <b>Add expense</b> and type in <b>In one line</b>, for example <code>450 swiggy upi</code>.</li>
+<li>Press Enter. The form fills in.</li>
+<li>Check it and save.</li>
+</ol>
+<ul class="rules">
+<li>It knows an amount (<code>450</code>, <code>1.5k</code>), <code>upi</code>, <code>gpay</code>, <code>card</code>, <code>debit</code>, <code>cash</code>, <code>today</code> and <code>yesterday</code>.</li>
+<li>Nothing is saved until you tap save.</li>
+</ul>
+</article>
+<article id="payments-from-a-bank-message">
+<h3>From a bank message</h3>
+<ol>
+<li>Copy the SMS.</li>
+<li>Tap <b>Add expense</b>, open <b>Paste a payment message</b>, tap <b>Paste and read</b>.</li>
+<li>Check the amount, date and category, then save.</li>
+</ol>
+<p>Several at once:</p>
+<ol>
+<li>Tap <b>Several messages? Review them together</b>.</li>
+<li>Paste them with a blank line between each, then tap <b>Read them</b>.</li>
+<li>Untick what you do not want, and pick each category.</li>
+<li>Save.</li>
+</ol>
+<ul class="rules">
+<li>The message never leaves the device.</li>
+<li>One that looks saved already is amber and starts unticked.</li>
+<li>Up to 30 at a time.</li>
+<li>A payment received on a credit card fills in a bill payment; a refund to one goes back on it.</li>
+</ul>
+</article>
+<article id="payments-receipt-photos">
+<h3>Receipt photos</h3>
+<ol>
+<li>While adding or editing a payment, tap <b>Take photo</b> or <b>Choose photo</b>.</li>
+<li>Save. The photo uploads by itself.</li>
+<li>See the space used in <b>Settings</b>, <b>Receipt photos</b>.</li>
+</ol>
+<ul class="rules">
+<li>3 for each payment, 300 for each account.</li>
+<li>Photos are not in the backup file.</li>
+<li>Deleting a payment deletes its photos for good.</li>
+</ul>
+</article>
+<article id="payments-change-delete-undo">
+<h3>Change, delete, undo</h3>
+<ol>
+<li>Tap the payment in any list.</li>
+<li>Change it and tap <b>Save changes</b>, or tap <b>Delete payment</b> twice.</li>
+<li>To reverse it, tap <b>Undo</b> within 8 seconds.</li>
+</ol>
+<ul class="rules">
+<li>No undo for shared expenses, or for a deleted payment with photos.</li>
+<li>Only the person who added a shared expense can change it.</li>
+</ul>
+</article>
+<article id="payments-find-a-payment">
+<h3>Find a payment</h3>
+<ol>
+<li>On the Overview tap <b>See all</b>.</li>
+<li>Type words or an amount in <b>Search payments</b>.</li>
+<li>Narrow by month, category, method or group, and pick the order.</li>
+<li>Read the count and the total. <b>Clear filters</b> starts again.</li>
+</ol>
+</article>
+</section>
+<section class="part" id="month-and-budgets">
+<h2>Month and budgets</h2>
+<p class="lead">Month shows every category against its budget. Saving is kept apart from spending everywhere.</p>
+<article id="month-and-budgets-read-the-month">
+<h3>Read the month</h3>
+<ol>
+<li>Open <b>Month</b>. The arrows change the month.</li>
+<li>Tap a tile (Spending, EMI, Family, Saving) to see only that group. <b>Show all categories</b> goes back.</li>
+<li>Read the colour: green is fine, amber is 85% used, red is over.</li>
+<li>Tap the three dots of a category to set its budget, add an expense in it, or see its payments.</li>
+</ol>
+</article>
+<article id="month-and-budgets-set-budgets">
+<h3>Set budgets</h3>
+<ol>
+<li>On <b>Month</b> tap <b>Categories and budgets</b>.</li>
+<li>Type a monthly amount for each category. Empty means no budget.</li>
+<li>Tap <b>Save budgets</b>.</li>
+</ol>
+<p class="check"><span>Check</span> the tiles show what is left.</p>
+</article>
+<article id="month-and-budgets-add-or-remove-a-category">
+<h3>Add or remove a category</h3>
+<ol>
+<li>Open <b>Categories and budgets</b>.</li>
+<li>Tap <b>+ New category</b>, name it, pick its group, tap <b>Add category</b>.</li>
+<li>To remove one, open <b>Remove a category</b> and tap it.</li>
+</ol>
+<ul class="rules">
+<li>Payments already logged keep the name.</li>
+<li>Adding it again by name brings it back.</li>
+<li>Up to 100 of your own.</li>
+<li>The category of card bills stays while a credit card is set up.</li>
+</ul>
+</article>
+<article id="month-and-budgets-something-is-missing-from-month">
+<h3>Something is missing from Month</h3>
+<ol>
+<li>Look for <b>Not counted in this month</b> near the top. It names the expense, the group, your share and why.</li>
+<li>Tap the button to count it from the 1st of this month, or <b>Leave it out</b>.</li>
+<li>Do the same on each of your devices: each is asked for itself.</li>
+<li>No note? Open the group’s settings and check <b>In my month</b>.</li>
+</ol>
+<ul class="rules">
+<li>Your share of what others add counts by itself in Flatmates and Couple groups, not in Family and Trip groups.</li>
+</ul>
+</article>
+<article id="month-and-budgets-a-share-that-no-longer-matches">
+<h3>A share that no longer matches</h3>
+<ol>
+<li>When a friend changes an expense whose share you added by hand, Month shows <b>Shares that no longer match</b>.</li>
+<li>Tap <b>Update my share</b>, <b>Remove my share</b> or <b>Leave it as it is</b>.</li>
+</ol>
+</article>
+<article id="month-and-budgets-the-overview">
+<h3>The Overview</h3>
+<p>Each tile shows one figure; tap it for the page behind it. With fewer than five payments, empty tiles stay hidden.</p>
+<div class="table"><table>
+<thead><tr><th scope="col">Tile</th><th scope="col">What it tells you</th></tr></thead>
+<tbody>
+<tr><td>This month</td><td>Spent against the budget, the change from last month, safe to spend each day</td></tr>
+<tr><td>Recurring payments</td><td>What to log or skip this month</td></tr>
+<tr><td>Due soon</td><td>Card bills, and what is overdue or coming</td></tr>
+<tr><td>Net worth</td><td>The latest figure and how it moved</td></tr>
+<tr><td>Where it went</td><td>The biggest categories</td></tr>
+<tr><td>Cash flow and Insights</td><td>Money in and out; a usual month</td></tr>
+<tr><td>Groups, Goals, Udhaar</td><td>What you are owed or owe; the nearest goal</td></tr>
+</tbody></table></div>
+</article>
+<article id="month-and-budgets-cash-flow">
+<h3>Cash flow</h3>
+<ol>
+<li>On <b>Month</b> tap <b>Cash flow</b>.</li>
+<li>Read in, out, saved and left.</li>
+<li>Compare six months below. What is recorded for later days is named.</li>
+</ol>
+<ul class="rules">
+<li>It needs Insights and cash flow on in <b>Settings</b>, <b>Features</b>.</li>
+</ul>
+</article>
+<article id="month-and-budgets-insights">
+<h3>Insights</h3>
+<ol>
+<li>On <b>Month</b> tap <b>Insights</b>.</li>
+<li>Pick how many months to show.</li>
+<li>Read spending by month, category and weekday, the likely month end, and the biggest payments.</li>
+</ol>
+</article>
+</section>
+<section class="part" id="groups">
+<h2>Groups</h2>
+<p class="lead">A group shares expenses and shows who owes whom. Everyone in it sees its expenses and nothing else of yours. Groups need a sign-in.</p>
+<article id="groups-which-kind-of-group">
+<h3>Which kind of group</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">Kind</th><th scope="col">People</th><th scope="col">What is special</th></tr></thead>
+<tbody>
+<tr><td>Family</td><td>up to 20</td><td>A summary of the month; your share is not in your budget unless you turn it on</td></tr>
+<tr><td>Trip</td><td>up to 20</td><td>First and last day, a trip summary, Close the trip</td></tr>
+<tr><td>Flatmates</td><td>up to 20</td><td>A usual split; your share counts in your budget by itself</td></tr>
+<tr><td>Couple</td><td>2</td><td>One line of who owes; four quick choices when adding</td></tr>
+</tbody></table></div>
+</article>
+<article id="groups-create-a-group">
+<h3>Create a group</h3>
+<ol>
+<li>Open <b>Groups</b> and tap <b>Create a group</b>.</li>
+<li>Type its name and pick the kind. A trip can have its days.</li>
+<li>Type your name in this group, and tap <b>Create group</b>.</li>
+</ol>
+<ul class="rules">
+<li>The kind is fixed once made.</li>
+<li>You become its primary admin.</li>
+</ul>
+</article>
+<article id="groups-invite-people">
+<h3>Invite people</h3>
+<ol>
+<li>Open the group, then <b>Group settings</b>, <b>Invite people</b>.</li>
+<li>Tap <b>Copy link</b>, <b>Copy code</b>, or share it on WhatsApp.</li>
+<li>The other person opens the link, signs in and taps <b>Join</b>.</li>
+</ol>
+<ul class="rules">
+<li>A code works for 7 days. <b>Make a new code</b> replaces it.</li>
+<li>Anyone with the code can join, so send it only to people you mean to add.</li>
+<li>Admins invite.</li>
+</ul>
+</article>
+<article id="groups-join-a-group">
+<h3>Join a group</h3>
+<ol>
+<li>Open the link, or <b>Groups</b>, <b>Join a group with a code</b>.</li>
+<li>Create an account or sign in if asked.</li>
+<li>Type your name in this group and tap <b>Join</b>.</li>
+</ol>
+</article>
+<article id="groups-add-a-shared-expense">
+<h3>Add a shared expense</h3>
+<ol>
+<li>Open the group and tap <b>Add a shared expense</b>.</li>
+<li>Type the amount, the category and the date.</li>
+<li>Pick <b>Who paid</b>.</li>
+<li>Choose the split: Equal, <b>Percent</b> or <b>Amount</b>. In a couple, tap one of the four choices.</li>
+<li>Untick anyone who is not in it.</li>
+<li>Tap <b>Save shared expense</b>.</li>
+</ol>
+<p class="check"><span>Check</span> the balances move at once, and the history says who added it.</p>
+<ul class="rules">
+<li>You must have paid it or share in it.</li>
+<li>A date can be up to a year ahead; balances count it at once.</li>
+<li>Only your share counts in your budget.</li>
+</ul>
+</article>
+<article id="groups-rent-or-a-bill-that-repeats-in-a-group">
+<h3>Rent or a bill that repeats in a group</h3>
+<ol>
+<li>Add the shared expense and tick <b>Repeat every month</b>.</li>
+<li>Save. You need a connection.</li>
+<li>On its day each month, anyone in it opens the group and taps the Log button under <b>Every month</b>, or <b>Skip this month</b>.</li>
+<li>To change it, tap its three dots: <b>Change the amount, day or split</b>, skip, or <b>Stop repeating</b>.</li>
+</ol>
+<ul class="rules">
+<li>It counts once for a month, whoever taps first.</li>
+<li>A change counts from the first month not logged; logged months stay.</li>
+<li>It can start up to a year ahead.</li>
+<li>Up to 20 at a time in a group.</li>
+</ul>
+</article>
+<article id="groups-how-i-paid-shared-expenses">
+<h3>How I paid (shared expenses)</h3>
+<ol>
+<li>An expense a friend added that you paid: tap it and choose under <b>I paid with</b>.</li>
+<li>A repeat you pay: tap its three dots and choose under <b>I pay with</b>. It counts from the first month not logged.</li>
+<li>Anything still to answer is in <b>Settings</b>, <b>Cards</b>, under <b>Waiting for you</b>.</li>
+</ol>
+<ul class="rules">
+<li>Only you see this; the group sees only the way of paying.</li>
+<li>Until you answer, it leaves your bank.</li>
+<li>It shows once you have a card set up.</li>
+</ul>
+</article>
+<article id="groups-settle-up">
+<h3>Settle up</h3>
+<ol>
+<li>Open the group and read <b>To settle up</b>.</li>
+<li>You owe: tap <b>Pay by UPI</b>, pay in your UPI app, then tap <b>Record</b>.</li>
+<li>You are owed: tap <b>Remind on WhatsApp</b>. When they pay, tap <b>Record</b>.</li>
+<li>Or tap <b>Record a payment</b>: who paid, the amount and the date, then <b>Save payment</b>.</li>
+</ol>
+<ul class="rules">
+<li>The app never moves money; it only notes that it moved.</li>
+<li>A date can be up to a year ahead.</li>
+<li>Only the person who recorded a payment can remove it.</li>
+</ul>
+</article>
+<article id="groups-simplify-repayments">
+<h3>Simplify repayments</h3>
+<ol>
+<li>Open <b>Group settings</b> as an admin.</li>
+<li>Turn <b>Simplify repayments</b> on or off.</li>
+<li>Tap <b>Why this amount?</b> on a payment to see what it is made of.</li>
+</ol>
+<ul class="rules">
+<li>On: the fewest payments, so you may pay someone you did not share with.</li>
+<li>Off: everyone pays back exactly the person they owe.</li>
+<li>The totals are the same either way.</li>
+</ul>
+</article>
+<article id="groups-count-my-share-in-my-budget">
+<h3>Count my share in my budget</h3>
+<ol>
+<li>Open <b>Group settings</b>.</li>
+<li>Turn <b>In my month</b> on or off.</li>
+<li>Choose from when: the start of this month, today, or another day.</li>
+</ol>
+<ul class="rules">
+<li>Each device keeps its own choice.</li>
+</ul>
+</article>
+<article id="groups-usual-split-flatmates">
+<h3>Usual split (Flatmates)</h3>
+<ol>
+<li>Open <b>Group settings</b>, <b>Usual split</b>, as an admin.</li>
+<li>Choose Equal or <b>Percent</b> and type the percentages (they add up to 100).</li>
+<li>Save.</li>
+</ol>
+<ul class="rules">
+<li>It is only what a new expense starts with.</li>
+</ul>
+</article>
+<article id="groups-trip-days-summary-close">
+<h3>Trip: days, summary, close</h3>
+<ol>
+<li>In <b>Group settings</b> type the first and last day, and save.</li>
+<li>Read <b>Trip summary</b> on the group page.</li>
+<li>When everyone is settled, tap <b>Close the trip</b>. <b>Reopen the trip</b> undoes it.</li>
+</ol>
+<ul class="rules">
+<li>A closed trip takes no new expenses and no new people. Settling up still works.</li>
+</ul>
+</article>
+<article id="groups-admins">
+<h3>Admins</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">Who</th><th scope="col">Can do</th></tr></thead>
+<tbody>
+<tr><td>Primary admin</td><td>Make and remove admins, hand the role over, everything an admin can</td></tr>
+<tr><td>Admin</td><td>Invite, remove people who are settled, change the split, simplify, trip days</td></tr>
+<tr><td>Member</td><td>Add expenses, settle up, change their own name, leave</td></tr>
+</tbody></table></div>
+<ol>
+<li>Open <b>Group settings</b>, <b>People</b>.</li>
+<li>Tap the person: <b>Make admin</b>, <b>Remove admin</b>, <b>Make primary admin</b> or <b>Remove</b>.</li>
+</ol>
+<ul class="rules">
+<li>The primary admin cannot leave or be removed until they hand the role over.</li>
+</ul>
+</article>
+<article id="groups-leave-or-remove-someone">
+<h3>Leave or remove someone</h3>
+<ol>
+<li>Settle up first: the balance must be zero.</li>
+<li>To leave: <b>Group settings</b>, <b>People</b>, <b>Leave this group</b>.</li>
+<li>To remove someone: <b>People</b>, their name, <b>Remove</b>. The code changes too.</li>
+</ol>
+<ul class="rules">
+<li>Their earlier expenses stay.</li>
+<li>An expense that names someone who left is locked: its amount, split and deletion cannot change.</li>
+</ul>
+</article>
+<article id="groups-what-changed">
+<h3>What changed</h3>
+<ol>
+<li>Open the group: a note says what is new since you last opened it.</li>
+<li>Tap an expense, then <b>Show history</b>, to see who changed what.</li>
+</ol>
+<ul class="rules">
+<li>History needs a connection.</li>
+</ul>
+</article>
+<article id="groups-your-circle">
+<h3>Your Circle</h3>
+<p>People you can share udhaar and shared goals with. Everyone you share a group with is in it by themselves.</p>
+<ol>
+<li>Open <b>Groups</b>, <b>Your Circle</b>.</li>
+<li>Tap <b>Make my Circle code</b> and send it, or type <b>Their code</b> and tap <b>Add</b>.</li>
+<li>To take someone out, tap <b>Take out</b>.</li>
+</ol>
+<ul class="rules">
+<li>A code works once, for 7 days.</li>
+<li>They see your name and nothing else.</li>
+</ul>
+</article>
+</section>
+<section class="part" id="cards">
+<h2>Cards</h2>
+<p class="lead">Add your cards, pick one when you pay, and see each bill. With no card set up, nothing changes. No card number is asked.</p>
+<article id="cards-before-the-first-card">
+<h3>Before the first card</h3>
+<ol>
+<li>Update Hisaab on all your devices.</li>
+<li>Open your bank’s app: note what is owed on the card, and the last bill still to pay.</li>
+</ol>
+</article>
+<article id="cards-add-a-credit-card">
+<h3>Add a credit card</h3>
+<ol>
+<li>Open <b>Settings</b>, <b>Cards</b> and tap <b>Add a card</b>.</li>
+<li>Choose <b>Credit</b> and type a name.</li>
+<li>Pick the <b>Statement day</b> and the <b>Due day</b>.</li>
+<li>Type what is owed today, and how much of it is the last bill (0 if it is paid).</li>
+<li>Answer <b>Did you log the purchases in it here?</b></li>
+<li>Pick its line in net worth, if it is asked.</li>
+<li>Tap <b>Save</b>.</li>
+</ol>
+<p class="check"><span>Check</span> the card’s page shows the bill and its due day.</p>
+<ul class="rules">
+<li>The first credit card is the main card: a card payment that names no card goes there.</li>
+<li>Past months stay as they were.</li>
+</ul>
+</article>
+<article id="cards-add-a-debit-card">
+<h3>Add a debit card</h3>
+<ol>
+<li>Tap <b>Add a card</b> and choose <b>Debit</b>.</li>
+<li>Type a name and pick the bank account it takes from.</li>
+<li>Tap <b>Save</b>.</li>
+</ol>
+</article>
+<article id="cards-pay-with-a-card">
+<h3>Pay with a card</h3>
+<ol>
+<li>Add an expense and tap <b>Credit card</b> or <b>Debit card</b> under <b>Method</b>.</li>
+<li>Pick the card. The one used last is picked already.</li>
+<li>Save.</li>
+</ol>
+<ul class="rules">
+<li>In a group the others see only Card.</li>
+</ul>
+</article>
+<article id="cards-pay-the-bill">
+<h3>Pay the bill</h3>
+<ol>
+<li>Pay it in your bank’s app.</li>
+<li>Open the card and tap <b>Pay the bill</b>.</li>
+<li>Check the amount, and tap <b>Save payment</b>.</li>
+</ol>
+<p class="check"><span>Check</span> Month says how much was paid to cards, and spending did not go up.</p>
+<ul class="rules">
+<li>A part payment leaves the rest due.</li>
+<li>A bill cannot be paid from a credit card.</li>
+<li>If somebody else paid it, tap <b>Somebody else paid it</b>.</li>
+</ul>
+</article>
+<article id="cards-i-paid-more-than-was-owed">
+<h3>I paid more than was owed</h3>
+<ol>
+<li>Open the card and read the note about that payment.</li>
+<li>Tap <b>I paid ahead</b>: it waits on the card for the next purchases.</li>
+<li>Or leave <b>Purchases I did not log</b>, and give it a category if you want.</li>
+</ol>
+<ul class="rules">
+<li>Until you say, what is above counts as spending.</li>
+</ul>
+</article>
+<article id="cards-the-bank-says-something-else">
+<h3>The bank says something else</h3>
+<ol>
+<li>Open the card and tap <b>The bank says something else</b>.</li>
+<li>Type the total printed on the statement.</li>
+<li>Say what it was: a payment you did not log, a fee, a refund, or that it is on the next bill.</li>
+<li>Tap <b>Save</b>.</li>
+</ol>
+<ul class="rules">
+<li>A correction is listed under <b>Corrections</b>, where you can take it off.</li>
+<li>The opening bill only changes what was owed when you set the card up.</li>
+</ul>
+</article>
+<article id="cards-main-card-changes-stopping">
+<h3>Main card, changes, stopping</h3>
+<ol>
+<li>Open the card.</li>
+<li><b>Make it the main card</b> counts from tomorrow.</li>
+<li><b>Change the card</b>: its name, days or account. New days count from the statement after the next one.</li>
+<li><b>Stop using it</b>: it can no longer be picked, and its bill can still be paid.</li>
+</ol>
+<ul class="rules">
+<li>A card nothing was paid with can be removed.</li>
+</ul>
+</article>
+</section>
+<section class="part" id="plan">
+<h2>Plan</h2>
+<p class="lead">Net worth, goals and what is due. Turn Plan on in Settings, Features; Net worth has its own switch there.</p>
+<article id="plan-add-what-you-own-and-owe">
+<h3>Add what you own and owe</h3>
+<ol>
+<li>Open <b>Plan</b> and tap <b>Add an item</b>.</li>
+<li>Choose <b>I own it</b> or <b>I owe it</b>, its kind and its name.</li>
+<li>Type its value. A loan also takes its EMI and interest.</li>
+<li>Tap <b>Save item</b>.</li>
+</ol>
+</article>
+<article id="plan-set-up-your-accounts">
+<h3>Set up your accounts</h3>
+<p>So that your payments keep net worth up to date.</p>
+<ol>
+<li>On <b>Plan</b> tap <b>Set up accounts</b>.</li>
+<li>Choose where your salary lands, what you pay with, and where your savings go.</li>
+<li>Type what each account holds today.</li>
+<li>Tap <b>Save and work it out</b>.</li>
+</ol>
+<p>Change it later: tap the account, then <b>Change</b>.</p>
+<ul class="rules">
+<li>To add salary to your bank, open the bank account, tap <b>Change</b> and tick <b>Money you receive</b>.</li>
+<li>A change counts from now. If something was logged before, tap <b>Confirm today's balance</b>.</li>
+<li><b>Keep it by hand instead</b> stops working it out.</li>
+</ul>
+</article>
+<article id="plan-check-in-each-month">
+<h3>Check in each month</h3>
+<ol>
+<li>On your day the bell says so. Open <b>Plan</b> and tap the check-in button.</li>
+<li>Answer only what the app cannot know: market values, and whether the bank is about right.</li>
+<li>Say what to do with money that went out unlogged.</li>
+<li>Tap <b>Save check-in</b>. Pick the day of the month at the bottom.</li>
+</ol>
+<ul class="rules">
+<li>Check in after anything dated today has really happened.</li>
+<li>A card is not asked for: its bill is the check.</li>
+</ul>
+</article>
+<article id="plan-why-it-moved">
+<h3>Why it moved</h3>
+<ol>
+<li>On <b>Plan</b> tap <b>See why it moved this month</b>.</li>
+<li>Read what you saved, markets, interest and the rest. Money moved between your own accounts is not a change.</li>
+</ol>
+</article>
+<article id="plan-net-worth-history">
+<h3>Net worth history</h3>
+<ol>
+<li>Open <b>Plan</b> and tap the line that says see every update.</li>
+<li>Pick how far back.</li>
+<li>Change or delete one update. <b>Undo</b> brings it back.</li>
+</ol>
+<ul class="rules">
+<li>Deleting a point does not touch what you own and owe.</li>
+</ul>
+</article>
+<article id="plan-goals">
+<h3>Goals</h3>
+<ol>
+<li>On <b>Plan</b> tap <b>Add a goal</b>.</li>
+<li>Type the name, the <b>Target</b>, what is saved, and <b>By when</b>.</li>
+<li>Optional: pick a category whose payments count towards it.</li>
+<li>Tap <b>Save goal</b>.</li>
+<li>To add money, tap <b>+ Add to this goal</b>.</li>
+</ol>
+<ul class="rules">
+<li>Log a saving as a payment or as a top-up, not both.</li>
+<li>Up to 30 goals.</li>
+</ul>
+</article>
+<article id="plan-shared-goals">
+<h3>Shared goals</h3>
+<ol>
+<li>On <b>Plan</b> tap <b>New shared goal</b>.</li>
+<li>Type the goal, its amount and date, and your name in it.</li>
+<li>Ask people from your Circle, and tap <b>Make shared goal</b>.</li>
+<li>Each person accepts, then adds their own top-ups.</li>
+</ol>
+<ul class="rules">
+<li>Up to 10 people.</li>
+<li>It is not part of your own plan or net worth.</li>
+<li>The person who made it can change or delete it; others can leave.</li>
+</ul>
+</article>
+<article id="plan-due-soon">
+<h3>Due soon</h3>
+<ol>
+<li>On <b>Plan</b>, in <b>Due soon</b>, tap <b>Add</b>.</li>
+<li>Choose <b>A payment</b> or <b>A to-do</b>, name it, and pick a date.</li>
+<li>Tap <b>Add to Due soon</b>.</li>
+<li>Tick it when done.</li>
+</ol>
+<ul class="rules">
+<li>For something every month, use <b>Repeat every month</b> instead.</li>
+</ul>
+</article>
+<article id="plan-put-due-items-in-your-calendar">
+<h3>Put due items in your calendar</h3>
+<ol>
+<li>In <b>Due soon</b> open <b>Calendar</b>.</li>
+<li>Pick how long before, and the time.</li>
+<li>Tap the button to make the file, and open it.</li>
+</ol>
+<ul class="rules">
+<li>Making it again updates the same events and cancels finished ones.</li>
+</ul>
+</article>
+</section>
+<section class="part" id="udhaar">
+<h2>Udhaar</h2>
+<p class="lead">Money lent or borrowed outside groups. Private, unless you share an entry with someone in your Circle.</p>
+<article id="udhaar-add-an-entry">
+<h3>Add an entry</h3>
+<ol>
+<li>Open <b>Udhaar</b> and tap <b>Add an entry</b>.</li>
+<li>Choose <b>I lent</b> or <b>I borrowed</b>.</li>
+<li>Pick or type who, the amount, the date and a note.</li>
+<li>Tap <b>Save entry</b>.</li>
+</ol>
+</article>
+<article id="udhaar-share-an-entry">
+<h3>Share an entry</h3>
+<ol>
+<li>Pick someone from your Circle. The share tick is on by itself.</li>
+<li>Save. They get it to accept.</li>
+<li>Wait for <b>Accept</b>. If they tap <b>That is not right</b>, talk and write it again.</li>
+</ol>
+<ul class="rules">
+<li>It counts for them only once they accept.</li>
+<li>It needs a connection.</li>
+</ul>
+</article>
+<article id="udhaar-settle-or-delete">
+<h3>Settle or delete</h3>
+<ol>
+<li>Open the entry’s menu and mark it settled. Both of you see it when it is shared.</li>
+<li><b>Remind on WhatsApp</b> sends a message you can read first.</li>
+<li>To delete a shared one, settle it first.</li>
+</ol>
+</article>
+</section>
+<section class="part" id="bell-and-reminders">
+<h2>Bell and reminders</h2>
+<p class="lead">Notes are made on your device from your own data. Nothing is sent by email or push, so you see them when you open the app.</p>
+<article id="bell-and-reminders-use-the-bell">
+<h3>Use the bell</h3>
+<ol>
+<li>Tap the bell.</li>
+<li>Tap a note’s button to go where it can be fixed, or <b>Dismiss</b> it.</li>
+<li>Choose what you are told under <b>Which notes appear</b>.</li>
+</ol>
+<div class="table"><table>
+<thead><tr><th scope="col">Note</th><th scope="col">When it comes</th></tr></thead>
+<tbody>
+<tr><td>Due items and card bills</td><td>From 3 days before, until done or paid</td></tr>
+<tr><td>Recurring payments</td><td>From its day, until logged or skipped</td></tr>
+<tr><td>Budgets</td><td>At 85% used, and over</td></tr>
+<tr><td>Goals</td><td>The date is near or past, or it is behind</td></tr>
+<tr><td>Group balances</td><td>You are owed or owe ₹1 or more</td></tr>
+<tr><td>Net worth</td><td>Your check-in day</td></tr>
+<tr><td>Backup</td><td>30 days since the last one</td></tr>
+<tr><td>Sync problems</td><td>A sync failed, or waits more than a day</td></tr>
+<tr><td>Sign-ins on other devices</td><td>For a week</td></tr>
+</tbody></table></div>
+<ul class="rules">
+<li><b>Show dismissed notifications again</b> brings them back.</li>
+</ul>
+</article>
+<article id="bell-and-reminders-daily-reminder">
+<h3>Daily reminder</h3>
+<ol>
+<li>On the Notifications page find <b>Daily reminder</b>.</li>
+<li>Pick a time and tap <b>Make the reminder file</b>.</li>
+<li>Open the file: your calendar reminds you each day.</li>
+</ol>
+<ul class="rules">
+<li>To stop it, delete the event in your calendar.</li>
+</ul>
+</article>
+</section>
+<section class="part" id="settings">
+<h2>Settings</h2>
+<p class="lead">One list; tap a part to open it.</p>
+<article id="settings-profile">
+<h3>Profile</h3>
+<ol>
+<li>Type your name, WhatsApp number and UPI id.</li>
+<li>Or tap <b>Scan QR</b> or <b>Upload QR image</b> to read your UPI id.</li>
+<li>Tap <b>Save profile</b>.</li>
+</ol>
+<ul class="rules">
+<li>The number is used when someone taps remind.</li>
+<li>Your UPI id stays on this device.</li>
+</ul>
+</article>
+<article id="settings-cloud-sync">
+<h3>Cloud sync</h3>
+<ol>
+<li>Read the state: <b>Synced</b>, waiting, or an error.</li>
+<li>Tap <b>Sync now</b> to try again.</li>
+</ol>
+<ul class="rules">
+<li>With no connection everything still works, and uploads later.</li>
+</ul>
+</article>
+<article id="settings-password-and-where-you-are-signed-in">
+<h3>Password, and where you are signed in</h3>
+<ol>
+<li>Open <b>Password and sessions</b>.</li>
+<li>Type a new password twice and save.</li>
+<li>Read <b>Signed in on</b>. If you do not know one, change the password and tap <b>Sign out everywhere else</b>.</li>
+</ol>
+</article>
+<article id="settings-forgot-your-password">
+<h3>Forgot your password</h3>
+<ol>
+<li>On the sign-in form tap <b>Forgot your password?</b></li>
+<li>Type your email and tap <b>Email me a reset link</b>.</li>
+<li>Open the link on that device and choose a new password.</li>
+</ol>
+<ul class="rules">
+<li>The email reaches only some addresses today. Otherwise ask whoever runs the app.</li>
+</ul>
+</article>
+<article id="settings-app-lock">
+<h3>App lock</h3>
+<ol>
+<li>Turn it on with <b>Turn on PIN lock</b> and a 4-digit PIN.</li>
+<li>Choose when it locks: <b>Every time I leave the app</b>, <b>After 1 minute away</b> or <b>After 5 minutes away</b>.</li>
+</ol>
+<ul class="rules">
+<li>It hides the screen; it does not encrypt the data.</li>
+<li>A forgotten PIN cannot be recovered: erase this device and sign in again.</li>
+</ul>
+</article>
+<article id="settings-appearance-sound-and-language">
+<h3>Appearance, sound and language</h3>
+<ol>
+<li><b>Theme</b>: light, dark, or match the device.</li>
+<li><b>Sound</b>: on or off.</li>
+<li><b>Language</b>: English, Hindi or Hinglish.</li>
+</ol>
+</article>
+<article id="settings-features">
+<h3>Features</h3>
+<ol>
+<li>Turn <b>Plan</b>, <b>Net worth</b>, <b>Udhaar</b> and <b>Insights and cash flow</b> on or off.</li>
+</ol>
+<ul class="rules">
+<li>Off only hides it; nothing is deleted.</li>
+<li>Net worth needs Plan.</li>
+</ul>
+</article>
+<article id="settings-backup">
+<h3>Backup</h3>
+<ol>
+<li>Tap <b>Download backup</b> and keep the file somewhere safe.</li>
+<li>To restore, tap <b>Choose a backup file</b>, then confirm.</li>
+</ol>
+<ul class="rules">
+<li>It holds your own payments, categories, budgets, repeats, cards, goals and net worth.</li>
+<li>It does not hold photos or what others shared.</li>
+<li>Restoring keeps what is here unless the file is newer.</li>
+</ul>
+</article>
+<article id="settings-sign-out">
+<h3>Sign out</h3>
+<ol>
+<li>Open <b>Cloud sync</b> and tap <b>Sign out</b>.</li>
+<li>Choose <b>Sign out and keep them here</b>, or <b>Sign out and erase them from this device</b>.</li>
+</ol>
+<ul class="rules">
+<li>Erase before you hand the device to someone else.</li>
+</ul>
+</article>
+<article id="settings-erase-everything-on-this-device">
+<h3>Erase everything on this device</h3>
+<ol>
+<li>Download a backup first.</li>
+<li>Open <b>Erase everything on this device</b>.</li>
+<li>Type ERASE and tap <b>Erase everything</b>.</li>
+</ol>
+<ul class="rules">
+<li>Your account in the cloud is not touched.</li>
+<li>Changes not uploaded yet are lost.</li>
+</ul>
+</article>
+<article id="settings-about">
+<h3>About</h3>
+<ol>
+<li>Read the version, take the tour, see what is new, or open this guide.</li>
+</ol>
+</article>
+</section>
+<section class="part" id="when-something-goes-wrong">
+<h2>When something goes wrong</h2>
+<p class="lead">Start with the first row that matches.</p>
+<article id="when-something-goes-wrong-what-you-see-and-what-to-do">
+<h3>What you see, and what to do</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">What you see</th><th scope="col">What to do</th></tr></thead>
+<tbody>
+<tr><td>A payment is missing on another device</td><td>Open both online, and tap <b>Sync now</b> on each</td></tr>
+<tr><td>Sync error</td><td>Tap it to try again; read the error in <b>Cloud sync</b></td></tr>
+<tr><td>Rent or a share is missing from Month</td><td>See <a href="#month-and-budgets-something-is-missing-from-month">Something is missing from Month</a></td></tr>
+<tr><td>A month of a repeat shows twice, or not at all</td><td>Open each copy; correct its date, or delete the extra one</td></tr>
+<tr><td>Net worth is wrong</td><td>Tap the account and <b>Confirm today's balance</b></td></tr>
+<tr><td>A card’s figure is wrong</td><td>Open the card: <b>The bank says something else</b></td></tr>
+<tr><td>A card purchase is on the wrong card</td><td>Tap the payment and pick the right card</td></tr>
+<tr><td>A card bill counted as spending</td><td>Open the card and read the note about that payment</td></tr>
+<tr><td>Spending looks too high after a bill</td><td>Check that the bill’s category is Credit card bill and it is not a shared expense</td></tr>
+<tr><td>Plan or Net worth is gone</td><td>Turn it on in <b>Settings</b>, <b>Features</b></td></tr>
+<tr><td>The code does not work</td><td>Ask for a new one: codes end after 7 days</td></tr>
+<tr><td>I cannot leave a group</td><td>Settle up to zero; a primary admin hands the role over first</td></tr>
+<tr><td>An expense cannot be changed</td><td>Only who added it can; one that names someone who left is locked</td></tr>
+<tr><td>The app looks old</td><td>Open it twice while online</td></tr>
+<tr><td>The app says payments will be lost</td><td>Open it in a normal window, not a private one</td></tr>
+<tr><td>A crash screen</td><td>Tap reload. Your payments are kept on the device</td></tr>
+</tbody></table></div>
+</article>
+</section>
+<section class="part" id="for-whoever-runs-the-app">
+<h2>For whoever runs the app</h2>
+<p class="lead">Setting it up, changing it and putting a new version online. The README in the code has the long version.</p>
+<article id="for-whoever-runs-the-app-what-it-is-made-of">
+<h3>What it is made of</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">Piece</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td>The web app (React, TypeScript, Vite)</td><td>Everything you see; works offline</td></tr>
+<tr><td>IndexedDB on the device</td><td>Keeps the data first</td></tr>
+<tr><td>Supabase</td><td>Sign-in, the database and receipt photos</td></tr>
+<tr><td>GitHub</td><td>The code, the tests and the website (Pages)</td></tr>
+</tbody></table></div>
+</article>
+<article id="for-whoever-runs-the-app-set-it-up-once">
+<h3>Set it up once</h3>
+<ol>
+<li>Make a Supabase project.</li>
+<li>In its SQL Editor run <code>supabase/schema.sql</code>, then <code>supabase/rls_tests.sql</code>. The result must say ALL ACCESS TESTS PASSED.</li>
+<li>Switch Confirm email off, and set the Site URL to the app’s address.</li>
+<li>In GitHub set Pages to GitHub Actions.</li>
+<li>Add the two public values as repository variables: VITE_SUPABASE_URL and VITE_SUPABASE_KEY.</li>
+<li>Push to <code>main</code>: it tests, builds and publishes.</li>
+</ol>
+<ul class="rules">
+<li>Never put the service_role or secret key in the code or in GitHub.</li>
+</ul>
+</article>
+<article id="for-whoever-runs-the-app-let-someone-in">
+<h3>Let someone in</h3>
+<ol>
+<li>In Supabase turn Allow new users to sign up on.</li>
+<li>Send them the app’s address or a group link.</li>
+<li>Once they have signed in, turn it off again.</li>
+</ol>
+</article>
+<article id="for-whoever-runs-the-app-work-on-the-code">
+<h3>Work on the code</h3>
+<ol>
+<li><code>npm ci</code>, then <code>npm run dev</code>.</li>
+<li>Put each change in the right layer (see <code>docs/structure.md</code>).</li>
+<li>Give every new text Hindi and Hinglish.</li>
+<li>Add a test, and update this guide when a step changes.</li>
+<li>Run <code>npm run check</code>, <code>npm test</code> and <code>npm run build</code>.</li>
+</ol>
+</article>
+<article id="for-whoever-runs-the-app-release-a-version">
+<h3>Release a version</h3>
+<ol>
+<li>Make a branch <code>version/&lt;n&gt;</code> from <code>main</code>.</li>
+<li>Make each change on its own branch, with a pull request into it (1 to 5 of them).</li>
+<li>Raise the number in <code>package.json</code> and <code>src/core/version.ts</code>, and write the README section and the what’s-new card.</li>
+<li>Open a pull request from the version branch into <code>main</code>. The tests must pass.</li>
+<li>If it has SQL, run that first (next section).</li>
+<li>Squash-merge it. GitHub publishes by itself.</li>
+<li>Open the app, read the version in About, and try what changed.</li>
+</ol>
+<ul class="rules">
+<li>Never push to <code>main</code>.</li>
+<li>No force-push to a shared branch.</li>
+</ul>
+</article>
+<article id="for-whoever-runs-the-app-run-sql-on-the-live-database">
+<h3>Run SQL on the live database</h3>
+<ol>
+<li>Read the new part of <code>supabase/schema.sql</code>.</li>
+<li>Note the counts of rows in the main tables.</li>
+<li>Run it once, with the access tests, in a transaction that is rolled back.</li>
+<li>Run it for real.</li>
+<li>Run the access tests again, and compare the counts.</li>
+</ol>
+<ul class="rules">
+<li>The file is safe to run again.</li>
+<li>Run it before the version that needs it is online.</li>
+<li>Use the whole file, never an old snippet: a shorter list of block names would refuse newer data.</li>
+</ul>
+</article>
+<article id="for-whoever-runs-the-app-go-back-a-version">
+<h3>Go back a version</h3>
+<ol>
+<li>On GitHub open the pull request that was merged and revert it with a new pull request.</li>
+<li>Merge it: the older version is published.</li>
+<li>Leave the SQL as it is: older versions ignore what they do not know.</li>
+</ol>
+<ul class="rules">
+<li>Devices keep their data either way.</li>
+<li>Tell people whose devices are already on the newer version.</li>
+</ul>
+</article>
+<article id="for-whoever-runs-the-app-keep-it-running">
+<h3>Keep it running</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">When</th><th scope="col">Do</th></tr></thead>
+<tbody>
+<tr><td>Every week</td><td>Open the app: a free Supabase project pauses when it is not used</td></tr>
+<tr><td>Every month</td><td>Download a backup; the free plan keeps none of its own</td></tr>
+<tr><td>When photos near 80%</td><td>Delete old ones, or upgrade</td></tr>
+<tr><td>A project is paused</td><td>Resume it in the Supabase dashboard</td></tr>
+<tr><td>Someone forgot their password</td><td>Reset it as the README says; never by email on the free plan for others</td></tr>
+<tr><td>A user wants to leave for good</td><td>Have them settle and leave their groups; do not delete the user in the dashboard</td></tr>
+</tbody></table></div>
+</article>
+</section>
+</main>
+</div>
+<footer><a class="back" href="#top">Back to the top</a></footer>
+<script src="./sop.js"></script>
+</body>
+</html>

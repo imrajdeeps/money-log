@@ -1886,4 +1886,5 @@ export const HI: Record<string, string> = {
   'Settings, Cards: add your credit and debit cards, pick one when you pay, and see each bill and its due day. Paying a card bill is no longer counted as spending twice. In a group the others still see only Card.': 'सेटिंग्स, कार्ड: अपने क्रेडिट और डेबिट कार्ड जोड़ें, भुगतान के समय कार्ड चुनें, और हर बिल व उसकी आखिरी तारीख देखें। कार्ड का बिल चुकाना अब दो बार खर्च नहीं गिना जाता। ग्रुप में दूसरों को सिर्फ Card दिखता है।',
   'Choose its line in net worth.': 'नेट वर्थ में इसकी लाइन चुनें।',
   'Give it a category (optional)': 'इसे श्रेणी दें (वैकल्पिक)',
+  'Guide (SOP): every part, step by step': 'गाइड: हर हिस्सा, कदम दर कदम (अंग्रेज़ी में)',
 };
