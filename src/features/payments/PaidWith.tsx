@@ -18,7 +18,7 @@ export function PaidWith({ entry }: Readonly<{ entry: Entry }>) {
   const now = cardView.paidWith(entry);
   const list = usableCards(cards);
   const shown = now.card && !list.some((c) => c.id === now.card!.id) ? [...list, now.card] : list;
-  const save = (how: Method | null, card: string | null) => { void app.cardActions.setLinks([{ id: entry.id, patch: { how, card, ...(how === 'Card' ? {} : { amount: null, day: null }) } }]); };
+  const save = (how: Method | null, card: string | null) => { void app.cardActions.setLinks([{ id: entry.id, patch: { how, card, ...(card !== (cardView.link(entry.id)?.card ?? null) ? { bill: null } : {}), ...(how === 'Card' ? {} : { amount: null, day: null }) } }]); };
   const chosen = !now.asIs && !now.waiting;
   return (
     <section className={BOX}>

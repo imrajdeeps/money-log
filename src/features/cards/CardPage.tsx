@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useApp } from '../../data/context.tsx';
-import { BILL_CATEGORY, fixesOf, mainCard, usableCards } from '../../core/cards.ts';
+import { BILL_CATEGORY, fixesOf, isBillCategory, mainCard, usableCards } from '../../core/cards.ts';
 import type { Card, CardFix } from '../../core/cards.ts';
 import type { Bill, Ledger, LedgerRow, Over } from '../../core/cardLedger.ts';
 import { daysBetween, dueRelative } from '../../core/blocks.ts';
 import { longDate, ordinal, shortDate } from '../../core/format.ts';
 import { fmtINR, isoDate, parseAmount } from '../../core/logic.ts';
 import { ask } from '../../ui/confirm.tsx';
+import { CategorySelect } from '../../ui/CategorySelect.tsx';
+import { EditDialog } from '../payments/index.ts';
+import type { Entry } from '../../core/logic.ts';
 import { BillCheck } from './BillCheck.tsx';
 import { CardForm } from './CardForm.tsx';
 import * as ui from '../../ui/styles.ts';
@@ -94,8 +97,15 @@ function BillBox({ card, bill, onCheck }: Readonly<{ card: Card; bill: Bill; onC
 }
 
 // A bill payment of more than was owed: what it was.
-function OverBox({ over }: Readonly<{ over: Over }>) {
+function OverBox({ card, over }: Readonly<{ card: Card; over: Over }>) {
   const app = useApp();
+  const [category, setCategory] = useState('');
+  // the purchases never logged, as one expense on the card that day: then the payment only pays the bill
+  const give = async () => {
+    if (!category || isBillCategory(app.cards, category)) return;
+    await app.addEntry({ amount: over.over, category, method: 'Card', note: tr('{0}: on the bill, not logged', card.n), date: over.date }, undefined, { card: card.id });
+    app.toast(tr('Saved {0} · {1}', fmtINR(over.over), category));
+  };
   const set = (ahead: 0 | 1) => { void app.cardActions.setLinks([{ id: over.id, patch: { ahead } }]); };
   return (
     <section className={ui.cx(BOX, 'p-4 flex flex-col gap-2')}>
@@ -106,6 +116,12 @@ function OverBox({ over }: Readonly<{ over: Over }>) {
         <button type="button" className={ui.chip} aria-pressed={!over.ahead} onClick={() => set(0)}>{tr('Purchases I did not log')}</button>
         <button type="button" className={ui.chip} aria-pressed={over.ahead} onClick={() => set(1)}>{tr('I paid ahead')}</button>
       </fieldset>
+      {!over.ahead && (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2.5 items-end">
+          <label className={ui.fieldBare} htmlFor={`over-${over.id}`}><span>{tr('Give it a category (optional)')}</span><CategorySelect id={`over-${over.id}`} value={category} onChange={setCategory} /></label>
+          <button type="button" className={ui.btn('outline', 'none', 'min-h-12 px-4')} disabled={!category || isBillCategory(app.cards, category)} onClick={() => void give()}>{tr('Save')}</button>
+        </div>
+      )}
     </section>
   );
 }
@@ -118,6 +134,7 @@ const fixName = (f: CardFix): string => {
 
 function Corrections({ card }: Readonly<{ card: Card }>) {
   const app = useApp();
+  const [editing, setEditing] = useState<Entry | null>(null);
   // one whose payment was deleted or changed elsewhere says what the payment says now
   const list = fixesOf(app.cards, card.id).filter((f) => f.e === null || app.entries.some((e) => e.id === f.e));
   if (list.length === 0) return null;
@@ -133,10 +150,14 @@ function Corrections({ card }: Readonly<{ card: Card }>) {
         {list.map((f, i) => (
           <li key={f.id} className={ui.cx(ROW, i > 0 && 'border-t border-line')}>
             <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold">{fixName(f)}</span><span className="text-[13px] text-muted">{shortDate(f.d)} · {fmtINR(app.entries.find((e) => e.id === f.e)?.amount ?? f.a)}</span></span>
+            <span className="flex">
+            {f.e && <button type="button" className="min-h-11 px-2 border-0 bg-transparent text-brand text-[14px] font-[650] cursor-pointer [font-family:inherit]" onClick={() => setEditing(app.entries.find((e) => e.id === f.e) ?? null)}>{tr('Change')}</button>}
             <button type="button" className="min-h-11 px-2 border-0 bg-transparent text-bad text-[14px] font-[650] cursor-pointer [font-family:inherit]" onClick={() => void takeOff(f)}>{tr('Take it off')}</button>
+            </span>
           </li>
         ))}
       </ul>
+      {editing && <EditDialog key={editing.id} entry={editing} onClose={() => setEditing(null)} />}
     </section>
   );
 }
@@ -173,7 +194,7 @@ function CreditBody({ card, ledger }: Readonly<{ card: Card; ledger: Ledger }>) 
         <Row first={false} n={tr('Owed now')} s={ledger.credit > 0 ? tr('{0} is on it for the next purchases', fmtINR(ledger.credit)) : tr('All of it together')} a={ledger.owed < 0 ? `− ${fmtINR(-ledger.owed)}` : fmtINR(ledger.owed)} />
       </ul>
       {!last && !check && ledger.rows.some((r) => r.bill !== null && r.bill < isoDate()) && <button type="button" className={ui.linkBtn} onClick={() => setCheck(lastClosed(card, ledger))}>{tr('The last statement says something else')}</button>}
-      {ledger.overs.map((o) => <OverBox key={o.id} over={o} />)}
+      {ledger.overs.map((o) => <OverBox key={o.id} card={card} over={o} />)}
       <section className="flex flex-col gap-2"><h3 className={H}>{tr('On the next bill')}</h3><Rows card={card} rows={next} empty={tr('Nothing yet.')} /></section>
       <section className="flex flex-col gap-2"><h3 className={H}>{tr('On the bills before')}</h3><Rows card={card} rows={ledger.rows.filter((r) => r.kind === 'buy' && !next.includes(r))} empty={tr('Nothing yet.')} /></section>
       <section className="flex flex-col gap-2"><h3 className={H}>{tr('Payments and money back')}</h3><Rows card={card} rows={ledger.rows.filter((r) => r.kind !== 'buy')} empty={tr('No payment yet.')} /></section>

@@ -1,3 +1,4 @@
+import { isBillCategory } from '../../core/cards.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -127,7 +128,8 @@ export function BudgetsDialog({ onClose, focus, lastMonth, lastBy }: Readonly<{ 
           <summary className="cursor-pointer text-muted min-h-11 flex items-center">{tr('Remove a category')}</summary>
           <p className="m-0 mb-2 text-[13px] text-muted">{tr('Removing a category only takes it off the pick list; payments already logged keep it. To bring a removed one back, add it again by name.')}</p>
           <ul className="list-none m-0 p-0 flex flex-wrap gap-2">
-            {app.categories.map((c) => <li key={c.name}><button type="button" className={ui.chip} aria-label={tr('Remove {0}', c.name)} onClick={() => { void app.removeCategory(c.name); }}>{c.name} ✕</button></li>)}
+            {/* a card's bill needs its category while a credit card is set up */}
+            {app.categories.filter((c) => !isBillCategory(app.cards, c.name)).map((c) => <li key={c.name}><button type="button" className={ui.chip} aria-label={tr('Remove {0}', c.name)} onClick={() => { void app.removeCategory(c.name); }}>{c.name} ✕</button></li>)}
           </ul>
         </details>
 

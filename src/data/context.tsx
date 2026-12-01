@@ -801,7 +801,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
   const cardView = useMemo(() => cardViewOf({ cards, links: cardLinks, entries: all, me, today }), [cards, cardLinks, all, me, today]);
   // what a friend added and the person paid by card is kept beside it, so leaving the group does not change what is owed
   useEffect(() => {
-    if (cardView.credit) void cardActions.setLinks(keptCopies({ cards, links: cardLinks, entries: all, me, today }));
+    if (cardView.credit) void cardActions.keepCopies(keptCopies({ cards, links: cardLinks, entries: all, me, today }));
   }, [cardView, cardActions, cards, cardLinks, all, me, today]);
   liveRef.current = { entries: accountEntries(own, all.filter((e) => e.group_id && !e.deleted_at), me), settlements, cards: { cards, view: cardView } };
   const categories = useMemo(() => categoryList(mine), [mine]);

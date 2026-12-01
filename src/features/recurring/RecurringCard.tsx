@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { CategorySelect } from '../../ui/CategorySelect.tsx';
-import { recurCard, usableCards } from '../../core/cards.ts';
+import { cardOf, isBillCategory, recurCard, usableCards } from '../../core/cards.ts';
 import { METHODS, fmtINR, isoDate, newId, parseAmount, shiftMonth } from '../../core/logic.ts';
 import type { Method } from '../../core/logic.ts';
 import { activeRecurring, scheduledDate, standOf } from '../../core/recurring.ts';
@@ -41,6 +41,8 @@ export function RecurringCard() {
     const amount = parseAmount(draft.amount);
     if (amount === null) { setError(draft.amount.trim() === '' ? tr('Enter an amount.') : tr('Amount must be a positive number with at most 2 decimals.')); return; }
     const input = { category: draft.category, amount, day: Number(draft.day), method: methodOf(draft.pay), note: draft.note };
+    const chosen = cardOf(app.cards, cardIn(draft.pay));
+    if (chosen?.y === 'c' && isBillCategory(app.cards, draft.category)) { setError(tr('A card bill cannot be paid from a credit card. Choose UPI, a debit card, cash or other.')); return; }
     const id = draft.id ?? newId();
     const problem = draft.id ? await app.editRecurring(id, input) : await app.addRecurring(input, undefined, id);
     if (problem) { setError(problem); return; }
@@ -104,7 +106,7 @@ export function RecurringCard() {
             <select value={draft.pay} onChange={(e) => set({ pay: e.target.value })}>
               <option value="">{tr('Not set')}</option>
               {METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
-              {usableCards(app.cards).map((c) => <option key={c.id} value={`card:${c.id}`}>{c.n}</option>)}
+              {[...usableCards(app.cards), ...[cardOf(app.cards, cardIn(draft.pay))].filter((c) => c !== null && c.off !== null)].map((c) => c && <option key={c.id} value={`card:${c.id}`}>{c.n}</option>)}
             </select>
           </label>
           <label className={ui.fieldBare}><span>{tr('Note (optional)')}</span><input value={draft.note} maxLength={200} onChange={(e) => set({ note: e.target.value })} /></label>

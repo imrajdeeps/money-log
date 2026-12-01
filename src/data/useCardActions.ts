@@ -2,11 +2,12 @@ import { useCallback, useMemo } from 'react';
 import type { RefObject } from 'react';
 import * as C from '../core/cards.ts';
 import type { CardEdit, CardInput, Cards, CardsResult, FixInput } from '../core/cards.ts';
-import { setLink } from '../core/cardLinks.ts';
+import { keepLink, setLink } from '../core/cardLinks.ts';
 import type { CardLinks, LinkPatch } from '../core/cardLinks.ts';
 import { addCategory, categoryList } from '../core/categories.ts';
 import { isoDate, newId } from '../core/logic.ts';
 import type { Engine } from './appApi.ts';
+import { settingsOf } from '../core/accounts.ts';
 import { addWorthItem } from '../core/worth.ts';
 import type { CardsBlock, GoalsBlock, MineBlock } from './sync.ts';
 
@@ -25,6 +26,7 @@ export interface CardActions {
   removeFix: (id: string) => Promise<void>;
   setRepeatPay: (repeat: string, month: string, card: string | null) => Promise<void>;
   setRecurCard: (recurring: string, card: string | null) => Promise<void>;
+  keepCopies: (patches: readonly { id: string; patch: LinkPatch }[]) => Promise<void>; // what the app keeps by itself
   setLinks: (patches: readonly { id: string; patch: LinkPatch }[]) => Promise<void>;
 }
 
@@ -67,16 +69,19 @@ export function useCardActions(engRef: RefObject<Engine | null>, afterChange: ()
     const card = C.cardOf((await e?.store.getMeta<CardsBlock>('cards'))?.items ?? {}, id);
     if (!e || !card) return;
     const nowIso = new Date().toISOString();
-    const made: { item: string | null } = { item: null };
+    const made: { item: string | null; cats: readonly string[] } = { item: null, cats: [] };
+    const all = (await e.store.getMeta<CardsBlock>('cards'))?.items ?? {};
     await e.store.mutateMeta<GoalsBlock>('goals', (cur) => {
       const before = cur?.items ?? {};
+      const there = C.itemFor(all, id, before);
+      if (there) { made.item = there.id; made.cats = settingsOf(there)?.cat ?? []; return undefined; } // the line it has already
       const r = addWorthItem(before, { name: card.n, side: 'd', cls: 'card', amount: String(card.o), emi: '', rate: '' }, isoDate(), nowIso);
       if (!r.ok) return undefined;
       made.item = Object.keys(r.items).find((k) => !Object.hasOwn(before, k)) ?? null;
       return { items: r.items, dirty: 1 };
     });
     const days = card.days.at(-1);
-    if (made.item) await change((cards, now) => { const r = C.editCard(cards, id, { name: card.n, statementDay: days?.s ?? 1, dueDay: days?.u ?? 1, account: made.item }, isoDate(), now); return r.ok ? r.cards : cards; });
+    if (made.item) await change((cards, now) => { const r = C.editCard(cards, id, { name: card.n, statementDay: days?.s ?? 1, dueDay: days?.u ?? 1, account: made.item, cats: made.cats }, isoDate(), now); return r.ok ? r.cards : cards; });
   }, [engRef, change]);
 
   return useMemo<CardActions>(() => ({
@@ -90,7 +95,9 @@ export function useCardActions(engRef: RefObject<Engine | null>, afterChange: ()
     },
     giveItems: async () => {
       const cards = (await engRef.current?.store.getMeta<CardsBlock>('cards'))?.items ?? {};
-      for (const c of C.creditCards(cards)) if (c.acc === null) await giveItem(c.id);
+      const goals = (await engRef.current?.store.getMeta<GoalsBlock>('goals'))?.items ?? {};
+      const gone = (id: string | null) => { const it = id ? goals[id] : undefined; return it?.k !== 'w' || it.x === 1; };
+      for (const c of C.creditCards(cards)) if (gone(c.acc)) await giveItem(c.id);
       await afterChange();
     },
     edit: (id, i) => run((cards, nowIso) => C.editCard(cards, id, i, isoDate(), nowIso)),
@@ -102,6 +109,12 @@ export function useCardActions(engRef: RefObject<Engine | null>, afterChange: ()
     removeFix: (id) => change((cards, nowIso) => C.removeFix(cards, id, nowIso)),
     setRepeatPay: (repeat, month, card) => change((cards, nowIso) => C.setRepeatPay(cards, repeat, month, card, nowIso)),
     setRecurCard: (recurring, card) => change((cards, nowIso) => C.setRecurCard(cards, recurring, card, nowIso)),
+    keepCopies: async (patches) => {
+      const e = engRef.current;
+      if (!e || patches.length === 0) return;
+      await e.store.mutateMeta<CardLinks>('cardLinks', (cur) => patches.reduce((l, p) => keepLink(l, p.id, p.patch), cur ?? {}));
+      await afterChange();
+    },
     setLinks: async (patches) => {
       const e = engRef.current;
       if (!e || patches.length === 0) return;

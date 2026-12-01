@@ -33,6 +33,7 @@ import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
 const METHOD_KEY = 'money-log.method';
+const NO_PAY: PayChoice = { method: null, card: null };
 
 function lastMethod(): Method | null {
   try {
@@ -81,11 +82,16 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
   const [kind, setKind] = useState<EntryKind>('out'); // Spent or Received (income is private and has its own categories)
   const isIn = kind === 'in';
   // Add was opened on Received (from the cash flow page or the Home card)
-  useEffect(() => { if (startKind === 'in') setKind('in'); }, [startKind]);
+  useEffect(() => { if (startKind === 'in') { setKind('in'); setPay(NO_PAY); } }, [startKind]);
   // Add expense was opened for one category (from the Month page): start with it, if it is one of the person's own
+  const appliedPreset = useRef('');
   useEffect(() => {
-    const known = preset && app.categories.find((c) => catKey(c.name) === catKey(preset));
-    if (known) { setKind('out'); setCategory(known.name); }
+    if (!preset) { appliedPreset.current = ''; return; }
+    const known = app.categories.find((c) => catKey(c.name) === catKey(preset));
+    if (!known || appliedPreset.current === preset) return; // once each time it is opened: a sync must not bring it back while typing
+    appliedPreset.current = preset;
+    setKind('out');
+    setCategory(known.name);
   }, [preset, app.categories]);
   // Add expense was opened from a group page: start with that group chosen and its usual split
   const appliedGroup = useRef('');
@@ -112,19 +118,25 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     setSplit(null);
     setPhotos([]);
     setRepeat(false);
+    setBillTo(null);
+    setPay(next === 'in' ? NO_PAY : startPay()); // money received goes on a card only when it is picked for it
     setError('');
   }
+
+  // what the form starts with: the way of paying used last, and for a card the one used last
+  const startPay = (): PayChoice => choiceFor(app.cards, lastMethod());
 
   function pickPay(v: PayChoice) {
     setPay(v);
     setPayTouched(true);
     setError('');
+    if (isIn || billing) return; // a convenience for the next purchase
     try { localStorage.setItem(METHOD_KEY, v.method ?? ''); } catch { /* a remembered choice is a convenience only */ }
   }
   // the way of paying remembered from last time is a card: the one used last, once the cards are known
   useEffect(() => {
-    if (!payTouched) setPay((cur) => (cur.method === 'Card' && cur.card === null ? choiceFor(app.cards, 'Card') : cur));
-  }, [app.cards, payTouched]);
+    if (!payTouched && !isIn) setPay((cur) => (cur.method === 'Card' && cur.card === null ? choiceFor(app.cards, 'Card') : cur));
+  }, [app.cards, payTouched, isIn]);
 
   const privately = groupId === '';
   const iPay = privately || split?.paidBy === app.me;
@@ -136,16 +148,18 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     setPay({ method: 'UPI', card: null });
     setPayTouched(true);
   };
+  const billOpen = useRef(false);
   useEffect(() => {
-    if (!bill) return;
+    if (!bill && !billOpen.current) return;
+    // opened for a bill, or left without saving it: nothing of it, or of what was typed before, stays in the form
+    blank();
+    billOpen.current = bill !== undefined;
+    if (!bill) { setPay(startPay()); return; }
     setKind('out');
-    setGroupId('');
-    setSplitOn(false);
     setCategory(BILL_CATEGORY);
-    if (bill.amount) setAmount(bill.amount);
-    setBillTo(bill.card);
-    setPay({ method: 'UPI', card: null });
-    setPayTouched(true);
+    setAmount(bill.amount);
+    startBill(bill.card);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bill]);
 
   const fail = (msg: string) => setError(msg);
@@ -160,7 +174,7 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     setAmount(String(p.amount));
     setDate(p.date && p.date !== today ? p.date : null);
     if (p.card === 'bill' && billDefault(app.cards, BILL_CATEGORY)) return readBill(p, text);
-    if (p.method) pickPay(choiceFor(app.cards, p.method, text));
+    readPay(p, text);
     setNote(noteFor(p));
     if (cat) setCategory(cat);
     setError('');
@@ -169,9 +183,19 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     setReadNote({ text: tr('Filled in: {0}.{1} Check it, then save.{2}', bits, cat ? '' : ' ' + tr('Pick a category.'), dup), bad: dup !== '' });
   }
 
+  // How a message says it was paid. Money received goes back on a card only when the message says so.
+  function readPay(p: ParsedMessage, text: string) {
+    if (p.kind === 'in' && p.card !== 'refund') setPay({ method: p.method === 'Card' ? null : p.method, card: null });
+    else if (p.method) pickPay(choiceFor(app.cards, p.method, text));
+  }
+
   // "Payment received on your credit card": that card's bill was paid, so nothing was bought
   function readBill(p: ParsedMessage, text: string) {
     setKind('out');
+    setGroupId('');
+    setSplitOn(false);
+    setSplit(null);
+    setRepeat(false);
     setCategory(BILL_CATEGORY);
     startBill(named(app.cards, text, 'c')?.id ?? null);
     setNote(noteFor(p));
@@ -219,7 +243,8 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     clearForm(stay);
   }
 
-  function clearForm(stay = false) {
+  // Everything typed is gone; what the next payment starts with (its group, its kind) is up to the caller.
+  function clearTyped() {
     setPhotos([]);
     setMessage('');
     setReadNote(null);
@@ -230,6 +255,20 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     setRepeat(false);
     setBillTo(null);
     setError('');
+  }
+
+  function blank() {
+    clearTyped();
+    setGroupId('');
+    setSplitOn(false);
+    setSplit(null);
+  }
+
+  function clearForm(stay = false) {
+    const wasBill = billing;
+    clearTyped();
+    billOpen.current = false;
+    if (wasBill || (isIn && !stay)) setPay(startPay()); // a bill's or an income's way of paying is not the next purchase's
     if (stay) {
       // "Save and add another": the form stays, ready for the next one, for the same group (with a fresh split) or the same Received
       const g = groupId ? app.groups.find((x) => x.id === groupId) : undefined;
@@ -386,10 +425,10 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
           </label>
         </div>
 
-        <CategoryChips kind={kind} value={category} onChange={(v) => { setCategory(v); setError(''); }} />
+        <CategoryChips kind={kind} value={category} onChange={(v) => { setCategory(v); setBillTo(null); setError(''); }} />
 
         <PayChips value={pay} onChange={pickPay} income={isIn} plain={!iPay} />
-        {billing && <BillTo value={billTo ?? billDefault(app.cards, category)} onChange={setBillTo} />}
+        {billing && <BillTo value={billTo ?? billDefault(app.cards, category, date ?? today)} onChange={setBillTo} />}
 
         <DateChips date={date} today={today} max={latestDay(today)} note={upcomingNote(date, today, groupId !== '')} onChange={(d) => { setDate(d); setError(''); }} bare />
 

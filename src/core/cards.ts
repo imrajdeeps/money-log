@@ -108,6 +108,20 @@ export function billCardOf(cards: Cards, category: string, day: string): Card | 
 export const isBillCategory = (cards: Cards, category: string): boolean =>
   creditCards(cards).length > 0 && (isBuiltInBill(category) || creditCards(cards).some((c) => c.cats.some((x) => catKey(x) === catKey(category))));
 
+/**
+ * The net worth item a credit card is, among those no other card has: the one of its name, or the only one when it is the only card without
+ * one. Null: it has none, and needs a line of its own.
+ */
+export function itemFor<T extends { k: string; x: 0 | 1 }>(cards: Cards, id: string, goals: Readonly<Record<string, T>>): Extract<T, { k: 'w' }> | null {
+  const card = cardOf(cards, id);
+  const others = creditCards(cards).filter((c) => c.id !== id);
+  const taken = new Set(others.map((c) => c.acc));
+  type W = Extract<T, { k: 'w' }> & { id: string; n: string; s: string; c: string };
+  const free = (Object.values(goals) as W[]).filter((i) => i.k === 'w' && !i.x && i.s === 'd' && i.c === 'card' && !taken.has(i.id));
+  const same = free.find((i) => catKey(i.n) === catKey(card?.n ?? ''));
+  return same ?? (free.length === 1 && others.every((c) => c.acc !== null) ? free[0]! : null);
+}
+
 // ---------------------------------------------------------------- statement and due days
 /** A day of a month, or its last day when the month is shorter. */
 export const dayOf = (month: string, day: number): string => `${month}-${String(Math.min(day, daysInMonth(month))).padStart(2, '0')}`;
@@ -217,17 +231,20 @@ export function addCard(cards: Cards, i: CardInput, todayIso: string, nowIso: st
   return { ok: true, id, cards: credit && (i.main || !mainCard(cards)) ? setMain(out, card, todayIso, nowIso) : out };
 }
 
-export interface CardEdit { name: string; statementDay: number; dueDay: number; account: string | null }
+export interface CardEdit { name: string; statementDay: number; dueDay: number; account: string | null; cats?: readonly string[] } // cats: the categories the linked item's bill was logged under
 
 // New days count from the statement after the next one that is coming; until the first statement after the set-up they simply replace
 // the old ones (a day typed wrong is put right).
-function withDays(c: Card, s: number, u: number, todayIso: string): CardDays[] {
+function withDays(c: Card, s: number, u: number, todayIso: string): Pick<Card, 'days' | 'op'> {
   const last = c.days.at(-1);
-  if (!last || (last.s === s && last.u === u)) return c.days;
+  if (!last || (last.s === s && last.u === u)) return { days: c.days, op: c.op };
   const first = nextStatement(c, c.op);
-  if (c.days.length === 1 && todayIso <= first) return [{ ...last, s, u }];
+  if (c.days.length === 1 && todayIso <= first) {
+    const at = lastStatement(s, c.f);
+    return { days: [{ ...last, s, u }], op: at.today && c.op === c.f ? c.f : at.before };
+  }
   const f = dayAfter(statementFor(c, todayIso));
-  return [...c.days.filter((d) => d.f < f), { f, s, u }].slice(-MAX_DAYS);
+  return { days: [...c.days.filter((d) => d.f < f), { f, s, u }].slice(-MAX_DAYS), op: c.op };
 }
 
 export function editCard(cards: Cards, id: string, i: CardEdit, todayIso: string, nowIso: string): CardsResult {
@@ -235,8 +252,9 @@ export function editCard(cards: Cards, id: string, i: CardEdit, todayIso: string
   if (!cur) return { ok: false, error: tr('That card is gone.') };
   const bad = checkCard(cards, { name: i.name, kind: cur.y, statementDay: i.statementDay, dueDay: i.dueDay, owed: cur.o, bill: cur.b }, id);
   if (bad) return { ok: false, error: bad };
-  const days = cur.y === 'c' ? withDays(cur, i.statementDay, i.dueDay, todayIso) : cur.days;
-  return { ok: true, id, cards: { ...cards, [id]: { ...cur, n: normName(i.name), acc: i.account, days, t: laterThan(cur.t, nowIso) } } };
+  const days = cur.y === 'c' ? withDays(cur, i.statementDay, i.dueDay, todayIso) : {};
+  const cats = cur.y === 'c' && i.cats ? cleanCats([...cur.cats, ...i.cats]) : cur.cats;
+  return { ok: true, id, cards: { ...cards, [id]: { ...cur, ...days, n: normName(i.name), acc: i.account, cats, t: laterThan(cur.t, nowIso) } } };
 }
 
 /** Stop using a card (its bill can still be paid), or use it again. The main one hands over to the oldest other credit card. */
@@ -248,11 +266,14 @@ export function setCardOff(cards: Cards, id: string, off: boolean, todayIso: str
   return off && next && mainCard(cards)?.id === id ? setMain(out, next, todayIso, nowIso) : out;
 }
 
-/** Take a card away altogether (one nothing was paid with: set up by mistake). */
+/** Take a card away altogether (one nothing was paid with: set up by mistake). Where it was main, the oldest other credit card is. */
 export function removeCard(cards: Cards, id: string, nowIso: string): Cards {
   const cur = cardOf(cards, id);
   if (!cur) return cards;
-  return { ...cards, [id]: { ...cur, x: 1, t: laterThan(cur.t, nowIso) } };
+  const out: Cards = { ...cards, [id]: { ...cur, x: 1, t: laterThan(cur.t, nowIso) } };
+  const next = usableCards(out, 'c')[0];
+  for (const m of next ? items(out, 'main').filter((s) => s.c === id) : []) out[m.id] = { ...m, c: next!.id, t: laterThan(m.t, nowIso) };
+  return out;
 }
 
 /** The opening bill was different: what was owed at the set-up moves by the same amount. */

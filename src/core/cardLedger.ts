@@ -57,10 +57,13 @@ function settle(w: Walk, amount: number): { left: number; opening: number } {
 
 const owedIn = (w: Walk): number => round2(w.parts.reduce((n, p) => n + p.a, 0));
 
+// The statement a purchase is on: the one of its day, or the one it was moved to (always a statement day of this card).
+const billFor = (c: Card, e: LedgerEvent): string => statementFor(c, e.bill !== null && e.bill > e.date ? e.bill : e.date);
+
 function buy(w: Walk, c: Card, e: LedgerEvent): void {
   const used = Math.min(w.credit, e.amount);
   w.credit = round2(w.credit - used);
-  const s = e.bill !== null && e.bill >= e.date ? e.bill : statementFor(c, e.date);
+  const s = billFor(c, e);
   w.parts.push({ s, opening: false, a: round2(e.amount - used) });
   add(w.totals, s, e.amount);
 }
@@ -99,7 +102,7 @@ function openingRows(c: Card): LedgerRow[] {
   return [...row('bill', c.b, c.op), ...row('since', round2(c.o - c.b), nextStatement(c, c.op))];
 }
 
-const rowOf = (c: Card, e: LedgerEvent): LedgerRow => (e.kind === 'buy' && !(e.bill !== null && e.bill >= e.date) ? { ...e, bill: statementFor(c, e.date) } : e);
+const rowOf = (c: Card, e: LedgerEvent): LedgerRow => (e.kind === 'buy' ? { ...e, bill: billFor(c, e) } : e);
 
 /** The ledger of a credit card on a day. The statement day itself is still open: its bill closes the day after. */
 export function ledgerOf(c: Card, events: readonly LedgerEvent[], today: string): Ledger {
@@ -116,8 +119,8 @@ export function ledgerOf(c: Card, events: readonly LedgerEvent[], today: string)
 /** How much of each bill payment counts as spending, also of one for a later day (by its id). What is left of it is money moved. */
 export const spentOnBills = (c: Card, events: readonly LedgerEvent[]): Map<string, number> => walk(c, events, '9999-12-31').spent;
 
-/** Everything owed at the end of a day, before later payments: what the statement of that day says. */
+/** Everything owed at the end of a statement day, before later payments: what that statement says. What was moved to a later bill is not on it. */
 export const owedOn = (c: Card, events: readonly LedgerEvent[], day: string): number => {
   const w = walk(c, events, day);
-  return round2(owedIn(w) - w.credit);
+  return round2(w.parts.filter((p) => p.s <= day).reduce((n, p) => n + p.a, 0) - w.credit);
 };

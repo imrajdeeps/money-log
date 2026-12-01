@@ -54,7 +54,7 @@ export function BillCheck({ card, statement, onDone }: Readonly<{ card: Card; st
   async function addOne(what: FixKind, amount: number) {
     const refund = what === 'refund';
     const category = refund ? 'Refund' : FIX_CATEGORY[what as 'missed' | 'fee'];
-    const id = await app.addEntry({ amount, category, method: 'Card', note: refund ? tr('{0}: refund on the bill', card.n) : tr('{0}: on the bill, not logged', card.n), date: statement, kind: refund ? 'in' : 'out' }, undefined, { card: card.id, bill: statement });
+    const id = await app.addEntry({ amount, category, method: 'Card', note: refund ? tr('{0}: refund on the bill', card.n) : tr('{0}: on the bill, not logged', card.n), date: statement, kind: refund ? 'in' : 'out' }, undefined, { card: card.id });
     await app.cardActions.addFix({ card: card.id, day: statement, amount, what, entry: id });
   }
 

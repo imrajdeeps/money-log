@@ -1,7 +1,7 @@
 import { BILL_CATEGORY, usableCards } from '../../core/cards.ts';
 import type { Cards } from '../../core/cards.ts';
 import type { LinkPatch } from '../../core/cardLinks.ts';
-import { choiceFor, isBill, linkFor, named } from './payChoice.ts';
+import { choiceFor, isBill, linkFor, messageMethod, named } from './payChoice.ts';
 import type { ParsedMessage } from './smsParse.ts';
 import { useMemo, useState } from 'react';
 import { useApp } from '../../data/context.tsx';
@@ -17,7 +17,8 @@ import { tr } from '../../core/i18n.ts';
 // once it has a category (money received has its own list of categories).
 // The card a message is about: the one it names, else the one used last; for a card's bill, the card it pays.
 function batchLink(cards: Cards, p: ParsedMessage, text: string, category: string): LinkPatch | undefined {
-  const save = { choice: choiceFor(cards, p.method, text), kind: p.kind, category, date: '', private: true, mine: true, billTo: null };
+  // money received goes back on a card only when the message says so
+  const save = { choice: p.kind === 'in' && p.card !== 'refund' ? { method: p.method, card: null } : choiceFor(cards, p.method, text), kind: p.kind, category, date: '', private: true, mine: true, billTo: null };
   return linkFor(cards, isBill(cards, save) ? { ...save, choice: { method: p.method === 'Card' ? null : p.method, card: null }, billTo: named(cards, text, 'c')?.id ?? null } : save);
 }
 
@@ -49,7 +50,7 @@ export function BatchReview({ onClose, onSaved }: Readonly<{ onClose: () => void
     try {
       for (const r of chosen) {
         const p = r.payment!;
-        await app.addEntry({ amount: p.amount, category: cats[r.key]!, method: p.method, note: r.note, date: p.date ?? isoDate(), kind: p.kind }, undefined, batchLink(app.cards, p, r.text, cats[r.key]!));
+        await app.addEntry({ amount: p.amount, category: cats[r.key]!, method: messageMethod(app.cards, { kind: p.kind, category: cats[r.key]!, private: true }, p.method), note: r.note, date: p.date ?? isoDate(), kind: p.kind }, undefined, batchLink(app.cards, p, r.text, cats[r.key]!));
         saved++;
         setPicked((cur) => ({ ...cur, [r.key]: false })); // a saved one cannot be saved again by another tap
       }

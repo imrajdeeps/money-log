@@ -13,6 +13,7 @@ import { tr } from '../../core/i18n.ts';
 
 // Add a card, or change one (version 2.4). A credit card asks for its days and, once, for what is owed on it.
 
+const NEW = 'new';
 const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1));
 const money = (text: string): number | null => (/^0*(\.0*)?$/.test(text.trim()) ? 0 : parseAmount(text));
 
@@ -61,13 +62,18 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
   const app = useApp();
   const taken = new Set(allCards(app.cards).filter((c) => c.id !== card?.id && c.y === 'c').map((c) => c.acc));
   const debts = worthOf(app.goals, 'd', 'card').filter((i) => !taken.has(i.id));
-  const banks = worthOf(app.goals, 'a', 'liquid');
-  const [d, setD] = useState<Draft>(() => start(card, ''));
+  // a bank kept by hand is not moved by payments, so once net worth is worked out only the set-up ones are offered
+  const banks = worthOf(app.goals, 'a', 'liquid').filter((i) => !isWorkedOut(app.goals) || settingsOf(i) !== null || i.id === card?.acc);
+  const [d, setD] = useState<Draft>(() => start(card, debts.length === 1 ? debts[0]!.id : ''));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<Draft>) => { setD((cur) => ({ ...cur, ...patch })); setError(''); };
   const credit = d.kind === 'c';
   const accounts = credit ? debts : banks;
+  const mustChoose = credit && !card && debts.length > 1; // which of the lines in net worth is this card
+  const acc = d.account === '' || d.account === NEW ? null : d.account;
+  const item = debts.find((i) => i.id === acc);
+  const cats = item ? settingsOf(item)?.cat ?? [] : []; // the categories its bill was logged under keep working
   const firstCredit = credit && mainCard(app.cards) === null;
 
   async function save(ev: FormEvent) {
@@ -77,35 +83,39 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
     try { await doSave(); } finally { setBusy(false); }
   }
 
-  async function doSave() {
-    if (card) {
-      // a debit card moved to another bank: what it took until now stays where it was
-      if ((d.account || null) !== card.acc && isWorkedOut(app.goals)) await app.confirmAccounts();
-      const r = await app.cardActions.edit(card.id, { name: d.name, statementDay: Number(d.statement), dueDay: Number(d.due), account: d.account || null });
-      if (!r.ok) return setError(r.error);
-      app.toast(tr('Card saved'));
-      return onDone(r.id);
-    }
-    const gap = missing(d);
+  async function change(c: Card) {
+    // a debit card moved to another bank: what it took until now stays where it was
+    if (acc !== c.acc && isWorkedOut(app.goals)) await app.confirmAccounts();
+    const r = await app.cardActions.edit(c.id, { name: d.name, statementDay: Number(d.statement), dueDay: Number(d.due), account: acc, ...(acc !== c.acc ? { cats } : {}) });
+    if (!r.ok) return setError(r.error);
+    if (credit && d.account === NEW) await app.cardActions.giveItems();
+    app.toast(tr('Card saved'));
+    onDone(r.id);
+  }
+
+  // a device on 2.3 would put every card payment on one card: asked once, before the first one
+  const allUpdated = async (): Promise<boolean> => !app.sync.email || allCards(app.cards).length > 0
+    || ask(tr('Is Hisaab updated on all your devices? One on an older version puts every card payment on one card and shows other figures.'), tr('Yes, all updated'));
+
+  async function add() {
+    const gap = missing(d) ?? (mustChoose && d.account === '' ? tr('Choose its line in net worth.') : null);
     if (gap) return setError(gap);
-    // a device on 2.3 would put every card payment on one card: asked once, before the first one
-    if (app.sync.email && allCards(app.cards).length === 0 && !(await ask(tr('Is Hisaab updated on all your devices? One on an older version puts every card payment on one card and shows other figures.'), tr('Yes, all updated')))) return;
-    const owed = credit ? money(d.owed)! : 0;
-    // what moves the linked item today: the categories its bill was logged under keep working
-    const item = debts.find((i) => i.id === d.account);
+    if (!(await allUpdated())) return;
+    const figures = credit ? { owed: money(d.owed)!, bill: money(d.bill)! } : { owed: 0, bill: 0 };
     const r = await app.cardActions.add({
-      name: d.name, kind: d.kind, statementDay: Number(d.statement), dueDay: Number(d.due), owed, bill: credit ? money(d.bill)! : 0,
-      billToday: d.billToday === true, logged: d.logged !== false, account: d.account || null, cats: item ? settingsOf(item)?.cat ?? [] : [], main: d.main,
+      name: d.name, kind: d.kind, statementDay: Number(d.statement), dueDay: Number(d.due), ...figures,
+      billToday: d.billToday === true, logged: d.logged !== false, account: acc, cats, main: d.main,
     }, isWorkedOut(app.goals));
     if (!r.ok) return setError(r.error);
     app.toast(tr('Card added'));
     onDone(r.id);
   }
+  const doSave = () => (card ? change(card) : add());
 
   return (
     <form onSubmit={(ev) => void save(ev)} noValidate className="flex flex-col gap-3.5 bg-card border border-line rounded-card p-4" aria-label={card ? tr('Change the card') : tr('Add a card')}>
       <h3 className="m-0 text-[18px] font-bold text-ink">{card ? tr('Change the card') : tr('Add a card')}</h3>
-      {!card && <YesNo legend={tr('Kind')} value={credit} yes={tr('Credit')} no={tr('Debit')} onChange={(c) => set({ kind: c ? 'c' : 'd', account: '' })} />}
+      {!card && <YesNo legend={tr('Kind')} value={credit} yes={tr('Credit')} no={tr('Debit')} onChange={(c) => set({ kind: c ? 'c' : 'd', account: c && debts.length === 1 ? debts[0]!.id : '' })} />}
       <label className={ui.fieldBare}><span>{tr('Name')}</span><input value={d.name} maxLength={40} placeholder={credit ? 'HDFC card' : 'SBI debit'} onChange={(e) => set({ name: e.target.value })} /></label>
       <p className="m-0 -mt-2 text-[13px] text-muted">{tr('Yours only: in a group the others see Card. No card number is asked.')}</p>
       {credit && (
@@ -126,10 +136,12 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
           <p className="m-0 -mt-2 text-[13px] leading-[18px] text-muted">{tr('Yes: paying it is not counted as spending again. No: paying it counts as spending.')}</p>
         </>
       )}
-      {accounts.length > 0 && (
+      {(accounts.length > 0 || (card !== null && credit && isWorkedOut(app.goals))) && (
         <label className={ui.fieldBare}><span>{credit ? tr('Its line in net worth') : tr('The bank account it takes from')}</span>
           <select value={d.account} onChange={(e) => set({ account: e.target.value })}>
-            <option value="">{credit && !card && isWorkedOut(app.goals) ? tr('A new one') : tr('None')}</option>
+            <option value="">{mustChoose ? tr('Choose') : tr('None')}</option>
+            {credit && isWorkedOut(app.goals) && <option value={NEW}>{tr('A new one')}</option>}
+            {mustChoose && !isWorkedOut(app.goals) && <option value={NEW}>{tr('None')}</option>}
             {accounts.map((i) => <option key={i.id} value={i.id}>{i.n}</option>)}
           </select>
         </label>

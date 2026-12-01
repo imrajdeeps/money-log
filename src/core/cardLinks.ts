@@ -34,6 +34,12 @@ export function setLink(links: CardLinks, id: string, patch: LinkPatch, nowIso: 
   return FIELDS.every((f) => base[f] === next[f]) ? links : { ...links, [id]: next };
 }
 
+/**
+ * Write what the app itself keeps beside payments (a copy of a friend's expense). Stamped just after what was there, not with the time now, so
+ * it never wins over something the person chose on another device in between.
+ */
+export const keepLink = (links: CardLinks, id: string, patch: LinkPatch): CardLinks => setLink(links, id, patch, '2000-01-01T00:00:00.000Z');
+
 /** Put back what was kept beside a payment before a change (undo): nothing, when there was nothing. */
 export const restoreLink = (links: CardLinks, id: string, before: CardLink | undefined, nowIso: string): CardLinks => {
   if (!before && !linkOf(links, id)) return links;

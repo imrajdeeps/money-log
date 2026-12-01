@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BILL_CATEGORY, addCard, setCardOff } from '../../../src/core/cards.ts';
 import type { CardInput, Cards } from '../../../src/core/cards.ts';
-import { billDefault, cardChoices, choiceFor, firstCard, isBill, kindOf, linkFor, named, payKinds, payProblem, pickKind } from '../../../src/features/payments/payChoice.ts';
+import { billDefault, cardChoices, choiceFor, firstCard, isBill, kindOf, linkFor, messageMethod, named, payKinds, payProblem, pickKind } from '../../../src/features/payments/payChoice.ts';
 import { parseMessage } from '../../../src/features/payments/smsParse.ts';
 import { readBatch } from '../../../src/features/payments/batch.ts';
 import { parseQuickLine } from '../../../src/features/payments/quickLine.ts';
@@ -112,4 +112,39 @@ test('safe to spend: a card bill set to repeat is not held back: its purchases a
   const rec = { a: { id: 'a', c: BILL_CATEGORY, a: 9000, d: 20, m: null, n: '', x: 0 as const, t: NOW, l: '' }, b: { id: 'b', c: 'Rent', a: 100, d: 20, m: null, n: '', x: 0 as const, t: NOW, l: '' } };
   assert.equal(upcomingThisMonth([], rec, '2026-12-05', () => 'Spending', (c) => c === BILL_CATEGORY), 100);
   assert.equal(upcomingThisMonth([], rec, '2026-12-05', () => 'Spending'), 9100);
+});
+
+test('messages: one about something spent is neither a bill nor a refund, whatever it promises after', () => {
+  const kinds = (m: string) => { const p = read(m); return [p.kind, p.card]; };
+  for (const m of [
+    'Rs.450 spent on your HDFC Credit Card XX1 at SWIGGY. Rs 20 cashback will be credited in 30 days.',
+    'INR 1,200 spent on your ICICI Credit Card. Not you? Call 1800 to get it reversed.',
+    'Rs 899 paid to Netflix with your HDFC Credit Card. Payment received by merchant.',
+    'Rs 500 paid by debit card ending 1234. Amount may be credited back if reversed.',
+  ]) assert.deepEqual(kinds(m), ['out', undefined], m);
+  assert.equal(read('Thank you for the payment of Rs 899 to Netflix with your Credit Card. It was received by the merchant.').card, undefined);
+  assert.equal(read('Payment of Rs 12,400 received on your HDFC Credit Card. Earn cashback on your next bill.').card, 'bill');
+  assert.equal(read('We have received your payment of Rs 12,400 towards your ICICI Bank Credit Card.').card, 'bill');
+  assert.deepEqual(kinds('Refund of Rs 799 for your purchase at Myntra is credited to your HDFC Credit Card.'), ['in', 'refund']);
+});
+
+test('paying: an old bill keeps the card it pays; another card drops what was about the old one', () => {
+  const bill = { ...save, category: BILL_CATEGORY, choice: { method: 'UPI' as const, card: null } };
+  const later = { ...two, 'main:2026-12-11': { k: 'main' as const, id: 'main:2026-12-11', d: '2026-12-11', c: I, x: 0 as const, t: NOW } };
+  assert.equal(linkFor(later, { ...bill, date: '2026-12-05' })!.to_card, H);
+  assert.equal(linkFor(later, { ...bill, date: '2026-12-15' })!.to_card, I);
+  const before = { id: 'x', how: null, card: H, to_card: null, bill: '2027-01-25', ahead: 0 as const, amount: null, day: null, updated_at: NOW, dirty: 0 as const };
+  assert.equal(linkFor(two, { ...save, choice: { method: 'Card', card: I } }, before)!.bill, null);
+  assert.equal('bill' in linkFor(two, { ...save, choice: { method: 'Card', card: H } }, before)!, false);
+  assert.equal(linkFor(two, { ...bill, billTo: I }, { ...before, card: null, to_card: H, ahead: 1 })!.ahead, 0);
+});
+
+test('paying: a message about a card that is saved as its bill did not come from a card', () => {
+  assert.equal(messageMethod(two, { kind: 'out', category: BILL_CATEGORY, private: true }, 'Card'), null);
+  assert.equal(messageMethod(two, { kind: 'out', category: 'Groceries', private: true }, 'Card'), 'Card');
+  assert.equal(messageMethod({}, { kind: 'out', category: BILL_CATEGORY, private: true }, 'Card'), 'Card');
+});
+
+test('messages: a bill paid from an account that names the spend first is the spend', () => {
+  assert.equal(read('Payment of Rs 900 paid by you, received on 1 Dec by SHOP on your Credit Card').card, undefined);
 });

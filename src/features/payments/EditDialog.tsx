@@ -36,7 +36,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
   const [kind, setKind] = useState<EntryKind>(entry.kind ?? 'out');
   const link = app.cardView.link(entry.id);
   const [pay, setPay] = useState<PayChoice>({ method: entry.method, card: entry.method === 'Card' ? link?.card ?? null : null });
-  const [billTo, setBillTo] = useState<string | null>(link?.to_card ?? null);
+  const [billTo, setBillTo] = useState<string | null>(link?.to_card ?? app.cardView.billTo.get(entry.id)?.id ?? null); // the card it pays today stays the one
   const [note, setNote] = useState(entry.note);
   const [date, setDate] = useState(entry.entry_date);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -91,7 +91,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     }
     const before = entry; // as it was when this dialog opened: what Undo goes back to
     const linkBefore = link ?? null;
-    await app.updateEntry(entry.id, changes, privately ? undefined : linkFor(app.cards, paySave));
+    await app.updateEntry(entry.id, changes, privately ? undefined : linkFor(app.cards, paySave, link));
     rememberCard(app.cards, pay);
     // Undo is for the person's own payments: a shared expense is also other people's, and the group has rules about changing it afterwards
     app.toast(updatedText(kind, amt, category), shared ? undefined : { label: tr('Undo'), run: async () => { await app.undoEntry(before, linkBefore); app.toast(tr('Back as it was.')); } });
@@ -145,7 +145,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
           <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
         </label>
         {privately ? <PaidWith entry={entry} /> : <PayChips value={pay} onChange={(v) => { setPay(v); setError(''); }} income={kind === 'in'} plain={!iPay} />}
-        {isBill(app.cards, paySave) && <BillTo value={billTo ?? billDefault(app.cards, category)} onChange={setBillTo} />}
+        {isBill(app.cards, paySave) && <BillTo value={billTo ?? billDefault(app.cards, category, date)} onChange={setBillTo} />}
         {kind === 'out' && <PhotoStrip entryId={entry.id} canEdit={!readOnly} />}
         {shared && inGroup && entry.group_id && (
           <div className="flex flex-col gap-2">

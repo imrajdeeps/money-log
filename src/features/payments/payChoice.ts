@@ -2,7 +2,7 @@
 // remembers (the card used last), which is a convenience only.
 import { billCardOf, cardOf, isBillCategory, mainCard, usableCards } from '../../core/cards.ts';
 import type { Card, CardKind, Cards } from '../../core/cards.ts';
-import type { LinkPatch } from '../../core/cardLinks.ts';
+import type { CardLink, LinkPatch } from '../../core/cardLinks.ts';
 import type { EntryKind, Method } from '../../core/logic.ts';
 import { tr } from '../../core/i18n.ts';
 
@@ -84,19 +84,22 @@ export interface PaySave { choice: PayChoice; kind: EntryKind; category: string;
 export const isBill = (cards: Cards, p: Pick<PaySave, 'kind' | 'category' | 'private'>): boolean => p.kind === 'out' && p.private && isBillCategory(cards, p.category);
 
 /** The card the bill is for until one is picked. */
-export const billDefault = (cards: Cards, category: string): string | null =>
-  billCardOf(cards, category, '9999-12-31')?.id ?? mainCard(cards)?.id ?? usableCards(cards, 'c')[0]?.id ?? null;
+export const billDefault = (cards: Cards, category: string, date = ''): string | null =>
+  billCardOf(cards, category, date || '9999-12-31')?.id ?? mainCard(cards)?.id ?? usableCards(cards, 'c')[0]?.id ?? null;
+
+/** The way of paying to save from a message: one about a card's bill did not come from a card. */
+export const messageMethod = (cards: Cards, p: Pick<PaySave, 'kind' | 'category' | 'private'>, method: Method | null): Method | null =>
+  (method === 'Card' && isBill(cards, p) ? null : method);
 
 /** What stops a save: a card's bill cannot be paid from a credit card. */
 export const payProblem = (cards: Cards, p: PaySave): string | null =>
   (isBill(cards, p) && kindOf(cards, p.choice) === 'c' ? tr('A card bill cannot be paid from a credit card. Choose UPI, a debit card, cash or other.') : null);
 
-/** What is kept beside the payment (nothing when no card is set up). */
-export function linkFor(cards: Cards, p: PaySave): LinkPatch | undefined {
+/** What is kept beside the payment (nothing when no card is set up). On another card it is no longer on the bill it was moved to. */
+export function linkFor(cards: Cards, p: PaySave, before?: CardLink): LinkPatch | undefined {
   if (Object.keys(cards).length === 0) return undefined;
   const bill = isBill(cards, p);
-  return {
-    card: p.mine && p.choice.method === 'Card' ? p.choice.card : null,
-    to_card: bill ? p.billTo ?? billDefault(cards, p.category) : null,
-  };
+  const card = p.mine && p.choice.method === 'Card' ? p.choice.card : null;
+  const to_card = bill ? p.billTo ?? billDefault(cards, p.category, p.date) : null;
+  return { card, to_card, ...(before && before.card !== card ? { bill: null } : {}), ...(before && before.to_card !== to_card ? { ahead: 0 as const } : {}) };
 }

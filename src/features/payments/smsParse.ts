@@ -103,11 +103,24 @@ function findRef(text: string): string | null {
 }
 
 // "Payment of Rs 12,400 received on your HDFC Credit Card": the card's bill was paid, so it is not a purchase. A refund or cashback
-// credited to a credit card goes back on it.
+// credited to a credit card goes back on it. A message about something spent, paid or debited is neither, whatever it promises after.
+const SPEND = /\b(?:spent|paid|purchased?|debited|withdrawn|used|sent)\b/i;
+const BILL_PAID = [
+  /\bpayment\b.{0,80}?\b(?:received|credited)\b.{0,30}?\b(?:on|to|towards|in|for)\b.{0,40}?\bcredit\s*card\b/i,
+  /\b(?:received|credited)\b.{0,60}?\bpayment\b.{0,60}?\b(?:on|to|towards|for)\b.{0,40}?\bcredit\s*card\b/i,
+];
+const MONEY_BACK = /\b(?:refund(?:ed)?|revers(?:al|ed)|cash ?back)\b/i;
+
 function cardMessage(text: string): 'bill' | 'refund' | undefined {
-  if (!/\bcredit\s*card\b|\bcard (?:ending|no\.?|xx)/i.test(text) || !/\b(?:received|credited|refunded|reversed)\b/i.test(text)) return undefined;
-  if (/\brefund|\brevers|\bcash ?back\b/i.test(text)) return 'refund';
-  return /\bpayment\b/i.test(text) && /\bcredit\s*card\b/i.test(text) && !/\b(?:spent|purchase|debited)\b/i.test(text) ? 'bill' : undefined;
+  if (!/\bcredit\s*card\b/i.test(text)) return undefined;
+  const back = MONEY_BACK.exec(text);
+  const spend = SPEND.exec(text);
+  const first = (m: RegExpExecArray | null) => m?.index ?? Number.POSITIVE_INFINITY;
+  for (const re of BILL_PAID) {
+    const m = re.exec(text);
+    if (m && first(spend) > m.index + m[0].length && first(back) > m.index) return 'bill';
+  }
+  return back && first(spend) > back.index && /\b(?:credited|processed|received|refunded|reversed|posted)\b/i.test(text) ? 'refund' : undefined;
 }
 
 export function parseMessage(raw: string, today: string): MessageResult {

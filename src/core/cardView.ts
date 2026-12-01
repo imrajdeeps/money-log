@@ -1,6 +1,6 @@
 // What the cards make of the person's payments (version 2.4): how each was paid, each credit card's ledger, and how much of a bill payment
 // is spending. One rule, used everywhere money is added up (docs/prd-2.4.md, Decisions). Pure.
-import { afterSetUp, allCards, allFixes, billCardOf, cardOf, cardsSince, creditCards, mainOn, repeatPaidWith } from './cards.ts';
+import { afterSetUp, allCards, allFixes, billCardOf, cardOf, cardsSince, creditCards, isBillCategory, mainOn, repeatPaidWith } from './cards.ts';
 import type { Card, Cards } from './cards.ts';
 import { linkOf } from './cardLinks.ts';
 import type { CardLink, CardLinks } from './cardLinks.ts';
@@ -58,6 +58,8 @@ function byRepeat(s: CardSources, e: Entry): PaidWith | null {
 
 // One the person added and named no card for: the card that was main on its day.
 function unnamed(s: CardSources, e: Entry): PaidWith {
+  // a card's bill that says only Card (an older device, a repeat): a bill is not paid from a credit card, so it left the bank
+  if (e.method === 'Card' && billTarget(s, e, by(null))) return by(null);
   const main = e.method === 'Card' && !isIncome(e) ? mainOn(s.cards, e.entry_date) : null;
   return main && afterSetUp(main, e.entry_date, e.created_at) ? on(main) : asIs(e);
 }
@@ -77,11 +79,10 @@ export function paidWith(s: CardSources, e: Entry): PaidWith {
 /** The credit card a payment pays the bill of: only the person's own private payment, after that card's set-up, not from a credit card. */
 export function billTarget(s: CardSources, e: Entry, p: PaidWith): Card | null {
   if (e.group_id || e.share_of || e.deleted_at || isIncome(e) || !isMine(e, s.me) || p.card?.y === 'c') return null;
-  const byCategory = billCardOf(s.cards, e.category, e.entry_date);
-  if (!byCategory) return null;
+  if (!isBillCategory(s.cards, e.category)) return null;
   const named = cardOf(s.cards, linkOf(s.links, e.id)?.to_card);
-  const card = named?.y === 'c' ? named : byCategory;
-  return afterSetUp(card, e.entry_date, e.created_at) ? card : null;
+  const card = named?.y === 'c' ? named : billCardOf(s.cards, e.category, e.entry_date);
+  return card && afterSetUp(card, e.entry_date, e.created_at) ? card : null;
 }
 
 const labelOf = (e: Entry): string => e.note.split(' · ')[0] || e.category;
@@ -194,7 +195,7 @@ export function keptCopies(s: CardSources): { id: string; patch: Partial<CardLin
     if (!e.group_id || isMine(e, s.me)) continue;
     const link = linkOf(s.links, e.id);
     const p = paidWith(s, e);
-    const counts = paidByMe(e, s.me) && p.card?.y === 'c';
+    const counts = paidByMe(e, s.me) && p.card?.y === 'c' && afterSetUp(p.card, e.entry_date, e.created_at);
     if (!counts) {
       if (link && link.amount !== null) out.push({ id: e.id, patch: { amount: null, day: null } });
     } else if (link?.how !== 'Card' || link.card !== p.card!.id || link.amount !== e.amount || link.day !== e.entry_date) {

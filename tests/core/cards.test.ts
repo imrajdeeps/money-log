@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BILL_CATEGORY, addCard, addFix, billCardOf, cleanCards, dueDay, editCard, isBillCategory, lastStatement, mainCard, mainOn, makeMain, mergeCards, nextStatement, recurCard, removeCard, repeatPaidWith, sameCards, setCardOff, setOpening, setRecurCard, setRepeatPay, statementFor, usableCards } from '../../src/core/cards.ts';
+import { itemFor, BILL_CATEGORY, addCard, addFix, billCardOf, cleanCards, dueDay, editCard, isBillCategory, lastStatement, mainCard, mainOn, makeMain, mergeCards, nextStatement, recurCard, removeCard, repeatPaidWith, sameCards, setCardOff, setOpening, setRecurCard, setRepeatPay, statementFor, usableCards } from '../../src/core/cards.ts';
 import type { Card, CardInput, Cards } from '../../src/core/cards.ts';
-import { cleanLinks, markSent, mergeLinks, rekeyLinks, restoreLink, setLink } from '../../src/core/cardLinks.ts';
+import { cleanLinks, keepLink, markSent, mergeLinks, rekeyLinks, restoreLink, setLink } from '../../src/core/cardLinks.ts';
 import { ledgerOf, owedOn, spentOnBills } from '../../src/core/cardLedger.ts';
 import type { LedgerEvent } from '../../src/core/cardLedger.ts';
 import { cardView, dueBills, keptCopies, movedToCards, paidWith, withoutBills } from '../../src/core/cardView.ts';
@@ -223,12 +223,13 @@ test('cards: only the person\'s own private payment, after the set-up and not fr
     bill({ amount: 100, entry_date: '2026-11-30' }),
     bill({ amount: 100, entry_date: '2026-12-05', group_id: GROUP, paid_by: ME, shares: { [ME]: 100 } }),
     bill({ amount: 100, entry_date: '2026-12-05', share_of: uid(1) }),
-    bill({ amount: 100, entry_date: '2026-12-05', method: 'Card' }),
     bill({ amount: 100, entry_date: '2026-12-05', kind: 'in' }),
     bill({ amount: 100, entry_date: '2026-12-05', category: 'Bills' }),
     bill({ amount: 100, entry_date: '2026-12-05', deleted_at: NOW }),
   ];
   assert.equal(view(one, no).billTo.size, 0);
+  const onCard = bill({ amount: 100, entry_date: '2026-12-05', method: 'Card' });
+  assert.equal(view(one, [onCard], setLink({}, onCard.id, { card: H }, NOW)).billTo.size, 0); // paid with a credit card: a purchase on it
   assert.equal(view(one, [bill({ amount: 100, entry_date: '2026-12-05', category: 'credit  CARD bill' })]).billTo.size, 1);
 });
 
@@ -374,4 +375,137 @@ test('card rows: the later change wins, sent rows are clean, new ids follow a re
 test('cards: the four rules, one function', () => {
   const e = entry({ amount: 10, entry_date: '2026-12-05' });
   assert.equal(paidWith({ cards: one, links: {}, entries: [e], me: ME, today: '2026-12-05' }, e).asIs, true);
+});
+
+// ---------------------------------------------------------------- what the code review found
+test('cards: a bill that says only Card (an older device, a repeat) left the bank and pays the card', () => {
+  const e = bill({ amount: 9000, entry_date: '2026-12-12', method: 'Card', category: 'HDFC bill' });
+  const v = view(NET, [e]);
+  assert.deepEqual([v.billTo.get(e.id)?.id, v.ledgers.get(H)!.owed, withoutBills([e], v).length], [H, 3000, 0]);
+  const w = workAccounts(goals(), [e], ME, '2026-12-31', [], { cards: NET, view: v });
+  assert.deepEqual([w.bank!.value, w.cc!.value], [41000, 3000]);
+});
+
+test('cards: removing the main card by mistake hands over, and the bills of the others still count', () => {
+  const two = add(add({}, { name: 'Wrong', owed: 0, bill: 0 }, I), {}, H);
+  assert.equal(mainCard(two)?.id, I);
+  const left = removeCard(two, I, '2026-12-02T06:00:00.000Z');
+  assert.equal(mainOn(left, '2026-12-01')?.id, H);
+  const pay = bill({ amount: 9000, entry_date: '2026-12-12' });
+  assert.equal(view(left, [pay]).ledgers.get(H)!.owed, 3000);
+  const alone = { ...left };
+  for (const k of Object.keys(alone)) if (k.startsWith('main:')) delete alone[k]; // even with no main card at all, a named one is paid
+  assert.equal(view(alone, [pay], setLink({}, pay.id, { to_card: H }, NOW)).ledgers.get(H)!.owed, 3000);
+});
+
+test('cards: what was moved to the next bill is not on the statement that is checked', () => {
+  const buy = ev('2026-12-25', 'buy', 800, { bill: '2027-01-25' });
+  assert.equal(owedOn(card(one), [ev('2026-12-15', 'pay', 9000), buy], '2026-12-25'), 3000);
+});
+
+test('cards: a purchase moved on another card lands on a real statement of this one', () => {
+  const l = ledgerOf(card(add({}, { owed: 0, bill: 0, statementDay: 10 }, H)), [ev('2026-12-24', 'buy', 800, { bill: '2027-01-25' })], '2027-01-20');
+  assert.deepEqual([l.bills.length, l.next.statement, l.next.left], [0, '2027-02-10', 800]);
+});
+
+test('cards: a statement day typed wrong and put right the same day moves the opening bill too', () => {
+  const wrong = add({}, { statementDay: 5 }, H);
+  const r = editCard(wrong, H, { name: 'HDFC', statementDay: 25, dueDay: 15, account: null }, '2026-12-01', '2026-12-01T07:00:00.000Z');
+  assert.ok(r.ok);
+  assert.deepEqual(told([], '2026-12-02', card(r.cards)), { owed: 12000, pay: ['9000 2026-12-15'], next: 3000 });
+});
+
+test('cards: leaving a group changes nothing for what was bought before the set-up that same day', () => {
+  const e = byFriend({ amount: 2000, entry_date: '2026-12-01', created_at: '2026-12-01T03:00:00.000Z' });
+  const links = setLink({}, e.id, { how: 'Card', card: H }, '2026-12-02T00:00:00.000Z');
+  assert.equal(view(one, [e], links).ledgers.get(H)!.owed, 12000);
+  assert.deepEqual(keptCopies({ cards: one, links, entries: [e], me: ME, today: '2026-12-02' }), []);
+  assert.equal(view(one, [], links).ledgers.get(H)!.owed, 12000);
+});
+
+test('card rows: what the app keeps by itself never wins over what the person chose elsewhere', () => {
+  const id = uid(31);
+  const start = setLink({}, id, { how: 'Card', card: H, amount: 10, day: '2026-12-02' }, '2026-12-02T09:00:00.000Z');
+  const chosen = setLink(start, id, { how: 'UPI', card: null, amount: null, day: null }, '2026-12-02T10:00:00.000Z');
+  const auto = keepLink(start, id, { amount: 12 }); // written at 12:00 on the other device
+  assert.equal(mergeLinks(auto, [chosen[id]!])[id]!.how, 'UPI');
+  assert.equal(mergeLinks(chosen, [auto[id]!])[id]!.how, 'UPI');
+  assert.equal(keepLink(start, id, { amount: 10 }), start);
+});
+
+test('cards and net worth: a card is the line it has already, never a second one', () => {
+  const g = (...names: string[]) => Object.fromEntries(names.map((n, i) => [`w${i}`, item(n, 'd', 'card', 5)])) as unknown as Goals;
+  assert.equal(itemFor(one, H, g('My card'))?.n, 'My card');
+  assert.equal(itemFor(one, H, g('ICICI', 'hdfc'))?.n, 'hdfc');
+  assert.equal(itemFor(one, H, g('ICICI', 'Axis')), null);
+  assert.equal(itemFor(add(one, { name: 'ICICI' }, I), H, g('My card')), null); // two cards have none: which one it is cannot be told
+  assert.equal(itemFor(add(one, { name: 'ICICI', account: 'ICICI' }, I), H, g('ICICI')), null);
+  const r = editCard(one, H, { name: 'HDFC', statementDay: 25, dueDay: 15, account: 'cc', cats: ['HDFC bill', BILL_CATEGORY] }, '2026-12-01', '2026-12-01T07:00:00.000Z');
+  assert.ok(r.ok && card(r.cards).cats.join() === 'HDFC bill');
+});
+
+// ---------------------------------------------------------------- found by breaking the rules one by one
+test('cards: the due day itself is not overdue, the day after is', () => {
+  assert.deepEqual(told([], '2026-12-15').pay, ['9000 2026-12-15']);
+  assert.deepEqual(told([], '2026-12-16').pay, ['9000 2026-12-15 overdue']);
+});
+
+test('cards: within a bill what was owed at the set-up is paid first', () => {
+  const c = card(add({}, { owed: 3000, bill: 0, logged: false }, H));
+  assert.deepEqual([...spentOnBills(c, [ev('2026-12-05', 'buy', 1000), ev('2026-12-20', 'pay', 2000)]).values()], [2000]);
+});
+
+test('cards: a bill of before the set-up is spending, also when it names the card', () => {
+  const e = bill({ amount: 100, entry_date: '2026-11-30' });
+  assert.equal(view(one, [e], setLink({}, e.id, { to_card: H }, NOW)).billTo.size, 0);
+});
+
+test('cards: a repeat logged with a way of paying on it keeps that one', () => {
+  const R = uid(902);
+  const e = entry({ amount: 10, entry_date: '2027-01-01', owner_id: ME, method: 'UPI', group_id: GROUP, paid_by: ME, shares: { [ME]: 10 }, repeat_id: R, repeat_month: '2027-01' });
+  assert.equal(view(setRepeatPay(one, R, '2027-01', H, NOW), [e]).paidWith(e).method, 'UPI');
+});
+
+test('cards: a friend changing the amount updates the kept copy; one by repeat is kept with its card', () => {
+  const e = byFriend({ amount: 8000, entry_date: '2026-12-06' });
+  const links = setLink({}, e.id, { how: 'Card', card: H, amount: 7000, day: '2026-12-06' }, NOW);
+  assert.deepEqual(keptCopies({ cards: one, links, entries: [e], me: ME, today: '2026-12-20' })[0]!.patch.amount, 8000);
+  const R = uid(903);
+  const logged = byFriend({ amount: 500, entry_date: '2027-01-01', repeat_id: R, repeat_month: '2027-01' });
+  const cards = setRepeatPay(one, R, '2027-01', H, NOW);
+  assert.deepEqual(keptCopies({ cards, links: {}, entries: [logged], me: ME, today: '2027-01-02' }), [{ id: logged.id, patch: { how: 'Card', card: H, amount: 500, day: '2027-01-01' } }]);
+});
+
+test('cards: a correction that added an expense does not lower the card by itself', () => {
+  const r = addFix(one, { card: H, day: '2026-12-25', amount: 500, what: 'fee', entry: uid(1) }, '2026-12-26T06:00:00.000Z', uid(78));
+  assert.ok(r.ok);
+  assert.equal(view(r.cards, []).ledgers.get(H)!.owed, 12000);
+});
+
+test('cards: "today\'s statement" counts only on a statement day; days changed later leave older statements alone', () => {
+  assert.equal(card(add({}, { billToday: true }, H)).op, '2026-11-25');
+  const r = editCard(one, H, { name: 'HDFC', statementDay: 5, dueDay: 20, account: null }, '2027-01-10', '2027-01-10T06:00:00.000Z');
+  assert.ok(r.ok);
+  assert.equal(card(r.cards).days[1]!.f, '2027-01-26');
+});
+
+test('cards: an older copy of an item never wins, and one with no time is dropped', () => {
+  const newer = { ...one, [H]: { ...card(one), n: 'New name', t: '2026-12-05T00:00:00.000Z' } };
+  assert.equal(card(mergeCards(one, newer)).n, 'New name');
+  assert.equal(card(mergeCards(newer, one)).n, 'New name');
+  assert.equal(Object.hasOwn(cleanCards({ ...one, [H]: { ...card(one), t: 'x' } }), H), false);
+});
+
+test('cards and net worth: a shared bill is no bill: it is spending, and leaves the card\'s figure alone', () => {
+  const e = bill({ amount: 900, entry_date: '2026-12-12', category: 'HDFC bill', group_id: GROUP, paid_by: ME, shares: { [ME]: 900 } });
+  const v = view(NET, [e]);
+  const w = workAccounts(goals(), [e], ME, '2026-12-31', [], { cards: NET, view: v });
+  assert.deepEqual([w.bank!.value, w.cc!.value, w.cc!.card], [49100, 12000, H]);
+  const why = whyItMoved(goals(), [e], ME, 0, '2026-11-30', '2026-12-31', { cards: NET, view: v });
+  assert.deepEqual([why.saved, why.moved], [-900, []]);
+});
+
+test('cards and net worth: a credit card with no line there takes nothing from the bank', () => {
+  const e = entry({ amount: 400, entry_date: '2026-12-05', method: 'Card' });
+  assert.equal(workAccounts(goals(), [e], ME, '2026-12-31', [], { cards: one, view: view(one, [e]) }).bank!.value, 50000);
 });
