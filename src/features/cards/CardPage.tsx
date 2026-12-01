@@ -5,7 +5,7 @@ import { BILL_CATEGORY, fixesOf, mainCard, usableCards } from '../../core/cards.
 import type { Card, CardFix } from '../../core/cards.ts';
 import type { Bill, Ledger, LedgerRow, Over } from '../../core/cardLedger.ts';
 import { daysBetween, dueRelative } from '../../core/blocks.ts';
-import { longDate, shortDate } from '../../core/format.ts';
+import { longDate, ordinal, shortDate } from '../../core/format.ts';
 import { fmtINR, isoDate, parseAmount } from '../../core/logic.ts';
 import { ask } from '../../ui/confirm.tsx';
 import { BillCheck } from './BillCheck.tsx';
@@ -84,7 +84,7 @@ function BillBox({ card, bill, onCheck }: Readonly<{ card: Card; bill: Bill; onC
       <span className={ui.cx('self-start text-[12px] font-[650] px-2 py-0.5 rounded-md', bill.overdue ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn')}>{dueText(bill)}</span>
       {bill.left < bill.total && <span className="text-[13px] text-muted">{tr('of {0}', fmtINR(bill.total))}</span>}
       <button type="button" className={ui.btn('solid', 'none', 'mt-2 min-h-12 text-[16px] font-bold')} onClick={() => void navigate({ to: '/add', search: { category: BILL_CATEGORY, card: card.id, amount: String(bill.left) } })}>{tr('Pay the bill')}</button>
-      <div className="flex gap-2.5 [&>*]:flex-1">
+      <div className="grid gap-2 sm:grid-cols-2">
         <button type="button" className={ui.btn('outline', 'none', 'min-h-11 px-2 text-[14px]')} onClick={() => setOther(true)}>{tr('Somebody else paid it')}</button>
         <button type="button" className={ui.btn('outline', 'none', 'min-h-11 px-2 text-[14px]')} onClick={onCheck}>{tr('The bank says something else')}</button>
       </div>
@@ -193,11 +193,11 @@ export function CardPage({ card }: Readonly<{ card: Card }>) {
   const bank = card.y === 'd' && card.acc ? app.goals[card.acc] : undefined;
   const about = [
     mainCard(app.cards)?.id === card.id ? tr('Main card') : '', card.off ? tr('No longer used') : '',
-    days ? tr('statement on the {0}, due on the {1}', days.s, days.u) : '', bank?.k === 'w' ? tr('takes from {0}', bank.n) : '',
+    days ? tr('statement on the {0}, due on the {1}', ordinal(days.s), ordinal(days.u)) : '', bank?.k === 'w' ? tr('takes from {0}', bank.n) : '',
   ].filter(Boolean).join(' · ');
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-0.5"><h3 className="m-0 text-[20px] font-bold">{card.n}</h3><span className="text-[14px] text-muted">{about || (card.y === 'c' ? tr('Credit card') : tr('Debit card'))}</span></div>
+      <div className="flex flex-col gap-0.5"><h3 className="m-0 text-[20px] font-bold text-ink">{card.n}</h3><span className="text-[14px] text-muted">{about || (card.y === 'c' ? tr('Credit card') : tr('Debit card'))}</span></div>
       {editing && <CardForm card={card} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />}
       {ledger && <CreditBody card={card} ledger={ledger} />}
       {!editing && <CardTools card={card} ledger={ledger} onEdit={() => setEditing(true)} />}

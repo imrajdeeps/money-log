@@ -7,6 +7,7 @@ import type { Card, CardKind } from '../../core/cards.ts';
 import type { WorthItem } from '../../core/goals.ts';
 import { longDate } from '../../core/format.ts';
 import { isoDate, parseAmount } from '../../core/logic.ts';
+import { ask } from '../../ui/confirm.tsx';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
@@ -87,6 +88,8 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
     }
     const gap = missing(d);
     if (gap) return setError(gap);
+    // a device on 2.3 would put every card payment on one card: asked once, before the first one
+    if (app.sync.email && allCards(app.cards).length === 0 && !(await ask(tr('Is Hisaab updated on all your devices? One on an older version puts every card payment on one card and shows other figures.'), tr('Yes, all updated')))) return;
     const owed = credit ? money(d.owed)! : 0;
     // what moves the linked item today: the categories its bill was logged under keep working
     const item = debts.find((i) => i.id === d.account);
@@ -101,7 +104,7 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
 
   return (
     <form onSubmit={(ev) => void save(ev)} noValidate className="flex flex-col gap-3.5 bg-card border border-line rounded-card p-4" aria-label={card ? tr('Change the card') : tr('Add a card')}>
-      <h3 className="m-0 text-[18px] font-bold">{card ? tr('Change the card') : tr('Add a card')}</h3>
+      <h3 className="m-0 text-[18px] font-bold text-ink">{card ? tr('Change the card') : tr('Add a card')}</h3>
       {!card && <YesNo legend={tr('Kind')} value={credit} yes={tr('Credit')} no={tr('Debit')} onChange={(c) => set({ kind: c ? 'c' : 'd', account: '' })} />}
       <label className={ui.fieldBare}><span>{tr('Name')}</span><input value={d.name} maxLength={40} placeholder={credit ? 'HDFC card' : 'SBI debit'} onChange={(e) => set({ name: e.target.value })} /></label>
       <p className="m-0 -mt-2 text-[13px] text-muted">{tr('Yours only: in a group the others see Card. No card number is asked.')}</p>

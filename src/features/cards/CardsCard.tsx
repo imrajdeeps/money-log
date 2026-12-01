@@ -39,7 +39,7 @@ function List({ title, cards, onOpen }: Readonly<{ title: string; cards: Card[];
   if (cards.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="m-0 text-[16px] leading-[22px] font-[650]">{title}</h3>
+      <h3 className="m-0 text-[16px] leading-[22px] font-[650] text-ink">{title}</h3>
       <ul className="list-none m-0 px-4 bg-card border border-line rounded-card">{cards.map((c, i) => <CardRow key={c.id} card={c} first={i === 0} onOpen={() => onOpen(c.id)} />)}</ul>
     </section>
   );
@@ -55,7 +55,7 @@ function Waiting() {
   const g = open ? group(open.group_id) : undefined;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="m-0 text-[16px] leading-[22px] font-[650]">{tr('Waiting for you')}</h3>
+      <h3 className="m-0 text-[16px] leading-[22px] font-[650] text-ink">{tr('Waiting for you')}</h3>
       <ul className="list-none m-0 px-4 bg-card border border-line rounded-card">
         {list.map((e, i) => (
           <li key={e.id} className={i > 0 ? 'border-t border-line' : ''}>

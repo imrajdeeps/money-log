@@ -74,7 +74,7 @@ export function BillCheck({ card, statement, onDone }: Readonly<{ card: Card; st
 
   return (
     <section className="flex flex-col gap-3 bg-card border border-line rounded-card p-4" aria-label={tr('The bank says something else')}>
-      <h3 className="m-0 text-[18px] font-bold">{tr('The bank says something else')}</h3>
+      <h3 className="m-0 text-[18px] font-bold text-ink">{tr('The bank says something else')}</h3>
       <label className={ui.fieldBare}><span>{opening ? tr('The bill of {0} (₹)', longDate(statement)) : tr('The total printed on the statement of {0} (₹)', longDate(statement))}</span><input inputMode="decimal" value={text} placeholder="0" onChange={(e) => { setText(e.target.value); setError(''); }} /></label>
       <p className="m-0 text-[14px] leading-5">{opening ? tr('In the app: {0}.', fmtINR(had)) : tr('In the app: {0}, everything owed at the end of that day, before later payments.', fmtINR(had))}</p>
       {told !== null && diff !== 0 && <p className={ui.msg(diff > 0 ? 'bad' : undefined)} role="status">{diff > 0 ? tr('The bank has {0} more.', fmtINR(diff)) : tr('The bank has {0} less.', fmtINR(-diff))} {opening ? tr('What you owed at the set-up changes by that. Nothing is added to your spending.') : ''}</p>}
