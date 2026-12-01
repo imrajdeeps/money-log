@@ -4,6 +4,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'profile', title: 'Profile', blurb: 'Name, WhatsApp number, UPI id' },
   { id: 'account', title: 'Cloud sync', blurb: 'Sign in, sync, sign out' },
   { id: 'password', title: 'Password and sessions', blurb: 'Change password, devices signed in' },
+  { id: 'cards', title: 'Cards', blurb: 'Credit and debit cards, their bills and due days' },
   { id: 'recurring', title: 'Recurring payments', blurb: 'Rent, SIPs, subscriptions: log with one tap' },
   { id: 'backup', title: 'Backup', blurb: 'Save or restore a copy of your data' },
   { id: 'lock', title: 'App lock', blurb: 'A PIN for this device' },

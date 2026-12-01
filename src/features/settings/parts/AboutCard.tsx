@@ -22,6 +22,8 @@ export function AboutCard() {
       <ul className={ps.listCard + ' list-none m-0 [&>li+li]:border-t [&>li+li]:border-line'} data-tour="about-tour">
         <li className={ROW}><span>{tr('Version')}</span><span className="font-semibold">{VERSION}</span></li>
         <li className={ROW}><span>{tr('Take the tour')}</span><button type="button" className={LINK} onClick={() => startTour('first')}>{tr('Start')}</button></li>
+        {/* a page of its own (public/sop.html), cached with the app: the same tab, because an installed app has no way back from a new one */}
+        <li className={ROW}><span>{tr('Guide (SOP): every part, step by step')}</span><a className={LINK + ' inline-flex items-center no-underline'} href="./sop.html">{tr('Open')}</a></li>
         <li className={ROW}><span>{tr('What is new')}</span>{news
           ? <button type="button" className={LINK} onClick={() => startTour('news')}>{tr('See')}</button>
           : <span className="text-muted">{tr('Nothing new this month')}</span>}</li>

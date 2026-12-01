@@ -6,7 +6,7 @@ import { parseAmount } from '../../core/logic.ts';
 import type { Method } from '../../core/logic.ts';
 import { tr } from '../../core/i18n.ts';
 
-export interface QuickLine { amount: number; note: string; method: Method | null; category: string | null; date: string | null }
+export interface QuickLine { amount: number; note: string; method: Method | null; category: string | null; date: string | null; debit?: true }
 export type QuickResult = { ok: true; line: QuickLine } | { ok: false; problem: string };
 
 const METHOD_WORDS: [RegExp, Method][] = [
@@ -45,15 +45,16 @@ export function parseQuickLine(
   if ('bad' in found) return { ok: false, problem: tr('The amount must be above zero, with at most 2 decimals.') };
   let method: Method | null = null;
   let date: string | null = null;
+  let debit = false;
   const rest: string[] = [];
   words.forEach((w, i) => {
     if (i === found.index) return;
     const hit = METHOD_WORDS.find(([re]) => re.test(w));
-    if (hit && method === null) { method = hit[1]; return; }
+    if (hit && method === null) { method = hit[1]; debit = /^debit/i.test(w); return; }
     if (/^yesterday$/i.test(w) && date === null) { date = dayBefore(todayIso); return; }
     if (/^today$/i.test(w)) return;
     rest.push(w);
   });
   const note = rest.join(' ').slice(0, 200);
-  return { ok: true, line: { amount: found.amount, note, method, category: note ? suggestCategory(note, entries, categories) : null, date } };
+  return { ok: true, line: { amount: found.amount, note, method, category: note ? suggestCategory(note, entries, categories) : null, date, ...(debit ? { debit: true as const } : {}) } };
 }

@@ -218,7 +218,7 @@ export function WorthPanel({ mode, setMode, view }: Readonly<{ mode: WorthMode; 
   const none = assets.length + debts.length === 0;
   const sum = view.summary;
   const moves = view.workedOut ? [] : worthMoves(app.goals, view.today);
-  const open = (i: WorthItem) => setMode(settingsOf(i) ? { account: i.id } : i);
+  const open = (i: WorthItem) => setMode(settingsOf(i) || view.worked[i.id]?.card ? { account: i.id } : i);
   const form = <OpenForm mode={mode} view={view} setMode={setMode} />;
   if (none) return <>{form}<AutoToggles always={false} /></>;
 

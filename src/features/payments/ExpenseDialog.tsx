@@ -11,6 +11,7 @@ import { shareFrom } from '../../core/groupShares.ts';
 import { shareSwitches, sharesFrom } from '../../data/phonePrefs.ts';
 import { dayProblem, latestDay } from './formChecks.ts';
 import { HistoryList } from './HistoryList.tsx';
+import { PaidWith } from './PaidWith.tsx';
 import { PhotoStrip } from './PhotoStrip.tsx';
 import { StaleShareNote, useStaleShares } from './StaleShares.tsx';
 import * as ui from '../../ui/styles.ts';
@@ -54,6 +55,7 @@ export function ExpenseDialog({ entry, group, onClose }: Readonly<{ entry: Entry
         <li><b>{tr('Split')}</b>: {Object.entries(entry.shares ?? {}).filter(([, v]) => v > 0).map(([uid, v]) => `${who(uid)} ${fmtINR(v)}`).join(', ')}</li>
       </ul>
       <PhotoStrip entryId={entry.id} canEdit={false} />
+      {entry.paid_by === app.me && <PaidWith entry={entry} />}
 
       {stale.map((s) => <StaleShareNote key={s.mine.id} s={s} onDone={() => ref.current?.close()} />)}
       {share > 0 && !added && counted && (

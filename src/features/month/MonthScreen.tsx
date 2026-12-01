@@ -1,3 +1,4 @@
+import { movedToCards } from '../../core/cardView.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { useMemo, useState } from 'react';
 import { useApp } from '../../data/context.tsx';
@@ -108,6 +109,7 @@ export function MonthScreen({ group, month: chosen, onGroup, onMonth, onAddExpen
     [spend, app.me, app.mine, month],
   );
   const latest = useMemo(() => lastMonthWith(budgetEntries(spend, app.me), current), [spend, app.me, current]); // a later month shows once it has an upcoming expense
+  const toCards = useMemo(() => movedToCards(app.entries, app.cardView, month), [app.entries, app.cardView, month]);
   const noBudgets = app.categories.every((c) => c.budget === 0);
   // with no budgets yet, last month's spending can become them in one tap
   const prevMonth = shiftMonth(current, -1);
@@ -138,6 +140,8 @@ export function MonthScreen({ group, month: chosen, onGroup, onMonth, onAddExpen
 
       <StaleSharesCard month={month} />
       <LeftOutCard month={month} group={group} onGroup={onGroupSettings} />
+
+      {toCards > 0 && <p className="m-0 text-[14px] leading-5 text-muted">{tr('{0} paid to cards, not counted: the purchases are.', fmtINR(toCards))}</p>}
 
       <GroupTiles s={s} group={group} over={monthIsOver} onGroup={onGroup} />
 

@@ -1,3 +1,7 @@
+import { daysAfter, isBillCategory } from '../../core/cards.ts';
+import { dueBills } from '../../core/cardView.ts';
+import type { DueBill } from '../../core/cardView.ts';
+import { DUE_LEAD_DAYS } from '../../core/notifications.ts';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { SyncPill } from '../../ui/SyncPill.tsx';
@@ -38,6 +42,7 @@ interface Props {
   openAddIncome: () => void; // Add, opened on Received
   goSettings: () => void;
   openAccount: () => void; // the sync pill on a phone sits here, beside the month (version 2.0): the top bar has no room for it
+  openCard: (id?: string) => void;
 }
 
 /** Fewer payments than this and the Overview shows only what is useful on day one. */
@@ -46,7 +51,7 @@ export const GETTING_STARTED = 5;
 
 // The surface layer: one figure or picture per tile, every tile a door to its details. Everything shown is worked out from
 // what the app already holds; there is no tile for figures the app does not record.
-export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome, goSettings, openAccount }: Props) {
+export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome, goSettings, openAccount, openCard }: Props) {
   const app = useApp();
   const today = isoDate();
   const month = monthOf(today);
@@ -73,9 +78,10 @@ export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome,
   // (items on the due list count only while Plan, where they live, is on: a hidden list would be an unexplained number)
   const planOn = app.features.has('plan');
   const safe = useMemo(
-    () => (ov.budgeted ? safeToSpend(ov.budget, ov.spent, upcomingThisMonth(planOn ? app.dueItems : [], app.recurring, today, groupLookup(app.categories)), today) : null),
-    [ov.budgeted, ov.budget, ov.spent, planOn, app.dueItems, app.recurring, app.categories, today],
+    () => (ov.budgeted ? safeToSpend(ov.budget, ov.spent, upcomingThisMonth(planOn ? app.dueItems : [], app.recurring, today, groupLookup(app.categories), (c) => isBillCategory(app.cards, c)), today) : null),
+    [ov.budgeted, ov.budget, ov.spent, planOn, app.dueItems, app.recurring, app.categories, app.cards, today],
   );
+  const bills = useMemo(() => dueBills(app.cards, app.cardView, daysAfter(today, DUE_LEAD_DAYS)), [app.cards, app.cardView, today]);
   const tiles = overviewGroups(ov.summary.groups, starting);
   const projected = projectedMonthEnd(ov.daily, month, ov.lastDaily, ov.spent); // where the month ends at this pace, once there are days enough to say
   // a usual month: the average of the three months before this one that had any spending
@@ -92,7 +98,7 @@ export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome,
 
   const monthTile = <MonthTile state={state} ov={ov} safe={safe} projected={projected} month={month} count={app.entries.length} onOpen={() => open('month')} openAdd={openAdd} openBudgets={() => openMonth()} />;
   const data: TileData = {
-    monthTile, recap, hasRecurring, net, netHistory, tiles, ov, due, flow, upcoming, usual, projected, cats, couples, shared, goalTile, udhaar,
+    monthTile, recap, hasRecurring, net, netHistory, tiles, ov, due: planOn ? due : null, bills, planOn, openCard, flow, upcoming, usual, projected, cats, couples, shared, goalTile, udhaar,
     hasUdhaar: app.udhaar.length > 0, open, openMonth, openGroup, openAdd, openAddIncome, goSettings,
   };
   // a tile of a part that is turned off (Settings, Features) is left out
@@ -124,6 +130,9 @@ interface TileData {
   tiles: Group[];
   ov: ReturnType<typeof monthOverview>;
   due: ReturnType<typeof dueOverview>;
+  bills: DueBill[]; // 2.4: card bills to pay, overdue or due soon
+  planOn: boolean;
+  openCard: (id?: string) => void;
   flow: ReturnType<typeof cashFlow>;
   upcoming: ReturnType<typeof upcomingFlow>;
   usual: number;
@@ -153,7 +162,7 @@ function fullTiles(d: TileData): TileSpec[] {
     ...d.tiles.map((g) => ({ id: `group-${g}`, span: 3, node: <CategoryGroupTile g={g} ov={d.ov} openMonth={d.openMonth} /> })),
     ...recurring,
     { id: 'recent', span: 8, tall: true, node: <RecentTile open={d.open} tall /> },
-    { id: 'due', span: 4, needs: 'plan', node: <DueTile due={d.due} open={d.open} /> },
+    ...(d.planOn || d.bills.length > 0 ? [{ id: 'due', span: 4, node: <DueTile due={d.due} bills={d.bills} open={d.open} openCard={d.openCard} /> }] : []),
     { id: 'cash', span: 3, needs: 'insights', node: <CashFlowTile flow={d.flow} notYet={d.upcoming.in} open={d.open} openAddIncome={d.openAddIncome} /> },
     { id: 'insights', span: 3, needs: 'insights', node: <InsightsTile usual={d.usual} projected={d.projected} ov={d.ov} open={d.open} /> },
     { id: 'where', span: 6, node: <WhereItWentTile cats={d.cats} open={d.open} openAdd={d.openAdd} /> },
@@ -168,6 +177,7 @@ function fullTiles(d: TileData): TileSpec[] {
 function startTiles(d: TileData): TileSpec[] {
   return [
     { id: 'month', span: 8, node: d.monthTile },
+    ...(d.bills.length > 0 ? [{ id: 'due', span: 4, node: <DueTile due={null} bills={d.bills} open={d.open} openCard={d.openCard} /> }] : []),
     { id: 'recent', span: 8, node: <RecentTile open={d.open} tall={false} /> },
     { id: 'groups', span: 4, node: <GroupsTile shared={d.shared} open={d.open} goSettings={d.goSettings} half={false} /> },
   ];

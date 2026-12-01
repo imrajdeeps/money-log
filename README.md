@@ -141,19 +141,31 @@ used", from 80% of it, and red once it is over.
 (31 means the last day in a shorter month). From that day the Overview shows a *Recurring* tile with **Log** (adds the
 payment on its scheduled day; edit it afterwards if the amount differed) and **Skip** (nothing is logged this month).
 Only the current month is offered: a month the app was not opened in is not added later. The list syncs to your other
-phones as one more block, merged per item, and a month logged on one phone is never offered again on another. It needs
-one change to the database, once, run in the Supabase SQL Editor *before* the app version that has this feature is used:
+phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
+name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
 
-```sql
-alter table public.plan_blocks drop constraint if exists plan_blocks_block_known;
-alter table public.plan_blocks add constraint plan_blocks_block_known
-  check (block in ('budget', 'due', 'networth', 'due_done', 'categories', 'recurring', 'goals'));
-```
+## The guide (SOP) in the app (version 2.4.0)
+No SQL, no new package. *Settings, About, Guide (SOP)* opens `public/sop.html`: a procedure for every part of the app, and for whoever runs it. It is plain HTML with its own style and a small search (`public/sop.css`, `public/sop.js`), cached with the app, so its words open offline, without signing in, in the app's light or dark. Its address is the app's address and `sop.html`, so it can be sent to anyone.
 
-(The list now ends with `'goals'`, added in version 1.10 for goals; running the current `supabase/schema.sql` again does this and
-everything else in one go, and is safe to repeat.)
+- **A picture for each step in the app** (228, 3.4 MB in `public/sop/`), with a ring around what to tap; *Hide pictures* leaves the words. They are not downloaded with the app: they load while the guide is open, so they need a connection. Steps outside the app (a phone's browser, the bank, Supabase, GitHub, the code) have none.
+- **Taking them again** when a screen changes: `npm run sop:build`, then `npm run sop:shots` (about seven minutes; `npm run sop:shots -- cards` for one part). It opens an installed Chrome without its window and with a profile of its own, on the stand-in server, with made-up people and amounts (`tests/support/sop/`), and puts each picture under its step. No package is added. A step it cannot follow is listed: the guide or the app has changed.
+- **English only:** Hindi and Hinglish say so on the link.
+- **Kept true by a test** (`tests/app/sop.test.ts`): its words in bold must be texts of the app, its links must lead somewhere, every part of Settings must be in it, and it loads nothing from elsewhere. The steps themselves are checked only by taking the pictures again.
 
-(`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
+## Cards and the card bill (version 2.4.0)
+Needs the *Version 2.4* SQL at the end of `supabase/schema.sql` (one private table, and one more block name), run once before this version is put online. No new package. The plan and its decisions: `docs/prd-2.4.md`.
+
+- **Settings, Cards:** each card's name, credit or debit; a credit card's statement and due day, what is owed today and how much of it is the last bill. No card number. With no card set up nothing changes.
+- **Paying:** *UPI, Credit card, Debit card, Cash, Other*, then which card. In a group the others see only *Card*: which one is kept privately beside the payment (`card_links`, only yours to read), never on it.
+- **A card's page:** each bill to pay and its due day, what is on the next one, *Pay the bill*, *Somebody else paid it*, *The bank says something else* (the printed total against what the app had that day).
+- **A bill is money moved, not spending,** up to what is owed on the card; what is above it counts as spending until you say you paid ahead. One rule for Month, budgets, cash flow, Insights, safe to spend, the totals and net worth (`core/cardView.ts`). Only from a card's set-up on: past months stay as they are.
+- **The bill** is worked out from one ledger per card, walked in order and never re-based (`core/cardLedger.ts`): every device gets the same.
+- **Shared expenses you paid that a friend added** leave your bank until you say how you paid (*I paid with*); a shared repeat has *I pay with* from the first month not logged.
+- **Net worth:** a credit card's figure is its ledger; a debit card takes from its bank. *Due soon* and the bell show bills from 3 days before.
+- **Messages:** *payment received on your credit card* fills in a bill payment; a refund to a card goes back on it.
+- **Update every device of yours first:** a device on 2.3 puts every card payment on one card and shows other figures.
+- **Sync:** cards are a step of their own after everything else, so neither can hold up the other.
+- **Checks:** `npm run check`, `npm test` (the plan's table line by line, 3,000 random cases, sync, forms, messages, notices), the access tests on a local Postgres (and that they notice each rule broken one by one), the built app in a browser on the local mock server.
 
 ## What the Month page leaves out (version 2.3.9)
 No SQL, no new package. An expense a friend added counts in your Month only while its group's *In my month* is on, from the day it counts from, and that is each device's own choice. When it was off, or started later, nothing said so: a logged rent was simply missing.
@@ -723,7 +735,7 @@ It records how those APIs are understood to behave; it is not the real service. 
   other's chosen names. They never see your private payments, your plan, or your email address. Recording a payment
   between two people needs no confirmation from the other: this is meant for groups of people who trust each other.
 - Because the key is public and sign-ups are open while you invite people, each account is capped (20,000 payments and
-  2,000 recorded group payments; plan data only under seven known names; at most 10 groups made and 20 people per group),
+  2,000 recorded group payments; 20,000 card rows; plan data only under eight known names; at most 10 groups made and 20 people per group),
   so a stranger's account cannot fill the free database. For stricter control keep sign-ups off except when inviting.
 - Receipt photos: the Storage bucket `receipts` is private, JPEG only, 1 MB per file. A file can be uploaded only into your
   own folder and only for a photo you declared first; you can read your own files and those on shared expenses of groups you

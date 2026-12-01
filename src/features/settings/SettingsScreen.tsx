@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../../ui/Icon.tsx';
+import { CardsCard } from '../cards/index.ts';
 import { RecurringCard } from '../recurring/index.ts';
 import { useApp } from '../../data/context.tsx';
 import { SETTINGS_SECTIONS, sectionTitle } from './settingsSections.ts';
@@ -50,6 +51,7 @@ export function SettingsScreen({ section, onSection }: Readonly<{ section?: Sett
     profile: <ProfileCard />,
     account: <AccountCard />,
     password: <><PasswordCard /><LoginHistoryCard /></>,
+    cards: <CardsCard />,
     recurring: <RecurringCard />,
     appearance: <><AppearanceCard /><LanguageCard /></>,
     features: <FeaturesCard />,

@@ -8,6 +8,8 @@ import { PaymentRow } from './RecentList.tsx';
 import { SortSelect } from './SortSelect.tsx';
 import { usePaymentSort } from '../../data/usePaymentSort.ts';
 import { dayHeading, monthLabel } from '../../core/format.ts';
+import { withoutBills } from '../../core/cardView.ts';
+import type { CardView } from '../../core/cardView.ts';
 import { METHODS, fmtINR } from '../../core/logic.ts';
 import type { Entry } from '../../core/logic.ts';
 import { NO_FILTER, filterPayments, isFiltered, paymentCategories, paymentDays, paymentMonths, totalReceived, totalShare } from './payments.ts';
@@ -20,9 +22,9 @@ const ROW = 62; // a row is 62px tall; the real height is measured once drawn
 // One thing in the list: a day's heading, or a payment (with whether it opens or closes its day's card).
 type Item = { kind: 'day'; key: string; date: string; out: number; first: boolean } | { kind: 'row'; key: string; entry: Entry; top: boolean; bottom: boolean };
 
-function listItems(rows: Entry[], byDay: boolean, me: string | null): Item[] {
+function listItems(rows: Entry[], byDay: boolean, me: string | null, view: CardView): Item[] {
   if (!byDay) return rows.map((e, i) => ({ kind: 'row', key: e.id, entry: e, top: i === 0, bottom: i === rows.length - 1 }));
-  return paymentDays(rows, me).flatMap((d, di): Item[] => [
+  return paymentDays(rows, me, (r) => withoutBills(r, view)).flatMap((d, di): Item[] => [
     { kind: 'day', key: `d${d.date}`, date: d.date, out: d.out, first: di === 0 },
     ...d.rows.map((e, i): Item => ({ kind: 'row', key: e.id, entry: e, top: i === 0, bottom: i === d.rows.length - 1 })),
   ]);
@@ -57,8 +59,8 @@ export function AllPayments() {
   const months = useMemo(() => paymentMonths(app.entries), [app.entries]);
   const categories = useMemo(() => paymentCategories(app.entries), [app.entries]);
   const rows = useMemo(() => filterPayments(app.entries, f, app.me, order), [app.entries, f, app.me, order]);
-  const items = useMemo(() => listItems(rows, order === 'date-desc' || order === 'date-asc', app.me), [rows, order, app.me]);
-  const total = useMemo(() => totalShare(rows, app.me), [rows, app.me]);
+  const items = useMemo(() => listItems(rows, order === 'date-desc' || order === 'date-asc', app.me, app.cardView), [rows, order, app.me, app.cardView]);
+  const total = useMemo(() => totalShare(withoutBills(rows, app.cardView), app.me), [rows, app.me, app.cardView]); // what paid a card's bill is not spending
   const received = useMemo(() => totalReceived(rows), [rows]);
   const set = (patch: Partial<PaymentFilter>) => setF((cur) => ({ ...cur, ...patch }));
   const groups = app.groups;

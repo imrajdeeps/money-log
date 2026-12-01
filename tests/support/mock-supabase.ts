@@ -9,7 +9,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 
 // The plan block names the database accepts (plan_blocks_block_known).
-const KNOWN_BLOCKS = ['budget', 'due', 'networth', 'due_done', 'categories', 'recurring', 'goals'];
+const KNOWN_BLOCKS = ['budget', 'due', 'networth', 'due_done', 'categories', 'recurring', 'goals', 'cards'];
 
 export const API_KEY = 'test-key';
 const METHODS = ['UPI', 'Card', 'Cash', 'Other'];
@@ -47,6 +47,8 @@ export interface MockState {
   invites: Map<string, any>; // by group
   settlements: Map<string, any>;
   repeats: Map<string, any>; // version 2.2: group_repeats, by id
+  cardLinks: Map<string, any>; // version 2.4: card_links, by owner and payment
+  cardsMissing: boolean; // the database has not had the version 2.4 SQL: no table (404), and the block 'cards' is refused
   repeatsTableMissing: boolean; // the database has not had the version 2.2 SQL: PostgREST answers 404
   receipts: Map<string, any>;
   objects: Map<string, { bytes: number; owner: string; type: string; data: Buffer }>; // Storage: path -> file
@@ -60,7 +62,7 @@ export async function startMock(opts: { staticDir?: string; port?: number } = {}
     otp: '123456', accessTtlSec: 3600,
     users: new Map(), codes: new Map(), passwords: new Map(), confirmSignups: false, unconfirmed: new Set(), signupsOpen: true, recoveries: [],
     access: new Map(), refresh: new Map(),
-    entries: new Map(), plans: new Map(), profiles: new Map(), sharedGoals: new Map(), sharedMembers: new Map(), sharedTopups: new Map(), circleLinks: new Set(), circleInvites: new Map(), sessions: [], signIns: [], signInFunctionsMissing: false, profilesTableMissing: false, groups: new Map(), members: new Map(), invites: new Map(), settlements: new Map(), repeats: new Map(), repeatsTableMissing: false,
+    entries: new Map(), plans: new Map(), profiles: new Map(), sharedGoals: new Map(), sharedMembers: new Map(), sharedTopups: new Map(), circleLinks: new Set(), circleInvites: new Map(), sessions: [], signIns: [], signInFunctionsMissing: false, profilesTableMissing: false, groups: new Map(), members: new Map(), invites: new Map(), settlements: new Map(), repeats: new Map(), repeatsTableMissing: false, cardLinks: new Map(), cardsMissing: false,
     receipts: new Map(), objects: new Map(), history: [],
     requests: [], failNext: null,
   };
@@ -588,7 +590,7 @@ export async function startMock(opts: { staticDir?: string; port?: number } = {}
         state.signIns.push({ uid: seeded, at, action: 'login' });
         return send(res, 201);
       }
-      if (path === '/__state') return send(res, 200, { entries: [...state.entries.values()], plans: [...state.plans.values()], profiles: [...state.profiles.values()], groups: [...state.groups.values()], members: [...state.members.values()], invites: [...state.invites.values()], settlements: [...state.settlements.values()], receipts: [...state.receipts.values()], objects: [...state.objects.entries()].map(([path, o]) => ({ path, bytes: o.bytes, owner: o.owner })), history: state.history, recoveries: state.recoveries, requests: state.requests.length });
+      if (path === '/__state') return send(res, 200, { entries: [...state.entries.values()], plans: [...state.plans.values()], profiles: [...state.profiles.values()], groups: [...state.groups.values()], members: [...state.members.values()], invites: [...state.invites.values()], settlements: [...state.settlements.values()], cardLinks: [...state.cardLinks.values()], receipts: [...state.receipts.values()], objects: [...state.objects.entries()].map(([path, o]) => ({ path, bytes: o.bytes, owner: o.owner })), history: state.history, recoveries: state.recoveries, requests: state.requests.length });
       state.requests.push(`${req.method} ${path}${url.search}`);
       if (req.headers.apikey !== API_KEY) return send(res, 401, { message: 'No API key found in request' });
       if (state.failNext) { const f = state.failNext; state.failNext = null; return send(res, f.status, f.body); }
@@ -762,6 +764,26 @@ export async function startMock(opts: { staticDir?: string; port?: number } = {}
         }
       }
 
+      if (path === '/rest/v1/card_links') {
+        if (state.cardsMissing) return send(res, 404, { code: 'PGRST205', message: "Could not find the table 'public.card_links' in the schema cache" });
+        if (req.method === 'GET') return send(res, 200, page([...state.cardLinks.values()].filter((r) => r.owner_id === uid), url));
+        if (req.method === 'POST') {
+          const rows: any[] = await body(req);
+          for (const r of rows) {
+            if (r.owner_id !== uid) return send(res, 403, rls('card_links'));
+            if (r.how !== null && !METHODS.includes(r.how)) return send(res, 400, { code: '23514', message: 'new row for relation "card_links" violates check constraint "card_links_how_check"' });
+            if ((r.amount === null) !== (r.day === null)) return send(res, 400, { code: '23514', message: 'new row for relation "card_links" violates check constraint "card_links_copy_whole"' });
+            if (typeof r.ahead !== 'boolean' || 'dirty' in r) return send(res, 400, { code: 'PGRST204', message: 'a column of card_links is wrong' });
+          }
+          for (const r of rows) {
+            const key = `${uid}|${r.id}`;
+            const existing = state.cardLinks.get(key);
+            if (!existing || parseTs(r.updated_at) >= parseTs(existing.updated_at)) state.cardLinks.set(key, { ...r, synced_at: stamp() });
+          }
+          return send(res, 201);
+        }
+      }
+
       if (path === '/rest/v1/receipts') {
         if (req.method === 'GET') return send(res, 200, page([...state.receipts.values()].filter((r) => r.owner_id === uid || entryVisible(r.entry_id, uid)), url));
         if (req.method === 'POST') {
@@ -845,7 +867,7 @@ export async function startMock(opts: { staticDir?: string; port?: number } = {}
         if (req.method === 'POST') {
           const rows: any[] = await body(req);
           for (const r of rows) if (r.owner_id !== uid) return send(res, 403, rls('plan_blocks'));
-          for (const r of rows) if (!KNOWN_BLOCKS.includes(r.block)) return send(res, 400, { code: '23514', message: 'new row for relation "plan_blocks" violates check constraint "plan_blocks_block_known"' });
+          for (const r of rows) if (!KNOWN_BLOCKS.includes(r.block) || (state.cardsMissing && r.block === 'cards')) return send(res, 400, { code: '23514', message: 'new row for relation "plan_blocks" violates check constraint "plan_blocks_block_known"' });
           for (const r of rows) state.plans.set(`${uid}|${r.block}`, { block: r.block, imported_at: r.imported_at, payload: r.payload });
           return send(res, 201);
         }
