@@ -216,17 +216,6 @@ export function makeMain(cards: Cards, id: string, todayIso: string, nowIso: str
 
 const cleanCats = (cats: readonly string[]): string[] => [...new Set(cats.map(normName).filter((c) => c !== '' && !isBuiltInBill(c)))].slice(0, MAX_CATS);
 
-// A category a bill was logged under is one card's: the line it came with is this card's now, so no other card keeps it.
-function takeCats(cards: Cards, id: string, cats: readonly string[], nowIso: string): Cards {
-  const keys = new Set(cleanCats(cats).map(catKey));
-  const out: Cards = { ...cards };
-  for (const c of creditCards(cards)) {
-    const left = c.cats.filter((x) => !keys.has(catKey(x)));
-    if (c.id !== id && left.length < c.cats.length) out[c.id] = { ...c, cats: left, t: laterThan(c.t, nowIso) };
-  }
-  return out;
-}
-
 export function addCard(cards: Cards, i: CardInput, todayIso: string, nowIso: string, id: string = newId()): CardsResult {
   const bad = checkCard(cards, i);
   if (bad) return { ok: false, error: bad };
@@ -238,7 +227,7 @@ export function addCard(cards: Cards, i: CardInput, todayIso: string, nowIso: st
     o: credit ? i.owed : 0, b: credit ? i.bill : 0, op: last.today && i.billToday ? todayIso : last.before, lg: i.logged ? 1 : 0,
     acc: i.account, days: credit ? [{ f: todayIso, s: i.statementDay, u: i.dueDay }] : [], cats: credit ? cleanCats(i.cats) : [], off: null, x: 0, t: nowIso,
   };
-  const out: Cards = { ...takeCats(cards, id, card.cats, nowIso), [id]: card };
+  const out: Cards = { ...cards, [id]: card };
   return { ok: true, id, cards: credit && (i.main || !mainCard(cards)) ? setMain(out, card, todayIso, nowIso) : out };
 }
 
@@ -265,8 +254,7 @@ export function editCard(cards: Cards, id: string, i: CardEdit, todayIso: string
   if (bad) return { ok: false, error: bad };
   const days = cur.y === 'c' ? withDays(cur, i.statementDay, i.dueDay, todayIso) : {};
   const cats = cur.y === 'c' && i.cats ? cleanCats([...cur.cats, ...i.cats]) : cur.cats;
-  const others = cur.y === 'c' && i.cats ? takeCats(cards, id, i.cats, nowIso) : cards;
-  return { ok: true, id, cards: { ...others, [id]: { ...cur, ...days, n: normName(i.name), acc: i.account, cats, t: laterThan(cur.t, nowIso) } } };
+  return { ok: true, id, cards: { ...cards, [id]: { ...cur, ...days, n: normName(i.name), acc: i.account, cats, t: laterThan(cur.t, nowIso) } } };
 }
 
 /** Stop using a card (its bill can still be paid), or use it again. The main one hands over to the oldest other credit card. */
