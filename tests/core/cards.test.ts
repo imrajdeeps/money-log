@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { itemFor, BILL_CATEGORY, addCard, addFix, billCardOf, cleanCards, dueDay, editCard, isBillCategory, lastStatement, mainCard, mainOn, makeMain, mergeCards, nextStatement, recurCard, removeCard, repeatPaidWith, sameCards, setCardOff, setOpening, setRecurCard, setRepeatPay, statementFor, usableCards } from '../../src/core/cards.ts';
-import type { Card, CardInput, Cards } from '../../src/core/cards.ts';
+import type { Card, CardInput, Cards, CardsResult } from '../../src/core/cards.ts';
 import { cleanLinks, keepLink, markSent, mergeLinks, rekeyLinks, restoreLink, setLink } from '../../src/core/cardLinks.ts';
 import { ledgerOf, owedOn, spentOnBills } from '../../src/core/cardLedger.ts';
 import type { LedgerEvent } from '../../src/core/cardLedger.ts';
@@ -508,4 +508,21 @@ test('cards and net worth: a shared bill is no bill: it is spending, and leaves 
 test('cards and net worth: a credit card with no line there takes nothing from the bank', () => {
   const e = entry({ amount: 400, entry_date: '2026-12-05', method: 'Card' });
   assert.equal(workAccounts(goals(), [e], ME, '2026-12-31', [], { cards: one, view: view(one, [e]) }).bank!.value, 50000);
+});
+
+// ---------------------------------------------------------------- found in the second review
+test('cards: a bill category goes with the line it came with, from the card that had it', () => {
+  const ok = (r: CardsResult) => { assert.ok(r.ok); return r.cards; };
+  const input = { name: 'HDFC', statementDay: 25, dueDay: 15 };
+  const first = ok(editCard(one, H, { ...input, account: 'a', cats: ['HDFC bill'] }, '2026-12-01', '2026-12-01T07:00:00.000Z'));
+  const moved = ok(editCard(first, H, { ...input, account: 'b', cats: ['Other bill'] }, '2026-12-02', '2026-12-02T07:00:00.000Z'));
+  const second = add(moved, { name: 'ICICI', account: 'a', cats: ['hdfc BILL'] }, I);
+  assert.equal(billCardOf(second, 'HDFC bill', '2026-12-10')!.id, I);
+  assert.equal(billCardOf(second, 'Other bill', '2026-12-10')!.id, H);
+  assert.deepEqual(card(second).cats, ['Other bill']);
+  const taken = ok(editCard(add(first, { name: 'ICICI' }, I), I, { ...input, name: 'ICICI', account: 'a', cats: ['HDFC bill'] }, '2026-12-03', '2026-12-03T07:00:00.000Z'));
+  assert.equal(billCardOf(taken, 'HDFC bill', '2026-12-10')!.id, I); // also by a change of the younger card
+  const back = ok(editCard(second, H, { ...input, account: 'a', cats: ['HDFC bill'] }, '2026-12-03', '2026-12-03T07:00:00.000Z'));
+  assert.equal(billCardOf(back, 'HDFC bill', '2026-12-10')!.id, H);
+  assert.deepEqual(mergeCards(second, back), back); // what was taken off reaches a device that still has it
 });

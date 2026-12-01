@@ -88,7 +88,7 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
     if (acc !== c.acc && isWorkedOut(app.goals)) await app.confirmAccounts();
     const r = await app.cardActions.edit(c.id, { name: d.name, statementDay: Number(d.statement), dueDay: Number(d.due), account: acc, ...(acc !== c.acc ? { cats } : {}) });
     if (!r.ok) return setError(r.error);
-    if (credit && d.account === NEW) await app.cardActions.giveItems();
+    if (credit && d.account === NEW) await app.cardActions.newItem(c.id);
     app.toast(tr('Card saved'));
     onDone(r.id);
   }

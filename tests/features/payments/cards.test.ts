@@ -137,6 +137,11 @@ test('paying: an old bill keeps the card it pays; another card drops what was ab
   assert.equal(linkFor(two, { ...save, choice: { method: 'Card', card: I } }, before)!.bill, null);
   assert.equal('bill' in linkFor(two, { ...save, choice: { method: 'Card', card: H } }, before)!, false);
   assert.equal(linkFor(two, { ...bill, billTo: I }, { ...before, card: null, to_card: H, ahead: 1 })!.ahead, 0);
+  // a bill that names no card (a repeat, an older device), paid ahead: saving it again with the card it paid all along keeps that
+  const ahead = { ...before, card: null, bill: null, ahead: 1 as const };
+  assert.equal('ahead' in linkFor(two, { ...bill, billTo: H }, ahead, H)!, false);
+  assert.equal(linkFor(two, { ...bill, billTo: I }, ahead, H)!.ahead, 0);
+  assert.equal(linkFor(two, { ...bill, category: 'Groceries' }, ahead, H)!.ahead, 0);
 });
 
 test('paying: a message about a card that is saved as its bill did not come from a card', () => {

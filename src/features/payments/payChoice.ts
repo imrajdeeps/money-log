@@ -95,11 +95,14 @@ export const messageMethod = (cards: Cards, p: Pick<PaySave, 'kind' | 'category'
 export const payProblem = (cards: Cards, p: PaySave): string | null =>
   (isBill(cards, p) && kindOf(cards, p.choice) === 'c' ? tr('A card bill cannot be paid from a credit card. Choose UPI, a debit card, cash or other.') : null);
 
-/** What is kept beside the payment (nothing when no card is set up). On another card it is no longer on the bill it was moved to. */
-export function linkFor(cards: Cards, p: PaySave, before?: CardLink): LinkPatch | undefined {
+/**
+ * What is kept beside the payment (nothing when no card is set up). On another card it is no longer on the bill it was moved to. paid: the card
+ * it paid the bill of until now, also when nothing beside it names one (a repeat, an older device): saying the same one is no change.
+ */
+export function linkFor(cards: Cards, p: PaySave, before?: CardLink, paid: string | null = null): LinkPatch | undefined {
   if (Object.keys(cards).length === 0) return undefined;
   const bill = isBill(cards, p);
   const card = p.mine && p.choice.method === 'Card' ? p.choice.card : null;
   const to_card = bill ? p.billTo ?? billDefault(cards, p.category, p.date) : null;
-  return { card, to_card, ...(before && before.card !== card ? { bill: null } : {}), ...(before && before.to_card !== to_card ? { ahead: 0 as const } : {}) };
+  return { card, to_card, ...(before && before.card !== card ? { bill: null } : {}), ...(before && (before.to_card ?? paid) !== to_card ? { ahead: 0 as const } : {}) };
 }

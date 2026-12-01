@@ -91,7 +91,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     }
     const before = entry; // as it was when this dialog opened: what Undo goes back to
     const linkBefore = link ?? null;
-    await app.updateEntry(entry.id, changes, privately ? undefined : linkFor(app.cards, paySave, link));
+    await app.updateEntry(entry.id, changes, privately ? undefined : linkFor(app.cards, paySave, link, app.cardView.billTo.get(entry.id)?.id));
     rememberCard(app.cards, pay);
     // Undo is for the person's own payments: a shared expense is also other people's, and the group has rules about changing it afterwards
     app.toast(updatedText(kind, amt, category), shared ? undefined : { label: tr('Undo'), run: async () => { await app.undoEntry(before, linkBefore); app.toast(tr('Back as it was.')); } });

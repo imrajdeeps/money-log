@@ -60,7 +60,9 @@ function PaidByOther({ card, most, onDone }: Readonly<{ card: Card; most: number
   const app = useApp();
   const [text, setText] = useState(String(most));
   const [error, setError] = useState('');
-  const save = async () => {
+  const [busy, setBusy] = useState(false); // a second tap must not lower what is owed twice
+  const save = async () => { if (busy) return; setBusy(true); try { await doSave(); } finally { setBusy(false); } };
+  const doSave = async () => {
     const amount = parseAmount(text);
     if (amount === null) return setError(tr('Enter an amount above zero, with at most two decimals.'));
     await app.cardActions.addFix({ card: card.id, day: isoDate(), amount, what: 'paid', entry: null });
@@ -72,7 +74,7 @@ function PaidByOther({ card, most, onDone }: Readonly<{ card: Card; most: number
       <label className={ui.fieldBare}><span>{tr('Paid by somebody else (₹)')}</span><input inputMode="decimal" value={text} onChange={(e) => { setText(e.target.value); setError(''); }} /></label>
       <p className="m-0 text-[13px] text-muted">{tr('It lowers what you owe. It is not your spending.')}</p>
       {error && <p className={ui.msg('bad')} role="alert">{error}</p>}
-      <div className="flex gap-2.5 [&>*]:flex-1"><button type="button" className={ui.btn()} onClick={() => void save()}>{tr('Save')}</button><button type="button" className={ui.btn('outline')} onClick={onDone}>{tr('Cancel')}</button></div>
+      <div className="flex gap-2.5 [&>*]:flex-1"><button type="button" className={ui.btn()} disabled={busy} onClick={() => void save()}>{tr('Save')}</button><button type="button" className={ui.btn('outline')} onClick={onDone}>{tr('Cancel')}</button></div>
     </div>
   );
 }
@@ -100,8 +102,10 @@ function BillBox({ card, bill, onCheck }: Readonly<{ card: Card; bill: Bill; onC
 function OverBox({ card, over }: Readonly<{ card: Card; over: Over }>) {
   const app = useApp();
   const [category, setCategory] = useState('');
+  const [busy, setBusy] = useState(false); // a second tap must not log the purchases twice
   // the purchases never logged, as one expense on the card that day: then the payment only pays the bill
-  const give = async () => {
+  const give = async () => { if (busy) return; setBusy(true); try { await doGive(); } finally { setBusy(false); } };
+  const doGive = async () => {
     if (!category || isBillCategory(app.cards, category)) return;
     await app.addEntry({ amount: over.over, category, method: 'Card', note: tr('{0}: on the bill, not logged', card.n), date: over.date }, undefined, { card: card.id });
     app.toast(tr('Saved {0} · {1}', fmtINR(over.over), category));
@@ -119,7 +123,7 @@ function OverBox({ card, over }: Readonly<{ card: Card; over: Over }>) {
       {!over.ahead && (
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2.5 items-end">
           <label className={ui.fieldBare} htmlFor={`over-${over.id}`}><span>{tr('Give it a category (optional)')}</span><CategorySelect id={`over-${over.id}`} value={category} onChange={setCategory} /></label>
-          <button type="button" className={ui.btn('outline', 'none', 'min-h-12 px-4')} disabled={!category || isBillCategory(app.cards, category)} onClick={() => void give()}>{tr('Save')}</button>
+          <button type="button" className={ui.btn('outline', 'none', 'min-h-12 px-4')} disabled={busy || !category || isBillCategory(app.cards, category)} onClick={() => void give()}>{tr('Save')}</button>
         </div>
       )}
     </section>
