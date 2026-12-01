@@ -10,7 +10,8 @@ const MARK: Record<Tone, string> = { attention: 'bg-bad', soon: 'bg-warn', remin
 const ORDER: Record<Tone, number> = { attention: 0, soon: 1, reminder: 2 };
 
 // The words on a note's main button: where it takes you, said as what you will do there.
-function actionLabel(kind: NoticeKind): string {
+function actionLabel(kind: NoticeKind, card: boolean): string {
+  if (card) return tr('Open the card');
   switch (kind) {
     case 'due': return tr('Open Due soon');
     case 'recurring': return tr('Log it');
@@ -33,7 +34,7 @@ function NoteCard({ notice, onOpen, onDismiss }: Readonly<{ notice: Notice; onOp
         <span className="text-[15px] font-[650] [overflow-wrap:anywhere]">{notice.title}</span>
         <span className="text-[14px] leading-5 text-muted">{notice.detail}</span>
         <div className="flex flex-wrap gap-2 pt-1">
-          <button type="button" className="min-h-10 px-3.5 rounded-[10px] border-0 bg-primary text-primary-ink text-[14px] font-[650] cursor-pointer [font-family:inherit] active:bg-primary-press" onClick={onOpen}>{actionLabel(notice.kind)}</button>
+          <button type="button" className="min-h-10 px-3.5 rounded-[10px] border-0 bg-primary text-primary-ink text-[14px] font-[650] cursor-pointer [font-family:inherit] active:bg-primary-press" onClick={onOpen}>{actionLabel(notice.kind, notice.open.to === 'card')}</button>
           <button type="button" className="min-h-10 px-3 rounded-[10px] border-0 bg-transparent text-muted text-[14px] font-semibold cursor-pointer [font-family:inherit] active:bg-press" aria-label={tr('Dismiss: {0}', notice.title)} onClick={onDismiss}>{tr('Dismiss')}</button>
         </div>
       </div>

@@ -14,3 +14,4 @@ dist-e2e
 *.xlsx
 money-log-backup-*.json
 .tanstack
+dist-sop/

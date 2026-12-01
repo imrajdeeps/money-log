@@ -1886,4 +1886,5 @@ export const HINGLISH: Record<string, string> = {
   'Settings, Cards: add your credit and debit cards, pick one when you pay, and see each bill and its due day. Paying a card bill is no longer counted as spending twice. In a group the others still see only Card.': 'Settings, Cards: apne credit aur debit card jodein, payment ke time card chunein, aur har bill aur uski due date dekhein. Card ka bill chukana ab do baar kharch nahi gina jaata. Group mein doosron ko sirf Card dikhta hai.',
   'Choose its line in net worth.': 'Net worth mein iski line chunein.',
   'Give it a category (optional)': 'Ise category dein (optional)',
+  'Guide (SOP): every part, step by step': 'Guide: har hissa, step by step (English mein)',
 };

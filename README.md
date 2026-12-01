@@ -141,19 +141,16 @@ used", from 80% of it, and red once it is over.
 (31 means the last day in a shorter month). From that day the Overview shows a *Recurring* tile with **Log** (adds the
 payment on its scheduled day; edit it afterwards if the amount differed) and **Skip** (nothing is logged this month).
 Only the current month is offered: a month the app was not opened in is not added later. The list syncs to your other
-phones as one more block, merged per item, and a month logged on one phone is never offered again on another. It needs
-one change to the database, once, run in the Supabase SQL Editor *before* the app version that has this feature is used:
+phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
+name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
 
-```sql
-alter table public.plan_blocks drop constraint if exists plan_blocks_block_known;
-alter table public.plan_blocks add constraint plan_blocks_block_known
-  check (block in ('budget', 'due', 'networth', 'due_done', 'categories', 'recurring', 'goals'));
-```
+## The guide (SOP) in the app (version 2.4.0)
+No SQL, no new package. *Settings, About, Guide (SOP)* opens `public/sop.html`: a procedure for every part of the app, and for whoever runs it. It is plain HTML with its own style and a small search (`public/sop.css`, `public/sop.js`), cached with the app, so its words open offline, without signing in, in the app's light or dark. Its address is the app's address and `sop.html`, so it can be sent to anyone.
 
-(The list now ends with `'goals'`, added in version 1.10 for goals; running the current `supabase/schema.sql` again does this and
-everything else in one go, and is safe to repeat.)
-
-(`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
+- **A picture for each step in the app** (228, 3.4 MB in `public/sop/`), with a ring around what to tap; *Hide pictures* leaves the words. They are not downloaded with the app: they load while the guide is open, so they need a connection. Steps outside the app (a phone's browser, the bank, Supabase, GitHub, the code) have none.
+- **Taking them again** when a screen changes: `npm run sop:build`, then `npm run sop:shots` (about seven minutes; `npm run sop:shots -- cards` for one part). It opens an installed Chrome without its window and with a profile of its own, on the stand-in server, with made-up people and amounts (`tests/support/sop/`), and puts each picture under its step. No package is added. A step it cannot follow is listed: the guide or the app has changed.
+- **English only:** Hindi and Hinglish say so on the link.
+- **Kept true by a test** (`tests/app/sop.test.ts`): its words in bold must be texts of the app, its links must lead somewhere, every part of Settings must be in it, and it loads nothing from elsewhere. The steps themselves are checked only by taking the pictures again.
 
 ## Cards and the card bill (version 2.4.0)
 Needs the *Version 2.4* SQL at the end of `supabase/schema.sql` (one private table, and one more block name), run once before this version is put online. No new package. The plan and its decisions: `docs/prd-2.4.md`.
