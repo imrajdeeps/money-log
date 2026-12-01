@@ -1,6 +1,6 @@
 # PRD: Hisaab 2.4 — paying by card, and the card bill
 
-**Status:** fourth draft. An independent check of the third found 25 gaps (overpayments, changing the main card, leaving a group, set-up and sync); all are answered here, and the bill rules were run on 20,000 random cases. Nothing is built. Branch `version/2.4` from `main`. Needs SQL: one new private table, and one more allowed block name.
+**Status:** built as 2.4.0, from the fourth draft. An independent check of the third found 25 gaps (overpayments, changing the main card, leaving a group, set-up and sync); all are answered here, and the bill rules were run on 20,000 random cases. Branch `version/2.4` from `main`. Needs SQL: one new private table, and one more allowed block name.
 
 ## The owner's words
 1. 1 Dec 2026: "when i select the card as the payment method, how does that work ? is it just for record or is that is linked with the credit card, count as the due of the card for that person who paid it; for example if i add a 3000 amount in personal or in the group and paywith the card, in the net worth it should count as the credit card due, of the person who paid the and also ask the bill due of the card; also this should link to the credit card a new default category in the expense".
