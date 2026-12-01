@@ -69,7 +69,8 @@ function serviceWorker(): Plugin {
     generateBundle(_options, bundle) {
       const files = new Set<string>(['./', './index.html']);
       for (const f of Object.keys(bundle)) files.add(`./${f}`);
-      const publicFiles = publicDir ? listFiles(publicDir) : [];
+      // the guide's pictures (3 MB) are not downloaded with the app: they load when somebody opens the guide
+      const publicFiles = publicDir ? listFiles(publicDir).filter((f) => !f.startsWith('sop/')) : [];
       for (const f of publicFiles) files.add(`./${f}`);
       files.delete('./sw.js');
       const list = [...files].sort();

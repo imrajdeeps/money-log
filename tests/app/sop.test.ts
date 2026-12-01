@@ -52,3 +52,13 @@ test('guide: it says how many procedures it has', () => {
   const n = [...html.matchAll(/<article /g)].length;
   assert.ok(html.includes(`: ${n} procedures.`), String(n));
 });
+
+test('guide: every picture is there, belongs to a step, says what it shows, and is not downloaded with the app', () => {
+  const shown = [...html.matchAll(/<img src="\.\/sop\/([^"]+)" width="(\d+)" height="(\d+)" loading="lazy" alt="Screenshot: [^"]{5,}"><\/li>/g)].map((m) => m[1]!);
+  const files = readdirSync(`${ROOT}public/sop`);
+  assert.ok(shown.length > 200, String(shown.length));
+  assert.equal(shown.length, [...html.matchAll(/<img /g)].length);
+  assert.deepEqual([...shown].sort(), files.sort());
+  assert.ok(files.reduce((n, f) => n + statSync(`${ROOT}public/sop/${f}`).size, 0) < 6_000_000);
+  assert.ok(readFileSync(`${ROOT}vite.config.ts`, 'utf8').includes("!f.startsWith('sop/')"));
+});

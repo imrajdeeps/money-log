@@ -28,6 +28,10 @@ h3 { margin: 0 0 8px; font-size: 18px; line-height: 24px; }
 article p { margin: 0 0 8px; }
 ol { margin: 0 0 8px; padding-left: 24px; }
 li { margin: 4px 0; }
+ol > li { margin: 0 0 14px; }
+li img { display: block; width: 100%; max-width: 340px; height: auto; margin: 8px 0 0; border: 1px solid var(--line); border-radius: 12px; background: var(--press); }
+body.words li img { display: none; }
+button { min-height: 44px; margin: 12px 0 0; padding: 0 16px; font: inherit; font-weight: 600; color: var(--brand); background: transparent; border: 1px solid var(--field); border-radius: 12px; cursor: pointer; }
 .rules { margin: 8px 0 0; padding: 10px 14px 10px 30px; background: var(--press); border-radius: 12px; font-size: 15px; list-style: disc; }
 .check { padding: 8px 12px; background: var(--good-bg); border-radius: 12px; }
 .check span { color: var(--good); font-weight: 700; }
