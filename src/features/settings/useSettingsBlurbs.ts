@@ -3,7 +3,11 @@ import { useLastBackup } from '../../data/useLastBackup.ts';
 import { soundsOn } from '../../data/phonePrefs.ts';
 import { activeRecurring, recurringThisMonth } from '../../core/recurring.ts';
 import { clockLabel, shortDate } from '../../core/format.ts';
-import { isoDate } from '../../core/logic.ts';
+import { usableCards } from '../../core/cards.ts';
+import type { Cards } from '../../core/cards.ts';
+import { dueBills } from '../../core/cardView.ts';
+import type { CardView } from '../../core/cardView.ts';
+import { fmtINR, isoDate } from '../../core/logic.ts';
 import { LANGS, getLang, tr } from '../../core/i18n.ts';
 import { SETTINGS_SECTIONS } from './settingsSections.ts';
 import type { SettingsSection } from './settingsSections.ts';
@@ -18,6 +22,15 @@ const THEME_WORDS = { system: 'Match my device', light: 'Light', dark: 'Dark' } 
 function featuresBlurb(on: ReadonlySet<string>): string {
   const off = FEATURES.filter((f) => !on.has(f)).map((f) => tr(FEATURE_NAMES[f]));
   return off.length > 0 ? tr('{0} off', off.join(', ')) : tr('Everything on');
+}
+
+// "3 cards · ₹12,400 to pay" (null before the first card).
+function cardsBlurb(cards: Cards, view: CardView): string | null {
+  const n = usableCards(cards).length;
+  if (n === 0) return null;
+  const due = dueBills(cards, view, '9999-12-31').reduce((sum, b) => sum + b.left, 0);
+  const count = n === 1 ? tr('1 card') : tr('{0} cards', n);
+  return due > 0 ? tr('{0} · {1} to pay', count, fmtINR(due)) : count;
 }
 
 // The line under each part of the Settings list, as on the design: what it is set to now, in a few words.
@@ -36,6 +49,7 @@ export function useSettingsBlurbs(): Record<SettingsSection, string> {
   return {
     ...base,
     account: signedIn ? [s.lastSync ? tr('Synced {0}', clockLabel(s.lastSync)) : '', s.email ?? ''].filter(Boolean).join(' · ') : app.syncEnabled ? tr('Not signed in') : tr('This device only'),
+    cards: cardsBlurb(app.cards, app.cardView) ?? base.cards,
     recurring: set > 0 ? tr('{0} set up · {1} due this month', set, due) : base.recurring,
     backup: lastBackup ? tr('Last backup {0}', shortDate(isoDate(new Date(lastBackup)))) : tr('No backup on this device yet'),
     lock: app.lock ? tr('PIN on') : tr('Off'),

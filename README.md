@@ -155,6 +155,21 @@ everything else in one go, and is safe to repeat.)
 
 (`supabase/schema.sql` already contains it, so a fresh project needs nothing extra.)
 
+## Cards and the card bill (version 2.4.0)
+Needs the *Version 2.4* SQL at the end of `supabase/schema.sql` (one private table, and one more block name), run once before this version is put online. No new package. The plan and its decisions: `docs/prd-2.4.md`.
+
+- **Settings, Cards:** each card's name, credit or debit; a credit card's statement and due day, what is owed today and how much of it is the last bill. No card number. With no card set up nothing changes.
+- **Paying:** *UPI, Credit card, Debit card, Cash, Other*, then which card. In a group the others see only *Card*: which one is kept privately beside the payment (`card_links`, only yours to read), never on it.
+- **A card's page:** each bill to pay and its due day, what is on the next one, *Pay the bill*, *Somebody else paid it*, *The bank says something else* (the printed total against what the app had that day).
+- **A bill is money moved, not spending,** up to what is owed on the card; what is above it counts as spending until you say you paid ahead. One rule for Month, budgets, cash flow, Insights, safe to spend, the totals and net worth (`core/cardView.ts`). Only from a card's set-up on: past months stay as they are.
+- **The bill** is worked out from one ledger per card, walked in order and never re-based (`core/cardLedger.ts`): every device gets the same.
+- **Shared expenses you paid that a friend added** leave your bank until you say how you paid (*I paid with*); a shared repeat has *I pay with* from the first month not logged.
+- **Net worth:** a credit card's figure is its ledger; a debit card takes from its bank. *Due soon* and the bell show bills from 3 days before.
+- **Messages:** *payment received on your credit card* fills in a bill payment; a refund to a card goes back on it.
+- **Update every device of yours first:** a device on 2.3 puts every card payment on one card and shows other figures.
+- **Sync:** cards are a step of their own after everything else, so neither can hold up the other.
+- **Checks:** `npm run check`, `npm test` (the plan's table line by line, 3,000 random cases, sync, forms, messages, notices), the access tests on a local Postgres (and that they notice each rule broken one by one), the built app in a browser on the local mock server.
+
 ## What the Month page leaves out (version 2.3.9)
 No SQL, no new package. An expense a friend added counts in your Month only while its group's *In my month* is on, from the day it counts from, and that is each device's own choice. When it was off, or started later, nothing said so: a logged rent was simply missing.
 
@@ -723,7 +738,7 @@ It records how those APIs are understood to behave; it is not the real service. 
   other's chosen names. They never see your private payments, your plan, or your email address. Recording a payment
   between two people needs no confirmation from the other: this is meant for groups of people who trust each other.
 - Because the key is public and sign-ups are open while you invite people, each account is capped (20,000 payments and
-  2,000 recorded group payments; plan data only under seven known names; at most 10 groups made and 20 people per group),
+  2,000 recorded group payments; 20,000 card rows; plan data only under eight known names; at most 10 groups made and 20 people per group),
   so a stranger's account cannot fill the free database. For stricter control keep sign-ups off except when inviting.
 - Receipt photos: the Storage bucket `receipts` is private, JPEG only, 1 MB per file. A file can be uploaded only into your
   own folder and only for a photo you declared first; you can read your own files and those on shared expenses of groups you

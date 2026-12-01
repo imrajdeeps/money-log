@@ -62,6 +62,7 @@ export const NEWS_STEPS: readonly TourStep[] = [
   { id: 'news-worth-history', needs: 'worth', since: '2.1.0', on: '2026-11-27', go: 'plan', target: 'plan', title: 'New: every net worth update', text: 'Under Net worth, See every update shows the chart and each figure you saved. Change or delete one, with Undo, and a figure that looks like a typo is pointed out.' },
   { id: 'news-group-repeats', since: '2.2.0', on: '2026-11-27', go: 'groups', target: 'groups', title: 'New: rent that repeats in a group', text: 'When you add a shared expense, tick Repeat every month. It comes up in the group on its day, paid by the same person and split the same way, and the people in it log it with one tap. It counts once, whoever taps first.' },
   { id: 'news-worth-accounts', needs: 'worth', since: '2.3.0', on: '2026-11-28', go: 'plan', target: 'plan', title: 'New: net worth from your accounts', text: 'Set up your bank, card and investments once, and the payments you log keep your net worth up to date. A monthly check-in asks only what the app cannot know, and Why it moved shows what you saved.' },
+  { id: 'news-cards', since: '2.4.0', on: '2026-12-01', go: 'settings', target: 'settings', title: 'New: your cards and the card bill', text: 'Settings, Cards: add your credit and debit cards, pick one when you pay, and see each bill and its due day. Paying a card bill is no longer counted as spending twice. In a group the others still see only Card.' },
 ];
 
 /** a is later than b: positive; earlier: negative; same: 0. Versions are "1.13.0" (missing parts count as 0). */

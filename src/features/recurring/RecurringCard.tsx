@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { CategorySelect } from '../../ui/CategorySelect.tsx';
-import { METHODS, fmtINR, isoDate, parseAmount, shiftMonth } from '../../core/logic.ts';
+import { cardOf, isBillCategory, recurCard, usableCards } from '../../core/cards.ts';
+import { METHODS, fmtINR, isoDate, newId, parseAmount, shiftMonth } from '../../core/logic.ts';
 import type { Method } from '../../core/logic.ts';
 import { activeRecurring, scheduledDate, standOf } from '../../core/recurring.ts';
 import type { RecurItem } from '../../core/recurring.ts';
@@ -12,8 +13,11 @@ import { monthLabel, ordinal, shortDate } from '../../core/format.ts';
 
 export const describeRecurring = (it: RecurItem) => [fmtINR(it.a), tr('on the {0}', ordinal(it.d)), it.m, it.n].filter(Boolean).join(' · ');
 
-interface Draft { id: string | null; category: string; amount: string; day: string; method: Method | ''; note: string }
-const EMPTY: Draft = { id: null, category: '', amount: '', day: '1', method: '', note: '' };
+// pay: a way of paying, or card:<id>
+interface Draft { id: string | null; category: string; amount: string; day: string; pay: string; note: string }
+const EMPTY: Draft = { id: null, category: '', amount: '', day: '1', pay: '', note: '' };
+const methodOf = (pay: string): Method | null => (pay.startsWith('card:') ? 'Card' : pay === '' ? null : pay as Method);
+const cardIn = (pay: string): string | null => (pay.startsWith('card:') ? pay.slice(5) : null);
 
 // Settings: the payments that repeat every month. Set one here; the Overview then offers it for one-tap logging.
 export function RecurringCard() {
@@ -25,8 +29,9 @@ export function RecurringCard() {
   const today = isoDate();
   const set = (patch: Partial<Draft>) => { setDraft((d) => (d ? { ...d, ...patch } : d)); setError(''); };
 
+  const payOf = (it: RecurItem): string => { const c = it.m === 'Card' ? recurCard(app.cards, it.id) : null; return c ? `card:${c.id}` : it.m ?? ''; };
   function edit(it: RecurItem) {
-    setDraft({ id: it.id, category: it.c, amount: String(it.a), day: String(it.d), method: it.m ?? '', note: it.n });
+    setDraft({ id: it.id, category: it.c, amount: String(it.a), day: String(it.d), pay: payOf(it), note: it.n });
     setError(''); setRemoving(null);
   }
 
@@ -35,9 +40,13 @@ export function RecurringCard() {
     if (!draft) return;
     const amount = parseAmount(draft.amount);
     if (amount === null) { setError(draft.amount.trim() === '' ? tr('Enter an amount.') : tr('Amount must be a positive number with at most 2 decimals.')); return; }
-    const input = { category: draft.category, amount, day: Number(draft.day), method: draft.method === '' ? null : draft.method, note: draft.note };
-    const problem = draft.id ? await app.editRecurring(draft.id, input) : await app.addRecurring(input);
+    const input = { category: draft.category, amount, day: Number(draft.day), method: methodOf(draft.pay), note: draft.note };
+    const chosen = cardOf(app.cards, cardIn(draft.pay));
+    if (chosen?.y === 'c' && isBillCategory(app.cards, draft.category)) { setError(tr('A card bill cannot be paid from a credit card. Choose UPI, a debit card, cash or other.')); return; }
+    const id = draft.id ?? newId();
+    const problem = draft.id ? await app.editRecurring(id, input) : await app.addRecurring(input, undefined, id);
     if (problem) { setError(problem); return; }
+    await app.cardActions.setRecurCard(id, cardIn(draft.pay));
     app.toast(draft.id ? tr('Recurring payment saved') : tr('Recurring payment added'));
     setDraft(null);
   }
@@ -94,9 +103,10 @@ export function RecurringCard() {
             </label>
           </div>
           <label className={ui.fieldBare}><span>{tr('Method (optional)')}</span>
-            <select value={draft.method} onChange={(e) => set({ method: e.target.value as Method | '' })}>
+            <select value={draft.pay} onChange={(e) => set({ pay: e.target.value })}>
               <option value="">{tr('Not set')}</option>
               {METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+              {[...usableCards(app.cards), ...[cardOf(app.cards, cardIn(draft.pay))].filter((c) => c !== null && c.off !== null)].map((c) => c && <option key={c.id} value={`card:${c.id}`}>{c.n}</option>)}
             </select>
           </label>
           <label className={ui.fieldBare}><span>{tr('Note (optional)')}</span><input value={draft.note} maxLength={200} onChange={(e) => set({ note: e.target.value })} /></label>

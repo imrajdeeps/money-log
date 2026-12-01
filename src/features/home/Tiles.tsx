@@ -1,3 +1,4 @@
+import type { DueBill } from '../../core/cardView.ts';
 import { useApp } from '../../data/context.tsx';
 import { BentoCard, BentoEmpty } from '../../ui/Bento.tsx';
 import { BudgetLine } from '../../ui/BudgetLine.tsx';
@@ -90,7 +91,27 @@ function dueNumber(due: NonNullable<ReturnType<typeof dueOverview>>): { text: st
   return { text: tr('{0} open', due.open), late: false };
 }
 
-export function DueTile({ due, open }: Readonly<{ due: ReturnType<typeof dueOverview>; open: Open }>) {
+// Card bills first (2.4), then the due list. With Plan off, or nothing on the list, the bills alone.
+function BillsTile({ bills, openCard }: Readonly<{ bills: readonly DueBill[]; openCard: (id?: string) => void }>) {
+  const late = bills.filter((b) => b.overdue).length;
+  return (
+    <BentoCard title={tr('Due soon')} span={4} half pad="tight" onOpen={() => openCard(bills.length === 1 ? bills[0]!.card.id : undefined)} openLabel={tr('Open your cards')}>
+      <p className={`${hs.statNum} ${late > 0 ? 'text-bad' : ''}`}>{fmtINR(bills.reduce((n, b) => n + b.left, 0))}</p>
+      <BillLines bills={bills} />
+    </BentoCard>
+  );
+}
+
+function BillLines({ bills }: Readonly<{ bills: readonly DueBill[] }>) {
+  return bills.map((b) => (
+    <p key={b.card.id + b.statement} className={hs.noteInk}>
+      {tr('{0} bill', b.card.n)} {fmtINR(b.left)}{' · '}<span className={b.overdue ? 'text-bad font-semibold' : 'text-muted'}>{shortDate(b.due)}</span>
+    </p>
+  ));
+}
+
+export function DueTile({ due, bills, open, openCard }: Readonly<{ due: ReturnType<typeof dueOverview>; bills: readonly DueBill[]; open: Open; openCard: (id?: string) => void }>) {
+  if (bills.length > 0 && !due) return <BillsTile bills={bills} openCard={openCard} />;
   if (!due) {
     return (
       <BentoCard title={tr('Due soon')} span={4} half pad="tight">
@@ -102,6 +123,7 @@ export function DueTile({ due, open }: Readonly<{ due: ReturnType<typeof dueOver
   return (
     <BentoCard title={tr('Due soon')} span={4} half pad="tight" onOpen={() => open('plan')} openLabel={tr('Open the due list')}>
       <p className={`${hs.statNum} ${n.late ? 'text-bad' : ''}`}>{n.text}</p>
+      <BillLines bills={bills} />
       {due.next.map((v) => (
         <p key={v.k} className={hs.noteInk}>
           {v.title}{' · '}

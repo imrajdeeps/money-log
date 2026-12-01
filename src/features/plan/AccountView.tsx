@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useApp } from '../../data/context.tsx';
 import { aheadText, recordedAhead, NO_SETTINGS, settingsOf } from '../../core/accounts.ts';
 import type { AccountSettings } from '../../core/accounts.ts';
@@ -119,6 +120,20 @@ function ConfirmBalance({ item, expected, view, onDone }: Readonly<{ item: Worth
   );
 }
 
+// A card set up in Settings: its figure comes from its ledger, so its page is the place to look.
+function CardLine({ item, owed, cardId, onDone, onEditItem }: Readonly<{ item: WorthItem; owed: number; cardId: string; onDone: () => void; onEditItem: () => void }>) {
+  return (
+    <section className="flex flex-col gap-3 bg-card border border-line rounded-card p-4" aria-label={item.n}>
+      <div className="flex flex-col gap-0.5"><h3 className="m-0 text-[20px] font-bold">{item.n}</h3><span className="text-[13px] text-muted">{classLabel(item.s, item.c)}</span></div>
+      <span className="text-[32px] leading-[38px] font-extrabold tabular-nums">{owed < 0 ? `− ${fmtINR(-owed)}` : fmtINR(owed)}</span>
+      <p className="m-0 text-[14px] leading-5 text-muted">{tr('Worked out from what you paid with the card and its bills.')}</p>
+      <Link to="/settings/$part" params={{ part: 'cards' }} search={{ card: cardId }} className={ui.btn()}>{tr('Open the card')}</Link>
+      <button type="button" className={ui.btn('ghost')} onClick={onEditItem}>{tr('Rename it, or remove it')}</button>
+      <button type="button" className={ui.btn('ghost')} onClick={onDone}>{tr('Close')}</button>
+    </section>
+  );
+}
+
 // onEditItem: the item's own form (its name, its kind, or removing it).
 export function AccountView({ item, view, editing: startEditing = false, onDone, onEditItem }: Readonly<{ item: WorthItem; view: WorthView; editing?: boolean; onDone: () => void; onEditItem: () => void }>) {
   const app = useApp();
@@ -127,6 +142,7 @@ export function AccountView({ item, view, editing: startEditing = false, onDone,
   const [editing, setEditing] = useState(startEditing || !s);
   const [confirming, setConfirming] = useState(false);
   const names = new Map(Object.values(app.goals).filter((g): g is WorthItem => g.k === 'w').map((g) => [g.id, g.n]));
+  if (w?.card) return <CardLine item={item} owed={w.value} cardId={w.card} onDone={onDone} onEditItem={onEditItem} />;
   const saveSettings = async (next: AccountSettings | null) => {
     await app.setAccount(item.id, next, view.auto);
     app.toast(next ? tr('{0} is worked out from your payments now', item.n) : tr('{0} is kept by hand now', item.n));

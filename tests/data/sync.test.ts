@@ -4,6 +4,11 @@ import { startMock, API_KEY } from '../support/mock-supabase.ts';
 import type { Mock } from '../support/mock-supabase.ts';
 import { createSync, SyncError } from '../../src/data/sync.ts';
 import { memoryStore } from '../../src/data/store.ts';
+import { makeBackup, parseBackup } from '../../src/data/backup.ts';
+import type { CardsBlock } from '../../src/data/sync.ts';
+import { addCard, allCards, sameCards } from '../../src/core/cards.ts';
+import { restoreLinks, setLink } from '../../src/core/cardLinks.ts';
+import type { CardLinks } from '../../src/core/cardLinks.ts';
 import { makeEntry, editEntry, softDelete } from '../../src/core/logic.ts';
 import type { Entry, Plan } from '../../src/core/logic.ts';
 
@@ -1698,4 +1703,119 @@ test('2.2: before the SQL is run there are no repeats, and the rest of the sync 
   await a.sync.sync();
   assert.equal(a.sync.getState().mode, 'idle', a.sync.getState().error ?? '');
   assert.deepEqual(await a.store.getMeta<GroupRepeat[]>('groupRepeats'), []);
+});
+
+// ---------------------------------------------------------------- cards (2.4)
+const CARD = '44444444-4444-4444-8444-444444444444';
+const cardsBlock = async (d: ReturnType<typeof device>, name = 'HDFC', now = iso()) => {
+  const cur = (await d.store.getMeta<CardsBlock>('cards'))?.items ?? {};
+  const r = addCard(cur, { name, kind: 'c', statementDay: 25, dueDay: 15, owed: 0, bill: 0, billToday: false, logged: true, account: null, cats: [], main: false }, '2026-11-01', now, name === 'HDFC' ? CARD : undefined);
+  assert.ok(r.ok);
+  await d.store.setMeta('cards', { items: r.cards, dirty: 1 });
+};
+const links = async (d: ReturnType<typeof device>) => (await d.store.getMeta<CardLinks>('cardLinks')) ?? {};
+const resetCards = () => { reset(); mock.state.cardLinks.clear(); mock.state.cardsMissing = false; };
+
+test('cards: the cards and what is kept beside payments reach the other device, and two devices merge', async () => {
+  resetCards();
+  const a = device();
+  const b = device();
+  await a.signIn();
+  await b.signIn();
+  await cardsBlock(a);
+  const e = entry({ method: 'Card' });
+  await a.store.putEntries([e]);
+  await a.store.setMeta('cardLinks', setLink({}, e.id, { card: CARD }, iso()));
+  await a.sync.refreshPending();
+  assert.equal(a.sync.getState().pending, 3);
+  await a.sync.sync();
+  assert.deepEqual([a.sync.getState().mode, a.sync.getState().pending], ['idle', 0]);
+  await cardsBlock(b, 'ICICI');
+  await b.sync.sync();
+  await a.sync.sync();
+  for (const d of [a, b]) assert.deepEqual(allCards((await d.store.getMeta<CardsBlock>('cards'))!.items).map((c) => c.n).sort(), ['HDFC', 'ICICI']);
+  assert.equal((await links(b))[e.id]!.card, CARD);
+  assert.equal((await links(b))[e.id]!.dirty, 0);
+  await b.store.setMeta('cardLinks', setLink(await links(b), e.id, { card: null, how: 'UPI' }, iso(5000)));
+  await b.sync.sync();
+  await a.sync.sync();
+  assert.deepEqual([(await links(a))[e.id]!.card, (await links(a))[e.id]!.how], [null, 'UPI']);
+});
+
+test('cards: before the 2.4 SQL is run, payments go up as before and the cards wait on the device', async () => {
+  resetCards();
+  mock.state.cardsMissing = true;
+  const d = device();
+  await d.signIn();
+  await d.sync.sync();
+  assert.equal(d.sync.getState().mode, 'idle'); // nothing about cards: no error
+  await cardsBlock(d);
+  const e = entry({ method: 'Card' });
+  await d.store.putEntries([e]);
+  await d.store.setMeta('cardLinks', setLink({}, e.id, { card: CARD }, iso()));
+  await d.sync.sync();
+  assert.equal(mock.state.entries.size, 1);
+  assert.deepEqual([d.sync.getState().mode, d.sync.getState().pending], ['error', 2]);
+  assert.ok(d.sync.getState().lastSync);
+  mock.state.cardsMissing = false;
+  await d.sync.sync();
+  assert.deepEqual([d.sync.getState().mode, d.sync.getState().pending, mock.state.cardLinks.size], ['idle', 0, 1]);
+});
+
+test('cards: a refused payment does not hold up the cards, and a refused card row does not hold up the others', async () => {
+  resetCards();
+  const d = device();
+  await d.signIn();
+  await d.sync.sync();
+  await cardsBlock(d);
+  const good = entry({ method: 'Card' });
+  await d.store.putEntries([good, { ...entry(), method: 'Cheque' as never }]);
+  await d.store.setMeta('cardLinks', setLink(setLink({}, good.id, { card: CARD }, iso()), entry().id, { how: 'Cheque' as never }, iso()));
+  await d.sync.sync();
+  assert.equal(d.sync.getState().mode, 'error');
+  assert.equal(mock.state.cardLinks.size, 1);
+  assert.ok([...mock.state.plans.values()].some((p: { block: string }) => p.block === 'cards'));
+});
+
+test('cards: a backup restored into another account takes its card rows along under the new ids', async () => {
+  resetCards();
+  const d = device('other@example.com');
+  await d.signIn();
+  const OLD = '99999999-9999-4999-8999-999999999999';
+  const FRIEND = '88888888-8888-4888-8888-888888888888';
+  const GROUP = '77777777-7777-4777-8777-777777777777';
+  const mine = { ...entry({ method: 'Card' }), owner_id: OLD };
+  const theirs = { ...entry({ method: 'Card' }), owner_id: OLD, group_id: GROUP, paid_by: FRIEND, shares: { [OLD]: 50, [FRIEND]: 50 } };
+  await d.store.putEntries([mine, theirs]);
+  await d.store.setMeta('cardLinks', setLink({}, mine.id, { card: CARD }, iso()));
+  await d.sync.sync();
+  const now = await d.store.allEntries();
+  const paid = now.find((e) => e.method === 'Card')!;
+  assert.equal(now.filter((e) => e.method === 'Card').length, 1); // what a friend paid is not this account's card
+  assert.notEqual(paid.id, mine.id);
+  assert.deepEqual(Object.keys(await links(d)), [paid.id]);
+  assert.equal([...mock.state.cardLinks.values()][0].id, paid.id);
+});
+
+test('cards: erasing the device leaves nothing of them', async () => {
+  resetCards();
+  const d = device();
+  await d.signIn();
+  await cardsBlock(d);
+  await d.store.setMeta('cardLinks', setLink({}, entry().id, { card: CARD }, iso()));
+  await d.sync.eraseAll();
+  assert.deepEqual([await d.store.getMeta('cards'), await d.store.getMeta('cardLinks'), await d.store.getMeta('cardLinkCursor')], [undefined, undefined, undefined]);
+});
+
+test('backup: the cards and their rows go in and come back, and an older backup has none', () => {
+  const r = addCard({}, { name: 'HDFC', kind: 'c', statementDay: 25, dueDay: 15, owed: 5, bill: 0, billToday: false, logged: true, account: null, cats: [], main: false }, '2026-11-01', iso(), CARD);
+  assert.ok(r.ok);
+  const e = entry({ method: 'Card' });
+  const kept = setLink({}, e.id, { card: CARD }, iso());
+  const back = parseBackup(JSON.stringify(makeBackup([e], iso(), { cards: r.cards, cardLinks: kept })));
+  assert.ok(back.ok);
+  assert.ok(sameCards(back.cards, r.cards));
+  assert.equal(restoreLinks({}, back.cardLinks)[e.id]!.dirty, 1);
+  const old = parseBackup(JSON.stringify(makeBackup([e], iso())));
+  assert.ok(old.ok && Object.keys(old.cards).length === 0 && Object.keys(old.cardLinks).length === 0);
 });

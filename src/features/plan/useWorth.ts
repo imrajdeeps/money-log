@@ -24,7 +24,7 @@ export function useWorth(): WorthView {
   const workedOut = useMemo(() => isWorkedOut(app.goals), [app.goals]);
   const auto = useAutoLines(workedOut);
   const entries = useMemo(() => accountEntries(app.entries, app.groupEntries, app.me), [app.entries, app.groupEntries, app.me]);
-  const worked = useMemo(() => (workedOut ? workAccounts(app.goals, entries, app.me, today, cashMoves(app.settlements, app.goals, app.me)) : {}), [workedOut, app.goals, entries, app.settlements, app.me, today]);
+  const worked = useMemo(() => (workedOut ? workAccounts(app.goals, entries, app.me, today, cashMoves(app.settlements, app.goals, app.me), { cards: app.cards, view: app.cardView }) : {}), [app.cards, app.cardView, workedOut, app.goals, entries, app.settlements, app.me, today]);
   const summary = useMemo(() => worthSummary(app.goals, today, auto, worked), [app.goals, today, auto, worked]);
   return { today, workedOut, auto, entries, worked, summary };
 }

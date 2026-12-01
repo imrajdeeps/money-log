@@ -16,7 +16,7 @@ import { tr } from '../../core/i18n.ts';
 export function useWhy(view: WorthView): Why {
   const app = useApp();
   const from = dayBeforeMonth(view.today);
-  return useMemo(() => whyItMoved(app.goals, view.entries, app.me, view.summary.net, from, view.today), [app.goals, view.entries, app.me, view.summary.net, from, view.today]);
+  return useMemo(() => whyItMoved(app.goals, view.entries, app.me, view.summary.net, from, view.today, { cards: app.cards, view: app.cardView }), [app.cards, app.cardView, app.goals, view.entries, app.me, view.summary.net, from, view.today]);
 }
 
 export function WhyRows({ w }: Readonly<{ w: Why }>) {

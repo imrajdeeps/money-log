@@ -841,14 +841,14 @@ begin
     raise exception 'FAIL an unknown plan block name was accepted'; end if;
   raise notice 'PASS a stranger cannot learn who is in a group, nor store unknown blocks';
 
-  -- the seven known plan blocks, the categories, recurring and goals blocks among them: accepted for the owner, bounded in size, private
+  -- the eight known plan blocks, the categories, recurring, goals and cards blocks among them: accepted for the owner, bounded in size, private
   perform pg_temp.act_as(c);
   insert into public.plan_blocks (owner_id, block, payload)
-    select c::uuid, pbn, '{"v":1,"items":{}}' from unnest(array['budget', 'due', 'networth', 'due_done', 'categories', 'recurring', 'goals']) as plan_block_names(pbn);
+    select c::uuid, pbn, '{"v":1,"items":{}}' from unnest(array['budget', 'due', 'networth', 'due_done', 'categories', 'recurring', 'goals', 'cards']) as plan_block_names(pbn);
   update public.plan_blocks set payload = '{"v":1,"items":{"gym":{"n":"Gym","g":"Spending","b":0,"x":0,"t":"2026-11-10T10:00:00Z"}}}' where block = 'categories';
   if (select payload->'items'->'gym'->>'n' from public.plan_blocks where block = 'categories') is distinct from 'Gym' then
     raise exception 'FAIL the owner could not change the categories block'; end if;
-  if pg_temp.n('select 1 from public.plan_blocks') <> 7 then raise exception 'FAIL an account should hold exactly the seven known blocks'; end if;
+  if pg_temp.n('select 1 from public.plan_blocks') <> 8 then raise exception 'FAIL an account should hold exactly the eight known blocks'; end if;
   if not pg_temp.fails(format($q$update public.plan_blocks set payload = jsonb_build_object('pad', repeat('x', 300000)) where owner_id = %L and block = 'categories'$q$, c)) then
     raise exception 'FAIL an oversized categories block was accepted'; end if;
   perform pg_temp.act_as(a);
@@ -2011,6 +2011,92 @@ begin
   if not pg_temp.fails(format($q$select public.skip_group_repeat(%L, %L)$q$, rp2, nxt)) then raise exception 'FAIL a token without a user id skipped a repeat'; end if;
   reset role;
   raise notice 'PASS repeats in a group: the people in it set up, log, skip, change and stop it; a month counts once; the expense link is fixed; members read, nobody writes the table';
+
+end $$;
+
+-- ---------------------------------------------------------------------------------
+-- version 2.4: which card a payment is on (card_links): each account reads and writes only its own rows
+-- ---------------------------------------------------------------------------------
+do $$
+declare
+  a text := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  b text := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  pay uuid := gen_random_uuid(); -- a payment both accounts keep something about
+  card_a uuid := gen_random_uuid();
+  stamp timestamptz;
+begin
+  reset role;
+  -- structure
+  if (select count(*) from pg_policies where schemaname = 'public' and tablename = 'card_links') <> 3 then raise exception 'FAIL card_links should have exactly three policies'; end if;
+  if exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'card_links' and (roles <> '{authenticated}' or cmd not in ('SELECT', 'INSERT', 'UPDATE')
+       or coalesce(qual, with_check) not like '%owner_id = ( SELECT auth.uid()%')) then raise exception 'FAIL a card_links policy is not for the owner alone'; end if;
+  if not (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.card_links'::regclass) then raise exception 'FAIL row level security is not on and forced for card_links'; end if;
+  if has_table_privilege('anon', 'public.card_links', 'select, insert, update, delete') or has_table_privilege('authenticated', 'public.card_links', 'delete')
+     or has_table_privilege('authenticated', 'public.card_links', 'truncate') then raise exception 'FAIL card_links has a grant it should not have'; end if;
+  if (select count(*) from pg_trigger where tgrelid = 'public.card_links'::regclass and not tgisinternal and tgenabled = 'O') <> 3 then raise exception 'FAIL card_links should have its three triggers'; end if;
+  if exists (select 1 from pg_constraint where conrelid = 'public.card_links'::regclass and contype = 'f' and confrelid <> 'auth.users'::regclass) then
+    raise exception 'FAIL card_links must not point at other tables'; end if;
+  if has_function_privilege('authenticated', 'public.enforce_card_links_cap()', 'execute') then raise exception 'FAIL the cap function can be called'; end if;
+
+  -- the owner writes and reads their own
+  perform pg_temp.act_as(a);
+  insert into public.card_links (id, how, card, amount, day, updated_at) values (pay, 'Card', card_a, 1200.50, '2026-12-05', '2026-12-05T10:00:00Z');
+  if pg_temp.n('select 1 from public.card_links') <> 1 then raise exception 'FAIL the owner cannot read their card row'; end if;
+  if (select owner_id from public.card_links) <> a::uuid then raise exception 'FAIL a card row has the wrong owner'; end if;
+  select synced_at into stamp from public.card_links;
+  if stamp < now() - interval '1 minute' then raise exception 'FAIL synced_at is not the server''s'; end if;
+
+  -- another account: sees nothing, can change nothing, and can keep its own row for the very same payment
+  perform pg_temp.act_as(b);
+  if pg_temp.n('select 1 from public.card_links') <> 0 then raise exception 'FAIL another account can read a card row'; end if;
+  update public.card_links set card = gen_random_uuid();
+  if not pg_temp.fails('delete from public.card_links') then raise exception 'FAIL a card row could be deleted'; end if;
+  if not pg_temp.fails(format($q$insert into public.card_links (owner_id, id) values (%L, gen_random_uuid())$q$, a)) then raise exception 'FAIL a card row was written for another account'; end if;
+  if not pg_temp.fails(format($q$insert into public.card_links (owner_id, id, card) values (%L, %L, gen_random_uuid()) on conflict (owner_id, id) do update set card = excluded.card$q$, a, pay)) then
+    raise exception 'FAIL an upsert wrote over another account''s card row'; end if;
+  insert into public.card_links (id, how, updated_at) values (pay, 'UPI', '2026-12-05T11:00:00Z');
+  if pg_temp.n('select 1 from public.card_links') <> 1 then raise exception 'FAIL an account cannot keep its own row for a payment another account has one for'; end if;
+  if not pg_temp.fails(format($q$update public.card_links set owner_id = %L$q$, a)) then raise exception 'FAIL a card row was given away'; end if;
+
+  perform pg_temp.act_as(a);
+  if (select card from public.card_links) <> card_a then raise exception 'FAIL another account changed a card row'; end if;
+  -- the latest edit wins; an equal one may be sent again; an upsert works as the app sends it
+  update public.card_links set how = 'Cash', updated_at = '2026-12-05T09:00:00Z';
+  if (select how from public.card_links) <> 'Card' then raise exception 'FAIL an older edit overwrote a newer card row'; end if;
+  insert into public.card_links (owner_id, id, how, card, to_card, bill, ahead, amount, day, updated_at)
+    values (a::uuid, pay, null, null, card_a, '2026-12-25', true, null, null, '2026-12-06T10:00:00Z')
+    on conflict (owner_id, id) do update set how = excluded.how, card = excluded.card, to_card = excluded.to_card, bill = excluded.bill, ahead = excluded.ahead, amount = excluded.amount, day = excluded.day, updated_at = excluded.updated_at;
+  if (select how is not null or card is not null or to_card <> card_a or bill <> '2026-12-25' or not ahead or amount is not null or day is not null from public.card_links) then
+    raise exception 'FAIL an upsert did not store the newer card row'; end if;
+  -- what is kept is bounded and well formed
+  if not pg_temp.fails($q$insert into public.card_links (id, how) values (gen_random_uuid(), 'Cheque')$q$) then raise exception 'FAIL an unknown way of paying was accepted'; end if;
+  if not pg_temp.fails($q$insert into public.card_links (id, amount, day) values (gen_random_uuid(), -1, '2026-12-05')$q$) then raise exception 'FAIL an amount below zero was accepted'; end if;
+  if not pg_temp.fails($q$insert into public.card_links (id, amount) values (gen_random_uuid(), 5)$q$) then raise exception 'FAIL an amount without its day was accepted'; end if;
+  if not pg_temp.fails($q$insert into public.card_links (id, bill) values (gen_random_uuid(), '1999-12-31')$q$) then raise exception 'FAIL a day before the year 2000 was accepted'; end if;
+
+  -- the cap: 20,000 rows, then no new ones; the rows there can still be changed
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  alter table public.card_links disable trigger card_links_cap;
+  insert into public.card_links (owner_id, id) select a::uuid, gen_random_uuid() from generate_series(1, 19999);
+  alter table public.card_links enable trigger card_links_cap;
+  perform pg_temp.act_as(a);
+  if pg_temp.code('insert into public.card_links (id) values (gen_random_uuid())') <> '53400' then raise exception 'FAIL an account got more than 20,000 card rows'; end if;
+  insert into public.card_links (id, how, updated_at) values (pay, 'Other', '2026-12-07T10:00:00Z') on conflict (owner_id, id) do update set how = excluded.how, updated_at = excluded.updated_at;
+  if (select how from public.card_links where id = pay) is distinct from 'Other' then raise exception 'FAIL a full account could not change a card row'; end if;
+  perform pg_temp.act_as(b);
+  insert into public.card_links (id) values (gen_random_uuid()); -- one account's rows do not count for another
+
+  -- anonymous visitors and tokens without a user get nothing
+  perform pg_temp.act_as(null);
+  if not pg_temp.fails('select 1 from public.card_links') then raise exception 'FAIL anon could read card_links'; end if;
+  if not pg_temp.fails('insert into public.card_links (id) values (gen_random_uuid())') then raise exception 'FAIL anon could write card_links'; end if;
+  perform set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+  set local role authenticated;
+  if pg_temp.n('select 1 from public.card_links') <> 0 then raise exception 'FAIL a token without a user id can read card rows'; end if;
+  if not pg_temp.fails('insert into public.card_links (id) values (gen_random_uuid())') then raise exception 'FAIL a token without a user id wrote a card row'; end if;
+  reset role;
+  raise notice 'PASS card rows: each account reads and writes only its own; the latest edit wins; capped; no deletes; nothing points at the payment';
 
   raise notice 'ALL ACCESS TESTS PASSED';
 end $$;

@@ -29,6 +29,7 @@ export function readBatch(
   text: string, todayIso: string,
   entries: Parameters<typeof suggestCategory>[1] & Parameters<typeof alreadyAdded>[0],
   categories: Parameters<typeof suggestCategory>[2],
+  billCategory: string | null = null, // 2.4: the category of a card's bill, when a credit card is set up
 ): BatchRow[] {
   const seen = new Set<string>();
   return splitMessages(text).map((t, i) => {
@@ -37,6 +38,7 @@ export function readBatch(
     const p = r.payment;
     const dupe = (p.ref !== null && seen.has(p.ref)) || alreadyAdded(entries, p.ref);
     if (p.ref !== null) seen.add(p.ref);
+    if (p.card === 'bill' && billCategory) return { key: String(i), text: t, payment: { ...p, kind: 'out', method: 'UPI' }, problem: null, category: billCategory, duplicate: dupe, note: noteFor(p) };
     const category = p.kind === 'in' ? p.incomeCategory : suggestCategory(p.merchant, entries, categories);
     return { key: String(i), text: t, payment: p, problem: null, category, duplicate: dupe, note: noteFor(p) };
   });

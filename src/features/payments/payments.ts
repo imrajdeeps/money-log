@@ -34,14 +34,14 @@ const inGroup = (e: Entry, g: string): boolean => (g === '' ? true : g === 'priv
 
 /** The list cut into days for the design's day headings: each day with its rows and what went out that day. Only for an order by date. */
 export interface PaymentDay { date: string; rows: Entry[]; out: number }
-export function paymentDays(rows: readonly Entry[], me: string | null): PaymentDay[] {
+export function paymentDays(rows: readonly Entry[], me: string | null, spending: (rows: Entry[]) => Entry[] = (r) => r): PaymentDay[] {
   const days: PaymentDay[] = [];
   for (const e of rows) {
     const last = days.at(-1);
     if (last && last.date === e.entry_date) last.rows.push(e);
     else days.push({ date: e.entry_date, rows: [e], out: 0 });
   }
-  for (const d of days) d.out = totalShare(d.rows, me);
+  for (const d of days) d.out = totalShare(spending(d.rows), me);
   return days;
 }
 

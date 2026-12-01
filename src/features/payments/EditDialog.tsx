@@ -3,14 +3,17 @@ import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { moveNote } from '../../core/groupRepeats.ts';
 import { activeMembers, computeShares } from '../../core/groups.ts';
-import { METHODS, fmtINR, isoDate, parseAmount } from '../../core/logic.ts';
-import type { Entry, EntryKind, Method, NewEntryInput } from '../../core/logic.ts';
+import { fmtINR, isoDate, parseAmount } from '../../core/logic.ts';
+import type { Entry, EntryKind, NewEntryInput } from '../../core/logic.ts';
 import { dayProblem, latestDay } from './formChecks.ts';
 import { KindCategory } from './KindCategory.tsx';
 import { KindSwitch } from './KindSwitch.tsx';
 import { HistoryList } from './HistoryList.tsx';
 import { PhotoStrip } from './PhotoStrip.tsx';
-import { MethodChips } from './MethodChips.tsx';
+import { BillTo, PayChips } from './PayChips.tsx';
+import { PaidWith } from './PaidWith.tsx';
+import { billDefault, isBill, linkFor, payProblem, rememberCard } from './payChoice.ts';
+import type { PayChoice, PaySave } from './payChoice.ts';
 import { SplitEditor, splitFromEntry } from './SplitEditor.tsx';
 import type { SplitState } from './SplitEditor.tsx';
 import { Icon } from '../../ui/Icon.tsx';
@@ -31,7 +34,9 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
   const [amount, setAmount] = useState(String(entry.amount));
   const [category, setCategory] = useState(entry.category);
   const [kind, setKind] = useState<EntryKind>(entry.kind ?? 'out');
-  const [method, setMethod] = useState<Method | null>(entry.method);
+  const link = app.cardView.link(entry.id);
+  const [pay, setPay] = useState<PayChoice>({ method: entry.method, card: entry.method === 'Card' ? link?.card ?? null : null });
+  const [billTo, setBillTo] = useState<string | null>(link?.to_card ?? app.cardView.billTo.get(entry.id)?.id ?? null); // the card it pays today stays the one
   const [note, setNote] = useState(entry.note);
   const [date, setDate] = useState(entry.entry_date);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -52,6 +57,10 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     if (d && !d.open) d.showModal();
   }, []);
 
+  // logged from a repeat with no way of paying on it: how it was paid is the person's own, and nobody else's
+  const privately = entry.repeat_id !== undefined && entry.method === null && split.paidBy === app.me && app.cardView.any;
+  const iPay = !shared || split.paidBy === app.me;
+  const paySave: PaySave = { choice: pay, kind, category, date, private: !shared && entry.share_of === null, mine: iPay, billTo };
   const moved = moveNote(entry, app.groupRepeats.find((r) => r.id === entry.repeat_id), date, app.groupEntries, isoDate()); // its date moved away from the month a repeat logged it for
   const close = () => ref.current?.close();
 
@@ -69,7 +78,9 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     if (!category) return setError(tr('Pick a category.'));
     const badDay = dayProblem(date, isoDate());
     if (badDay) return setError(badDay);
-    const changes: Partial<NewEntryInput> = { category, method, note: note.trim(), date, kind };
+    const badPay = payProblem(app.cards, paySave);
+    if (badPay) return setError(badPay);
+    const changes: Partial<NewEntryInput> = { category, method: pay.method, note: note.trim(), date, kind };
     if (!shared) changes.amount = amt;
     else if (!frozen) {
       const r = computeShares(split.mode, amt, people.map((m) => m.user_id), new Set(split.included), split.values);
@@ -79,9 +90,11 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
       changes.group = { group_id: entry.group_id!, paid_by: split.paidBy, shares: r.shares };
     }
     const before = entry; // as it was when this dialog opened: what Undo goes back to
-    await app.updateEntry(entry.id, changes);
+    const linkBefore = link ?? null;
+    await app.updateEntry(entry.id, changes, privately ? undefined : linkFor(app.cards, paySave, link, app.cardView.billTo.get(entry.id)?.id));
+    rememberCard(app.cards, pay);
     // Undo is for the person's own payments: a shared expense is also other people's, and the group has rules about changing it afterwards
-    app.toast(updatedText(kind, amt, category), shared ? undefined : { label: tr('Undo'), run: async () => { await app.undoEntry(before); app.toast(tr('Back as it was.')); } });
+    app.toast(updatedText(kind, amt, category), shared ? undefined : { label: tr('Undo'), run: async () => { await app.undoEntry(before, linkBefore); app.toast(tr('Back as it was.')); } });
     close();
   }
 
@@ -131,7 +144,8 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
           <span>{tr('Note')}</span>
           <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
         </label>
-        <MethodChips value={method} onChange={setMethod} options={METHODS} bare />
+        {privately ? <PaidWith entry={entry} /> : <PayChips value={pay} onChange={(v) => { setPay(v); setError(''); }} income={kind === 'in'} plain={!iPay} />}
+        {isBill(app.cards, paySave) && <BillTo value={billTo ?? billDefault(app.cards, category, date)} onChange={setBillTo} />}
         {kind === 'out' && <PhotoStrip entryId={entry.id} canEdit={!readOnly} />}
         {shared && inGroup && entry.group_id && (
           <div className="flex flex-col gap-2">

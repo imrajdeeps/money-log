@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useApp } from '../../data/context.tsx';
-import { NO_SETTINGS } from '../../core/accounts.ts';
+import { NO_SETTINGS, cardItems } from '../../core/accounts.ts';
 import type { AccountSettings } from '../../core/accounts.ts';
 import type { WorthItem } from '../../core/goals.ts';
 import { catKey, fmtINR, parseAmount } from '../../core/logic.ts';
@@ -71,7 +71,8 @@ export function AccountsSetup({ view, onAdd, onDone }: Readonly<{ view: WorthVie
   const app = useApp();
   const { assets, debts } = useMemo(() => worthItems(app.goals, view.today, view.worked), [app.goals, view.today, view.worked]);
   const banks = assets.filter((i) => i.c === 'liquid');
-  const cards = debts.filter((i) => i.c === 'card');
+  const own = cardItems({ cards: app.cards, view: app.cardView }); // a card set up in Settings keeps its own figure
+  const cards = debts.filter((i) => i.c === 'card' && !own.has(i.id));
   const growing = assets.filter((i) => i.c !== 'liquid');
   const savingCats = app.categories.filter((c) => c.group === 'Saving').map((c) => c.name);
   const billGuess = app.categories.find((c) => /card/i.test(c.name))?.name ?? ''; // "Credit card bill"; not Bills, which are utilities
@@ -96,6 +97,7 @@ export function AccountsSetup({ view, onAdd, onDone }: Readonly<{ view: WorthVie
       typed[i.id] = n;
     }
     await app.setUpAccounts({ settings, figures: typed }, view.auto);
+    await app.cardActions.giveItems();
     app.toast(tr('Your net worth is worked out from your accounts now'));
     onDone();
   };
