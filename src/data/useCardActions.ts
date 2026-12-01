@@ -16,6 +16,7 @@ export type CardResult = { ok: true; id: string } | { ok: false; error: string }
 /** What can be done with the cards (version 2.4). Like the other blocks: read, changed and written in one storage transaction. */
 export interface CardActions {
   add: (i: CardInput, withItem: boolean) => Promise<CardResult>; // withItem: net worth is worked out, so a credit card gets a line there
+  newItem: (id: string) => Promise<void>; // a line of its own in net worth: the person chose a new one
   giveItems: () => Promise<void>; // a line in net worth for every credit card that has none (once it is worked out from accounts)
   edit: (id: string, i: CardEdit) => Promise<CardResult>;
   remove: (id: string) => Promise<void>;
@@ -63,8 +64,9 @@ export function useCardActions(engRef: RefObject<Engine | null>, afterChange: ()
     });
   }, [engRef]);
 
-  // A line in net worth for a new credit card, so it is never missing there when net worth is worked out from accounts.
-  const giveItem = useCallback(async (id: string) => {
+  // A line in net worth for a new credit card, so it is never missing there when net worth is worked out from accounts. With fresh it is always
+  // a new one: the person saw the lines there are and chose none of them, so none is guessed (it may be another card's).
+  const giveItem = useCallback(async (id: string, fresh: boolean) => {
     const e = engRef.current;
     const card = C.cardOf((await e?.store.getMeta<CardsBlock>('cards'))?.items ?? {}, id);
     if (!e || !card) return;
@@ -73,7 +75,7 @@ export function useCardActions(engRef: RefObject<Engine | null>, afterChange: ()
     const all = (await e.store.getMeta<CardsBlock>('cards'))?.items ?? {};
     await e.store.mutateMeta<GoalsBlock>('goals', (cur) => {
       const before = cur?.items ?? {};
-      const there = C.itemFor(all, id, before);
+      const there = fresh ? null : C.itemFor(all, id, before);
       if (there) { made.item = there.id; made.cats = settingsOf(there)?.cat ?? []; return undefined; } // the line it has already
       const r = addWorthItem(before, { name: card.n, side: 'd', cls: 'card', amount: String(card.o), emi: '', rate: '' }, isoDate(), nowIso);
       if (!r.ok) return undefined;
@@ -89,15 +91,16 @@ export function useCardActions(engRef: RefObject<Engine | null>, afterChange: ()
       const r = await run((cards, nowIso) => C.addCard(cards, i, isoDate(), nowIso, newId()));
       if (!r.ok || i.kind !== 'c') return r;
       await withBillCategory();
-      if (withItem && i.account === null) await giveItem(r.id);
+      if (withItem && i.account === null) await giveItem(r.id, true);
       await afterChange();
       return r;
     },
+    newItem: async (id) => { await giveItem(id, true); await afterChange(); },
     giveItems: async () => {
       const cards = (await engRef.current?.store.getMeta<CardsBlock>('cards'))?.items ?? {};
       const goals = (await engRef.current?.store.getMeta<GoalsBlock>('goals'))?.items ?? {};
       const gone = (id: string | null) => { const it = id ? goals[id] : undefined; return it?.k !== 'w' || it.x === 1; };
-      for (const c of C.creditCards(cards)) if (gone(c.acc)) await giveItem(c.id);
+      for (const c of C.creditCards(cards)) if (gone(c.acc)) await giveItem(c.id, false);
       await afterChange();
     },
     edit: (id, i) => run((cards, nowIso) => C.editCard(cards, id, i, isoDate(), nowIso)),

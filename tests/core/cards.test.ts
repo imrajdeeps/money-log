@@ -509,3 +509,12 @@ test('cards and net worth: a credit card with no line there takes nothing from t
   const e = entry({ amount: 400, entry_date: '2026-12-05', method: 'Card' });
   assert.equal(workAccounts(goals(), [e], ME, '2026-12-31', [], { cards: one, view: view(one, [e]) }).bank!.value, 50000);
 });
+
+// ---------------------------------------------------------------- found in the second review
+test('cards: a younger card with the same bill category never takes over what was paid before it', () => {
+  const r = editCard(one, H, { name: 'HDFC', statementDay: 25, dueDay: 15, account: 'b', cats: ['HDFC bill'] }, '2026-12-01', '2026-12-01T07:00:00.000Z');
+  assert.ok(r.ok);
+  const two = add(r.cards, { name: 'ICICI', account: 'a', cats: ['HDFC bill'] }, I);
+  assert.equal(billCardOf(two, 'HDFC bill', '2026-12-05')!.id, H);
+  assert.equal(two[H], r.cards[H]); // and the older card's row is not touched
+});

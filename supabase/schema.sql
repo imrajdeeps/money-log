@@ -2453,6 +2453,10 @@ grant execute on function public.stop_group_repeat(uuid) to authenticated;
 -- =================================================================================
 -- Version 2.4: Cards
 -- =================================================================================
+-- The block the cards are kept in, again (as at the top of this file), so running this section alone is enough.
+alter table public.plan_blocks drop constraint if exists plan_blocks_block_known;
+alter table public.plan_blocks add constraint plan_blocks_block_known check (block in ('budget', 'due', 'networth', 'due_done', 'categories', 'recurring', 'goals', 'cards'));
+
 -- Which card a payment was paid with, how the person paid one that somebody else added, the card a bill payment pays, the bill it was
 -- moved to, and whether it was paid ahead. Private to its owner, beside the payment: the payment itself keeps saying Card, so nobody in a
 -- group learns which card. id is the payment's id. There is no foreign key, and the key is the owner and the payment together, so a row

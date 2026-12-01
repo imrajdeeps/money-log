@@ -71,6 +71,7 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
   const credit = d.kind === 'c';
   const accounts = credit ? debts : banks;
   const mustChoose = credit && !card && debts.length > 1; // which of the lines in net worth is this card
+  const mustHaveOne = credit && !card && debts.length === 1 && isWorkedOut(app.goals); // the line there is, or a new one: with none it would be there twice
   const acc = d.account === '' || d.account === NEW ? null : d.account;
   const item = debts.find((i) => i.id === acc);
   const cats = item ? settingsOf(item)?.cat ?? [] : []; // the categories its bill was logged under keep working
@@ -88,7 +89,7 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
     if (acc !== c.acc && isWorkedOut(app.goals)) await app.confirmAccounts();
     const r = await app.cardActions.edit(c.id, { name: d.name, statementDay: Number(d.statement), dueDay: Number(d.due), account: acc, ...(acc !== c.acc ? { cats } : {}) });
     if (!r.ok) return setError(r.error);
-    if (credit && d.account === NEW) await app.cardActions.giveItems();
+    if (credit && d.account === NEW) await app.cardActions.newItem(c.id);
     app.toast(tr('Card saved'));
     onDone(r.id);
   }
@@ -139,7 +140,7 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
       {(accounts.length > 0 || (card !== null && credit && isWorkedOut(app.goals))) && (
         <label className={ui.fieldBare}><span>{credit ? tr('Its line in net worth') : tr('The bank account it takes from')}</span>
           <select value={d.account} onChange={(e) => set({ account: e.target.value })}>
-            <option value="">{mustChoose ? tr('Choose') : tr('None')}</option>
+            {!mustHaveOne && <option value="">{mustChoose ? tr('Choose') : tr('None')}</option>}
             {credit && isWorkedOut(app.goals) && <option value={NEW}>{tr('A new one')}</option>}
             {mustChoose && !isWorkedOut(app.goals) && <option value={NEW}>{tr('None')}</option>}
             {accounts.map((i) => <option key={i.id} value={i.id}>{i.n}</option>)}
