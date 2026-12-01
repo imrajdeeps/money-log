@@ -11,6 +11,9 @@ import { checkInWorth, checkWorth, editWorthItem, valueNow } from './worth.ts';
 import type { WorthInput, WorthResult } from './worth.ts';
 import { METHODS, catKey, daysInMonth, fmtINR, isValidDate, isoDate, laterThan, normName, parseTs, round2, shiftMonth } from './logic.ts';
 import type { Entry, Method } from './logic.ts';
+import { afterSetUp, allCards } from './cards.ts';
+import type { Card, Cards } from './cards.ts';
+import type { CardView } from './cardView.ts';
 import { tr } from './i18n.ts';
 
 export interface AccountSettings {
@@ -75,7 +78,17 @@ export function setSettings(items: Goals, id: string, s: AccountSettings | null,
 export type FlowKind = 'in' | 'spent' | 'moved-in' | 'moved-out' | 'settled';
 /** One payment's effect on one account: amount is the change of the account's own figure (a card: what you owe). */
 export interface Flow { entry: string; date: string; label: string; kind: FlowKind; amount: number; with: string | null } // with: the other account of a move
-export interface Worked { id: string; value: number; base: number; since: string; at: string | null; inflow: number; outflow: number; interest: number; flows: Flow[] }
+export interface Worked { id: string; value: number; base: number; since: string; at: string | null; inflow: number; outflow: number; interest: number; flows: Flow[]; card?: string } // card: its figure is this card's ledger
+
+/** 2.4: the cards and what they make of the payments. Without it everything goes where it did before cards. */
+export interface CardsIn { cards: Cards; view: CardView }
+
+/** The net worth items that are a credit card set up in Settings, by their id. */
+export function cardItems(c: CardsIn | undefined): Map<string, Card> {
+  const out = new Map<string, Card>();
+  for (const card of c ? allCards(c.cards) : []) if (card.y === 'c' && card.acc !== null && !out.has(card.acc)) out.set(card.acc, card);
+  return out;
+}
 
 /**
  * Money that moved between the person and friends without being spending: a settle-up in a group (paid back, or got back) and Udhaar
@@ -113,11 +126,11 @@ const paidByMe = (e: Entry, me: string | null): boolean => {
   return e.owner_id === null || e.owner_id === me;
 };
 
-interface Routes { byMethod: Map<Method, string>; fallback: string | null; income: string | null; byCat: Map<string, string> }
+interface Routes { byMethod: Map<Method, string>; fallback: string | null; income: string | null; byCat: Map<string, string>; cards: CardsIn | undefined; linked: Map<string, Card> }
 
 /** Which account each way of paying, money received and each category goes to. */
-function routes(items: Goals): Routes {
-  const r: Routes = { byMethod: new Map(), fallback: null, income: null, byCat: new Map() };
+function routes(items: Goals, cards?: CardsIn): Routes {
+  const r: Routes = { byMethod: new Map(), fallback: null, income: null, byCat: new Map(), cards, linked: cardItems(cards) };
   const owned = new Set<string>();
   for (const it of all(items).sort((a, b) => a.id.localeCompare(b.id))) {
     const s = settingsOf(it);
@@ -145,6 +158,12 @@ function fallbackOf(r: Routes, owned: ReadonlySet<string>): string | null {
 
 /** The account a payment comes from: its way of paying's, or with none (or Other, not set) the fallback. A way of paying not tracked: none. */
 function sourceOf(e: Entry, r: Routes): string | null {
+  const p = r.cards?.view.paidWith(e);
+  if (p?.card) return p.card.acc ?? (p.card.y === 'd' ? r.fallback : null);
+  return byMethod(p && !p.asIs ? { ...e, method: p.method } : e, r);
+}
+
+function byMethod(e: Entry, r: Routes): string | null {
   const mapped = e.method ? r.byMethod.get(e.method) : undefined;
   if (mapped) return mapped;
   return e.method === null || e.method === 'Other' ? r.fallback : null;
@@ -165,19 +184,55 @@ export function interestOn(base: number, ratePct: number, from: string, to: stri
 
 type Push = (id: string, f: Omit<Flow, 'amount'>, raise: number, at: string | null) => void;
 
+// Where a spending payment's money goes: the card whose bill it pays, or the account its category moves money into. moved: how much of it
+// is money moved (a card bill of more than was owed is partly spending).
+function targetOf(e: Entry, r: Routes): { to: string | null; moved: number } {
+  const bill = r.cards?.view.billTo.get(e.id);
+  if (bill) return { to: bill.acc, moved: round2(e.amount - (r.cards?.view.counted.get(e.id) ?? 0)) };
+  const to = r.byCat.get(catKey(e.category)) ?? null;
+  const card = to ? r.linked.get(to) : undefined; // a card's item is moved by its bill alone, from its set-up on
+  return card && afterSetUp(card, e.entry_date, e.created_at) ? { to: null, moved: 0 } : { to, moved: to ? e.amount : 0 };
+}
+
+// Money received that went back on a credit card lowers what is owed on it; the rest lands in the account that receives.
+const landsOnCard = (e: Entry, r: Routes): Card | null => {
+  const card = r.cards?.view.paidWith(e).card;
+  return card?.y === 'c' ? card : null;
+};
+
 // One payment, sent to the accounts it moves: received money in, spending out, and a move between two accounts when its category goes to one.
 function routeEntry(e: Entry, r: Routes, push: Push): void {
   const label = e.note ? e.note.split(' · ')[0]! : e.category;
   if (e.kind === 'in') {
-    if (r.income) push(r.income, { entry: e.id, date: e.entry_date, label, kind: 'in', with: null }, e.amount, e.created_at);
+    const into = landsOnCard(e, r) ? null : r.income; // a card's own figure comes from its ledger
+    if (into) push(into, { entry: e.id, date: e.entry_date, label, kind: 'in', with: null }, e.amount, e.created_at);
     return;
   }
   const from = sourceOf(e, r);
-  const to = r.byCat.get(catKey(e.category)) ?? null;
+  const { to, moved } = targetOf(e, r);
   if (from && to && from === to) return;
-  if (from) push(from, { entry: e.id, date: e.entry_date, label, kind: to ? 'moved-out' : 'spent', with: to }, -e.amount, e.created_at);
-  if (to) push(to, { entry: e.id, date: e.entry_date, label, kind: 'moved-in', with: from }, e.amount, e.created_at);
+  if (from) push(from, { entry: e.id, date: e.entry_date, label, kind: to && moved > 0 ? 'moved-out' : 'spent', with: to }, -e.amount, e.created_at);
+  if (to) push(to, { entry: e.id, date: e.entry_date, label, kind: 'moved-in', with: from }, moved, e.created_at);
 }
+
+// A card set up in Settings: its figure and what moved it come from its ledger.
+function cardWorked(id: string, card: Card, view: CardView): Worked {
+  const l = view.ledgers.get(card.id);
+  const w: Worked = { id, value: l?.owed ?? card.o, base: card.o, since: card.f, at: card.at, inflow: 0, outflow: 0, interest: 0, flows: [], card: card.id };
+  for (const row of l?.rows ?? []) {
+    if (row.opening) continue;
+    const amount = row.kind === 'buy' ? row.amount : -row.amount + (view.counted.get(row.id) !== undefined ? overPaid(l!.overs, row.id) : 0);
+    w.flows.push({ entry: row.id, date: row.date, label: row.label, kind: row.kind === 'buy' ? 'spent' : 'moved-in', amount, with: null });
+    if (amount >= 0) w.inflow = round2(w.inflow + amount); else w.outflow = round2(w.outflow - amount);
+  }
+  return w;
+}
+
+// The part of a bill payment above what was owed does not lower the card, unless it was paid ahead.
+const overPaid = (overs: readonly { id: string; over: number; ahead: boolean }[], id: string): number => {
+  const o = overs.find((x) => x.id === id);
+  return o && !o.ahead ? o.over : 0;
+};
 
 /** Whether something dated `date` (made at `at`) moves an account confirmed on `since` (at `confirmed`): after that day, or later that same day. */
 const counts = (date: string, at: string | null, since: string, confirmed: string | null, todayIso: string): boolean => {
@@ -186,14 +241,21 @@ const counts = (date: string, at: string | null, since: string, confirmed: strin
   return date === since && confirmed !== null && at !== null && parseTs(at) > parseTs(confirmed);
 };
 
+function cardsWorked(items: Goals, r: Routes): Record<string, Worked> {
+  const there = new Set(all(items).map((i) => i.id));
+  const view = r.cards?.view;
+  if (!view) return {};
+  return Object.fromEntries([...r.linked].filter(([id]) => there.has(id)).map(([id, card]) => [id, cardWorked(id, card, view)]));
+}
+
 /**
  * Every account's balance today: the figure confirmed on its day, plus what moved it after (payments, settle-ups, Udhaar), plus interest.
  * For an asset a payment out lowers it; for a card it raises what you owe, and a move into it pays it off.
  */
-export function workAccounts(items: Goals, entries: readonly Entry[], me: string | null, todayIso: string, cash: readonly CashMove[] = []): Record<string, Worked> {
-  const r = routes(items);
+export function workAccounts(items: Goals, entries: readonly Entry[], me: string | null, todayIso: string, cash: readonly CashMove[] = [], cards?: CardsIn): Record<string, Worked> {
+  const r = routes(items, cards);
   const out: Record<string, Worked> = {};
-  const accounts = all(items).filter((i) => settingsOf(i) !== null);
+  const accounts = all(items).filter((i) => settingsOf(i) !== null && !r.linked.has(i.id));
   for (const it of accounts) out[it.id] = { id: it.id, value: it.a, base: it.a, since: it.d, at: settingsOf(it)!.at, inflow: 0, outflow: 0, interest: 0, flows: [] };
   const sideOf = new Map(accounts.map((i) => [i.id, i.s]));
   const push: Push = (id, f, raise, at) => {
@@ -212,7 +274,7 @@ export function workAccounts(items: Goals, entries: readonly Entry[], me: string
     w.value = round2(it.a + w.inflow - w.outflow + w.interest);
     w.flows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.label.localeCompare(b.label)));
   }
-  return out;
+  return { ...out, ...cardsWorked(items, r) };
 }
 
 /** An item's figure today: worked out for an account, typed (or a loan's estimate) for the rest. */
@@ -301,6 +363,7 @@ export function checkInAsks(items: Goals, worked: Readonly<Record<string, Worked
   for (const it of all(items)) {
     const s = settingsOf(it);
     const expected = figureOf(it, worked, todayIso);
+    if (worked[it.id]?.card) continue; // its bill is the check
     if (!s) asks.push({ id: it.id, kind: 'kept', name: it.n, side: it.s, expected, put: 0 });
     else if (s.mk) asks.push({ id: it.id, kind: 'market', name: it.n, side: it.s, expected, put: worked[it.id]?.inflow ?? 0 });
     else if (it.s === 'a' && it.c === 'liquid') asks.push({ id: it.id, kind: 'bank', name: it.n, side: it.s, expected, put: 0 });
@@ -327,7 +390,7 @@ export const aheadText = (list: readonly { label: string; amount: number }[]): s
 /** The accounts worked out for you at a check-in (deposits, cards, anything not asked), with their figure. */
 export function workedForYou(items: Goals, worked: Readonly<Record<string, Worked>>, todayIso: string): { id: string; name: string; side: WorthItem['s']; value: number }[] {
   const asked = new Set(checkInAsks(items, worked, todayIso).map((a) => a.id));
-  return all(items).filter((i) => settingsOf(i) !== null && !asked.has(i.id)).map((i) => ({ id: i.id, name: i.n, side: i.s, value: figureOf(i, worked, todayIso) }));
+  return all(items).filter((i) => (settingsOf(i) !== null || worked[i.id]?.card !== undefined) && !asked.has(i.id)).map((i) => ({ id: i.id, name: i.n, side: i.s, value: figureOf(i, worked, todayIso) }));
 }
 
 const validFigure = (n: number | undefined): n is number => n !== undefined && n >= 0 && round2(n) === n && n < 1e12;
@@ -402,20 +465,31 @@ const myPart = (e: Entry, me: string | null): number => {
 
 // The period's payments: money received into the salary account, what the person spent (their part only, and only from money that is
 // tracked), and money moved between their own accounts (by account id), which changed nothing.
-function periodFlows(r: Routes, entries: readonly Entry[], me: string | null, from: string, todayIso: string): { came: number; spent: number; moved: Map<string, number> } {
-  let came = 0;
-  let spent = 0;
-  const moved = new Map<string, number>();
+function periodFlows(r: Routes, entries: readonly Entry[], me: string | null, from: string, todayIso: string): PeriodFlows {
+  const p: PeriodFlows = { came: 0, spent: 0, moved: new Map() };
   for (const e of entries) {
     if (e.deleted_at || e.share_of || e.entry_date <= from || e.entry_date > todayIso) continue;
-    if (!paidByMe(e, me)) { spent = round2(spent + myPart(e, me)); continue; } // someone else paid: my share is in the group line
-    if (e.kind === 'in') { if (r.income) came = round2(came + e.amount); continue; }
-    const src = sourceOf(e, r);
-    const to = r.byCat.get(catKey(e.category));
-    if (to && to !== src) moved.set(to, round2((moved.get(to) ?? 0) + e.amount));
-    else if (src && !to) spent = round2(spent + myPart(e, me));
+    if (!paidByMe(e, me)) p.spent = round2(p.spent + myPart(e, me)); // someone else paid: my share is in the group line
+    else if (e.kind === 'in') p.came = round2(p.came + (tracksIncome(e, r) ? e.amount : 0));
+    else countSpent(p, e, r, me);
   }
-  return { came, spent, moved };
+  return p;
+}
+
+interface PeriodFlows { came: number; spent: number; moved: Map<string, number> }
+
+const tracksIncome = (e: Entry, r: Routes): boolean => {
+  const card = landsOnCard(e, r);
+  return card ? card.acc !== null : r.income !== null;
+};
+
+// What the person spent of a payment, and what of it only moved between their own accounts.
+function countSpent(p: PeriodFlows, e: Entry, r: Routes, me: string | null): void {
+  const src = sourceOf(e, r);
+  const { to, moved } = targetOf(e, r);
+  if (to && to !== src) p.moved.set(to, round2((p.moved.get(to) ?? 0) + moved));
+  if (src && !to) p.spent = round2(p.spent + myPart(e, me));
+  else if (src && to && src !== to) p.spent = round2(p.spent + e.amount - moved);
 }
 
 // How far market values moved at the check-ins in the period, and the interest estimated on deposits over it.
@@ -442,8 +516,8 @@ export const marketUnchecked = (items: Goals, from: string): boolean =>
  * check-ins), interest (estimated on deposits), the rest (items kept by hand, payments not logged), and the money moved between your own
  * accounts, which changed nothing.
  */
-export function whyItMoved(items: Goals, entries: readonly Entry[], me: string | null, end: number, from: string, todayIso: string): WhyMoved {
-  const { came, spent, moved } = periodFlows(routes(items), entries, me, from, todayIso);
+export function whyItMoved(items: Goals, entries: readonly Entry[], me: string | null, end: number, from: string, todayIso: string, cards?: CardsIn): WhyMoved {
+  const { came, spent, moved } = periodFlows(routes(items, cards), entries, me, from, todayIso);
   const { markets, interest } = growth(items, from, todayIso);
   const names = new Map(all(items).map((i) => [i.id, i.n]));
   const saved = round2(came - spent);
