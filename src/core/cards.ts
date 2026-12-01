@@ -117,7 +117,8 @@ const monthAfter = (month: string, n: number): string => {
   const t = y * 12 + m - 1 + n;
   return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
 };
-export const dayAfter = (iso: string): string => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+export const daysAfter = (iso: string, n: number): string => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const dayAfter = (iso: string): string => daysAfter(iso, 1);
 
 const daysOn = (c: Pick<Card, 'days'>, day: string): CardDays => c.days.filter((d) => d.f <= day).at(-1) ?? c.days[0]!;
 

@@ -8,6 +8,10 @@ import { cleanMine } from '../core/categories.ts';
 import type { Mine } from '../core/categories.ts';
 import { cleanGoals } from '../core/goals.ts';
 import type { Goals } from '../core/goals.ts';
+import { cleanCards } from '../core/cards.ts';
+import type { Cards } from '../core/cards.ts';
+import { cleanLinks } from '../core/cardLinks.ts';
+import type { CardLinks } from '../core/cardLinks.ts';
 import { cleanRecurring } from '../core/recurring.ts';
 import type { Recurring } from '../core/recurring.ts';
 import { cleanEntry, cleanPlan, parseTs } from '../core/logic.ts';
@@ -15,7 +19,7 @@ import type { Entry, PlanData } from '../core/logic.ts';
 import { tr } from '../core/i18n.ts';
 
 // What a backup may hold beyond payments. Every field is optional, so a Release 1 backup still loads.
-export interface BackupExtras { categories?: Mine; recurring?: Recurring; goals?: Goals }
+export interface BackupExtras { categories?: Mine; recurring?: Recurring; goals?: Goals; cards?: Cards; cardLinks?: CardLinks }
 
 export interface Backup {
   app: 'money-log';
@@ -25,6 +29,8 @@ export interface Backup {
   categories?: Mine; // the person's own categories and budgets
   recurring?: Recurring; // payments that repeat every month
   goals?: Goals; // goals, top-ups, net worth updates and the due list
+  cards?: Cards; // 2.4: the cards
+  cardLinks?: CardLinks; // 2.4: which card each payment is on
 }
 
 // Only payments this account made go in: a backup is a copy of your own data, never of what others shared with you.
@@ -38,6 +44,8 @@ export function makeBackup(entries: Entry[], nowIso: string, extras: BackupExtra
   if (extras.categories && Object.keys(extras.categories).length) out.categories = extras.categories;
   if (extras.recurring && Object.keys(extras.recurring).length) out.recurring = extras.recurring;
   if (extras.goals && Object.keys(extras.goals).length) out.goals = extras.goals;
+  if (extras.cards && Object.keys(extras.cards).length) out.cards = extras.cards;
+  if (extras.cardLinks && Object.keys(extras.cardLinks).length) out.cardLinks = extras.cardLinks;
   return out;
 }
 
@@ -51,6 +59,8 @@ export type BackupParse =
       categories: Mine;
       recurring: Recurring;
       goals: Goals;
+      cards: Cards;
+      cardLinks: CardLinks;
       skipped: number;
     }
   | { ok: false; error: string };
@@ -79,6 +89,8 @@ export function parseBackup(text: string): BackupParse {
     categories: cleanMine(j.categories),
     recurring: cleanRecurring(j.recurring),
     goals: cleanGoals(j.goals),
+    cards: cleanCards(j.cards),
+    cardLinks: cleanLinks(j.cardLinks),
     skipped,
   };
 }

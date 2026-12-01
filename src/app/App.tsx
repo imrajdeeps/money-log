@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useMatches, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { AppProvider, useApp } from '../data/context.tsx';
@@ -99,6 +99,7 @@ function Shell() {
   const addCategory = addSearch?.category; // Add expense starts with this category
   const addKind = addSearch?.kind; // or on Received
   const addGroup = addSearch?.group; // or for one group
+  const addBill = useMemo(() => (addSearch?.card ? { card: addSearch.card, amount: addSearch.amount ?? '' } : undefined), [addSearch?.card, addSearch?.amount]); // or to pay a card's bill
   // a bank message handed over in the address (#sms=...) by a phone shortcut: Add expense reads it once
   const [sms, setSms] = useState<string | null>(() => smsFromHash(window.location.hash));
   // The start screen stays for at least a moment (not at all with reduced motion), then fades while the app appears under it.
@@ -142,13 +143,15 @@ function Shell() {
     else void navigate(settings ? { to: '/groups/$groupId/settings', params: { groupId: id } } : { to: '/groups/$groupId', params: { groupId: id } });
   }, [navigate]);
   const goSettings = useCallback((to?: SettingsSection) => { void navigate(to ? { to: '/settings/$part', params: { part: to } } : { to: '/settings' }); }, [navigate]);
+  const goCard = useCallback((id?: string) => { void navigate({ to: '/settings/$part', params: { part: 'cards' }, search: id ? { card: id } : {} }); }, [navigate]);
   // a notification opens the screen it is about
   const openNotice = useCallback((t: OpenTarget) => {
     if (t.to === 'plan') goPage('plan', t.part);
     else if (t.to === 'month') goMonth();
     else if (t.to === 'group') goGroup(t.id);
+    else if (t.to === 'card') goCard(t.id);
     else goSettings(t.part);
-  }, [goPage, goMonth, goGroup, goSettings]);
+  }, [goPage, goMonth, goGroup, goSettings, goCard]);
   // the tour moves the page behind its card
   const tourGo = useCallback((to: TourPage) => {
     if (to === 'home') goHome();
@@ -228,12 +231,12 @@ function Shell() {
         </p>
       )}
       <main className={page === 'add' ? sh.mainAdd : sh.main}>
-        <div hidden={page !== 'home'} className="animate-page-in"><HomeScreen open={goPage} openMonth={goMonth} openGroup={goGroup} openAdd={goAdd} openAddIncome={goAddIncome} goSettings={() => goSettings()} openAccount={() => goSettings('account')} /></div>
+        <div hidden={page !== 'home'} className="animate-page-in"><HomeScreen open={goPage} openMonth={goMonth} openGroup={goGroup} openAdd={goAdd} openAddIncome={goAddIncome} goSettings={() => goSettings()} openAccount={() => goSettings('account')} openCard={goCard} /></div>
         <div hidden={page !== 'settings'} className="animate-page-in">
           <SettingsScreen section={section} onSection={(s) => (s === 'notifications' ? goPage('notifications') : goSettings(s))} />
         </div>
         <div hidden={page !== 'add'} className="animate-page-in">
-          <PageBody title={tr('Add expense')} back onBack={goHome} wide><QuickLog amountRef={amountRef} onSaved={goHome} category={addCategory} kind={addKind} group={addGroup} sms={sms} onSms={clearSms} onSeeAll={() => goPage('payments')} /></PageBody>
+          <PageBody title={tr('Add expense')} back onBack={goHome} wide><QuickLog amountRef={amountRef} onSaved={goHome} category={addCategory} kind={addKind} group={addGroup} bill={addBill} sms={sms} onSms={clearSms} onSeeAll={() => goPage('payments')} /></PageBody>
         </div>
         {page === 'month' && <div className="animate-page-in"><MonthScreen group={group} month={month} onGroup={pickGroup} onMonth={pickMonth} onAddExpense={goAddFor} onInsights={() => goPage('analytics')} onCashFlow={() => goPage('cashflow')} onGroupSettings={(id) => goGroup(id, true)} /></div>}
         {(page === 'plan' || page === 'goals') && <div className="animate-page-in"><FeatureGate feature="plan" heading={TITLES.plan} onOpen={openFeatures}><PlanScreen onUdhaar={() => goPage('udhaar')} onFeatures={openFeatures} onNetWorth={() => goPage('networth')} /></FeatureGate></div>}

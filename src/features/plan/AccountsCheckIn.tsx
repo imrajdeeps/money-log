@@ -1,3 +1,4 @@
+import { allCards } from '../../core/cards.ts';
 import { useMemo, useState } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { aheadText, checkInAsks, dayBeforeMonth, recordedAhead, settingsOf, workedForYou } from '../../core/accounts.ts';
@@ -122,7 +123,10 @@ export function AccountsCheckIn({ view, onDone }: Readonly<{ view: WorthView; on
     const date = gapDate(isoDate());
     for (const g of c.gaps) {
       const method = settingsOf(itemOf(g.id))?.pay[0] ?? null;
-      await app.addEntry({ amount: g.amount, category: 'Other', method, note: tr('Not logged, found at the check-in'), date });
+      // a bank paid from by card only: named on its debit card, or no way of paying, so it never lands on a credit card (2.4)
+      const debit = method === 'Card' ? allCards(app.cards).find((c) => c.y === 'd' && c.acc === g.id) : undefined;
+      const how = method === 'Card' && app.cardView.any && !debit ? null : method;
+      await app.addEntry({ amount: g.amount, category: 'Other', method: how, note: tr('Not logged, found at the check-in'), date }, undefined, debit ? { card: debit.id } : undefined);
     }
     await app.checkInAccounts(c.answers, view.auto);
     setBusy(false);

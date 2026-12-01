@@ -23,17 +23,19 @@ import { cleanReceipt, markDeleted, markPurged, markUploaded, mergeRemoteReceipt
 import type { Receipt } from '../core/receipts.ts';
 import { PAGE, PUSH_CHUNK, OVERLAP_MS, SyncError } from './syncTypes.ts';
 import type { Session, SyncOptions, SyncState } from './syncTypes.ts';
-import { MERGED } from './syncBlocks.ts';
-import type { Items, ProfileBlock } from './syncBlocks.ts';
+import { CARDS_BLOCK, MERGED } from './syncBlocks.ts';
+import type { Items, MergedBlock, ProfileBlock } from './syncBlocks.ts';
 import { cleanName, isIndianNumber } from '../core/profile.ts';
 import { parseSessions, parseSignInLog } from '../core/signins.ts';
-import { isRefusal, pushable, toReceiptRow, toRow, toSettlementRow } from './syncRows.ts';
+import { cleanLink, markSent, mergeLinks, rekeyLinks } from '../core/cardLinks.ts';
+import type { CardLink, CardLinks } from '../core/cardLinks.ts';
+import { isRefusal, pushable, toLinkRow, toReceiptRow, toRow, toSettlementRow } from './syncRows.ts';
 import { tr } from '../core/i18n.ts';
 
 // Everything other files used to import from here still comes from here.
 export type { SyncConfig, SyncMode, SyncOptions, SyncState } from './syncTypes.ts';
 export { SyncError } from './syncTypes.ts';
-export type { GoalsBlock, MineBlock, ProfileBlock, RecurBlock } from './syncBlocks.ts';
+export type { CardsBlock, GoalsBlock, MineBlock, ProfileBlock, RecurBlock } from './syncBlocks.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -308,7 +310,8 @@ export function createSync(opts: SyncOptions) {
     let pending = entries.filter((e) => e.dirty && pushable(e, uid, active)).length;
     pending += (await store.allSettlements()).filter((x) => x.dirty && pushable({ owner_id: x.created_by, group_id: x.group_id }, uid, active)).length;
     pending += (await store.allReceipts()).filter((r) => r.owner_id === uid && (r.dirty || needsUpload(r, uid) || needsPurge(r, uid))).length;
-    for (const m of MERGED) if ((await store.getMeta<{ dirty: 0 | 1 }>(m.meta))?.dirty) pending++;
+    for (const m of [...MERGED, CARDS_BLOCK]) if ((await store.getMeta<{ dirty: 0 | 1 }>(m.meta))?.dirty) pending++;
+    pending += Object.values((await store.getMeta<CardLinks>('cardLinks')) ?? {}).filter((l) => l.dirty).length;
     if ((await store.getMeta<ProfileBlock>('profile'))?.dirty) pending++;
     set({ pending });
   }
@@ -319,8 +322,12 @@ export function createSync(opts: SyncOptions) {
   async function reown(uid: string): Promise<void> {
     const foreign = (await store.allEntries()).filter((e) => e.dirty && e.owner_id && e.owner_id !== uid);
     if (!foreign.length) return;
-    await store.putEntries(foreign.map((e) => ({ ...e, id: newId(), owner_id: null, group_id: null, paid_by: null, shares: null, dirty: 1 as const })));
+    const ids = new Map(foreign.map((e) => [e.id, newId()]));
+    // one that somebody else of the group paid keeps no way of paying: it was not this account's card (2.4)
+    const method = (e: Entry) => (e.group_id && e.paid_by !== e.owner_id ? null : e.method);
+    await store.putEntries(foreign.map((e) => ({ ...e, id: ids.get(e.id)!, method: method(e), owner_id: null, group_id: null, paid_by: null, shares: null, dirty: 1 as const })));
     await store.deleteEntries(foreign.map((e) => e.id));
+    await store.mutateMeta<CardLinks>('cardLinks', (cur) => (cur ? rekeyLinks(cur, ids) : undefined)); // what is kept about their cards follows
   }
 
   // Sends dirty rows in chunks. One bad row must not block the others: when a chunk is refused, its rows go one at a time.
@@ -372,8 +379,8 @@ export function createSync(opts: SyncOptions) {
     });
   }
 
-  async function pushBlocks(uid: string): Promise<void> {
-    for (const m of MERGED) {
+  async function pushBlocks(uid: string, blocks: readonly MergedBlock[] = MERGED): Promise<void> {
+    for (const m of blocks) {
       const mine = await store.getMeta<{ items: Items; dirty: 0 | 1 }>(m.meta);
       if (!mine?.dirty) continue;
       const sent = mine.items;
@@ -586,18 +593,41 @@ export function createSync(opts: SyncOptions) {
     const rows: any[] = (await request('/rest/v1/plan_blocks?select=block,imported_at,payload')) ?? [];
     for (const row of rows) {
       const kind = MERGED.find((m) => m.block === row.block);
-      if (kind) {
-        // Merge per item; if this phone knows something the cloud does not, mark it to be pushed.
-        const nowIso = new Date(now()).toISOString();
-        const remote = kind.tidy(kind.clean(row.payload?.items), nowIso);
-        await store.mutateMeta<{ items: Items; dirty: 0 | 1 }>(kind.meta, (cur) => {
-          const merged = kind.tidy(kind.merge(cur?.items ?? {}, remote), nowIso);
-          const dirty: 0 | 1 = cur?.dirty || !kind.same(merged, remote) ? 1 : 0;
-          return cur && kind.same(cur.items, merged) && cur.dirty === dirty ? undefined : { items: merged, dirty };
-        });
-        continue;
-      }
+      if (kind) await mergeBlock(kind, row);
     }
+  }
+
+  // Merge per item; if this phone knows something the cloud does not, mark it to be pushed.
+  async function mergeBlock(kind: MergedBlock, row: any): Promise<void> {
+    const nowIso = new Date(now()).toISOString();
+    const remote = kind.tidy(kind.clean(row.payload?.items), nowIso);
+    await store.mutateMeta<{ items: Items; dirty: 0 | 1 }>(kind.meta, (cur) => {
+      const merged = kind.tidy(kind.merge(cur?.items ?? {}, remote), nowIso);
+      const dirty: 0 | 1 = cur?.dirty || !kind.same(merged, remote) ? 1 : 0;
+      return cur && kind.same(cur.items, merged) && cur.dirty === dirty ? undefined : { items: merged, dirty };
+    });
+  }
+
+  // ------------------------------------------------------------ cards (2.4): the cards and what is kept beside each payment
+  // Apart from everything else, in a step of its own after the rest whatever that met: a refused payment cannot hold up the cards, and
+  // the cards cannot hold up a payment. Before the 2.4 SQL is run the table is not there (404): nothing to read, and nothing is lost.
+  const pullLinks = () => pullKeyset<CardLink>('card_links', 'cardLinkCursor', cleanLink, (remote) =>
+    store.mutateMeta<CardLinks>('cardLinks', (cur) => (remote.size === 0 ? undefined : mergeLinks(cur ?? {}, [...remote.values()]))));
+
+  async function pushLinks(uid: string): Promise<void> {
+    const dirty = Object.values((await store.getMeta<CardLinks>('cardLinks')) ?? {}).filter((l) => l.dirty);
+    await pushDirty('/rest/v1/card_links?on_conflict=owner_id,id', dirty, (l) => toLinkRow(l, uid), (chunk) =>
+      store.mutateMeta<CardLinks>('cardLinks', (cur) => (cur ? markSent(cur, chunk) : undefined)));
+  }
+
+  async function syncCards(uid: string): Promise<void> {
+    const rows: any[] = (await request(`/rest/v1/plan_blocks?select=block,imported_at,payload&block=eq.${CARDS_BLOCK.block}`)) ?? [];
+    for (const row of rows) if (row.block === CARDS_BLOCK.block) await mergeBlock(CARDS_BLOCK, row);
+    await profilePart(pullLinks);
+    const block = await failed(() => pushBlocks(uid, [CARDS_BLOCK]));
+    if (isNet(block)) throw block;
+    await pushLinks(uid);
+    if (block) throw block;
   }
 
   // ------------------------------------------------------------ the profile (one row per account)
@@ -633,38 +663,50 @@ export function createSync(opts: SyncOptions) {
   let running: Promise<void> | null = null;
   let again = false;
 
+  // Everything but the cards. Pull first so that the latest edit wins, then push whatever is still newer on this phone.
+  async function syncRest(uid: string): Promise<void> {
+    await pullBlocks();
+    await pullGroups(uid);
+    // 2.2, once: read every expense again, so a copy pulled before this version knew about repeat links gets its link
+    if (!(await store.getMeta<number>('repeatLinkPull'))) { await store.delMeta('pullCursor'); await store.setMeta('repeatLinkPull', 1); }
+    await pullEntries();
+    await pullSettlements();
+    await pullReceipts();
+    await profilePart(() => pullProfile(uid));
+    await pushBlocks(uid);
+    await profilePart(() => pushProfile(uid));
+    await pushEntries(uid);
+    await pushSettlements(uid);
+    await pushReceipts(uid);
+  }
+
+  const failed = async (f: () => Promise<void>): Promise<unknown> => {
+    try { await f(); return null; } catch (e) { return e ?? new Error('sync'); }
+  };
+  const isNet = (e: unknown): boolean => e instanceof SyncError && (e.kind === 'offline' || e.kind === 'signed-out');
+
+  function showFailure(e: unknown): void {
+    if (!(e instanceof SyncError)) set({ mode: 'error', error: e instanceof Error ? e.message : String(e) });
+    else if (e.kind === 'offline') set({ mode: 'offline', error: null });
+    else if (e.kind === 'signed-out') set({ mode: 'signedout', email: null, error: e.message });
+    else set({ mode: 'error', error: e.message });
+  }
+
   async function runOnce(): Promise<void> {
     const s = await getSession();
     if (!s) { set({ mode: 'signedout', email: null }); return; }
     set({ mode: 'syncing', email: s.email, error: null });
     try {
-      // Pull first so that the latest edit wins, then push whatever is still newer on this phone.
-      await pullBlocks();
-      await pullGroups(s.user_id);
-      // 2.2, once: read every expense again, so a copy pulled before this version knew about repeat links gets its link
-      if (!(await store.getMeta<number>('repeatLinkPull'))) { await store.delMeta('pullCursor'); await store.setMeta('repeatLinkPull', 1); }
-      await pullEntries();
-      await pullSettlements();
-      await pullReceipts();
-      await profilePart(() => pullProfile(s.user_id));
-      await pushBlocks(s.user_id);
-      await profilePart(() => pushProfile(s.user_id));
-      await pushEntries(s.user_id);
-      await pushSettlements(s.user_id);
-      await pushReceipts(s.user_id);
+      const rest = await failed(() => syncRest(s.user_id));
+      const cards = isNet(rest) ? null : await failed(() => syncCards(s.user_id));
       const t = now();
-      await store.setMeta('lastSync', t);
+      if (!rest) await store.setMeta('lastSync', t);
       await refreshPending();
-      set({ mode: 'idle', lastSync: t, error: null });
+      const problem = rest ?? cards;
+      if (problem) showFailure(problem);
+      else set({ mode: 'idle', lastSync: t, error: null });
     } catch (e) {
-      await refreshPending();
-      if (e instanceof SyncError) {
-        if (e.kind === 'offline') set({ mode: 'offline', error: null });
-        else if (e.kind === 'signed-out') set({ mode: 'signedout', email: null, error: e.message });
-        else set({ mode: 'error', error: e.message });
-      } else {
-        set({ mode: 'error', error: e instanceof Error ? e.message : String(e) });
-      }
+      showFailure(e);
     } finally {
       opts.onDataChanged?.();
     }

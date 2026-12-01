@@ -1,3 +1,7 @@
+import type { Cards } from '../core/cards.ts';
+import type { CardLink, CardLinks, LinkPatch } from '../core/cardLinks.ts';
+import type { CardView } from '../core/cardView.ts';
+import type { CardActions } from './useCardActions.ts';
 import type { DueItem } from '../core/blocks.ts';
 import type { DueInput } from '../core/dueItems.ts';
 import type { NoticeKind } from '../core/noticeKinds.ts';
@@ -58,6 +62,11 @@ export interface Engine { store: Store; sync: Sync }
 export interface ToastAction { label: string; run: () => void | Promise<void> }
 
 export interface AppApi {
+  cards: Cards; // 2.4: the cards, what is kept beside each payment, and what they make of the payments
+  cardLinks: CardLinks;
+  cardView: CardView;
+  cardActions: CardActions;
+  confirmAccounts: () => Promise<void>;
   ready: boolean;
   storageKind: Store['kind'];
   me: string | null; // this device's account id once it has signed in
@@ -88,7 +97,7 @@ export interface AppApi {
   dueItems: DueItem[]; // the due list: payments and to-dos made in the app, removed ones left out (the key is the item's id)
   mine: Mine; // the categories and budgets set in the app
   recurring: Recurring; // payments that repeat every month, removed ones included
-  addRecurring: (i: RecurInput, loggedMonth?: string) => Promise<string | null>; // null when it worked, else what to tell the person
+  addRecurring: (i: RecurInput, loggedMonth?: string, id?: string) => Promise<string | null>; // null when it worked, else what to tell the person
   editRecurring: (id: string, i: RecurInput) => Promise<string | null>;
   removeRecurring: (id: string) => Promise<void>;
   logRecurring: (id: string, how: 'log' | 'skip') => Promise<void>;
@@ -136,10 +145,11 @@ export interface AppApi {
   toastMsg: string | null;
   toastAction: ToastAction | null; // a button in the message (Undo)
   toast: (msg: string, action?: ToastAction) => void;
-  addEntry: (input: NewEntryInput, id?: string) => Promise<string>; // the new payment's id (2.2: a given one, when a repeat's set-up fell back to a plain save)
-  updateEntry: (id: string, changes: Partial<NewEntryInput>) => Promise<void>;
+  // link (2.4): what is kept beside the payment about its card
+  addEntry: (input: NewEntryInput, id?: string, link?: LinkPatch) => Promise<string>; // the new payment's id (2.2: a given one, when a repeat's set-up fell back to a plain save)
+  updateEntry: (id: string, changes: Partial<NewEntryInput>, link?: LinkPatch) => Promise<void>;
   removeEntry: (id: string) => Promise<void>;
-  undoEntry: (before: Entry) => Promise<void>; // puts a payment back as it was before an edit or a delete
+  undoEntry: (before: Entry, link?: CardLink | null) => Promise<void>; // puts a payment back as it was before an edit or a delete
   addDue: (i: DueInput) => Promise<string | null>; // null when it worked, else what to tell the person
   editDue: (id: string, i: DueInput) => Promise<string | null>;
   toggleDone: (id: string, done: boolean) => Promise<void>;

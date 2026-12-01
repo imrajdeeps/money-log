@@ -23,7 +23,7 @@ export function BackupCard() {
   const last = useLastBackup();
 
   async function download() {
-    const body = JSON.stringify(makeBackup(app.allEntries, new Date().toISOString(), { categories: app.mine, recurring: app.recurring, goals: app.goals }), null, 2);
+    const body = JSON.stringify(makeBackup(app.allEntries, new Date().toISOString(), { categories: app.mine, recurring: app.recurring, goals: app.goals, cards: app.cards, cardLinks: app.cardLinks }), null, 2);
     const r = await saveFile(`money-log-backup-${stamp()}.json`, body, 'application/json');
     if (r === 'cancelled') return;
     saveLastBackup(Date.now());

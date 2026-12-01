@@ -1,3 +1,4 @@
+import type { CardView } from '../../core/cardView.ts';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useApp } from '../../data/context.tsx';
@@ -32,6 +33,9 @@ export function badgeTint(category: string, income: boolean): string {
   return TINTS[h % TINTS.length]!;
 }
 
+// The card's name, to its owner; otherwise the way of paying.
+const paidName = (view: CardView, e: Entry): string => view.paidWith(e).card?.n ?? e.method ?? '';
+
 // One payment as a tappable row, as on the design: a 40px badge, the note's first part as the title (the category when there is
 // no note), then the category, the day (on the Overview), the method, the rest of the note and the group; the amount on the right.
 export function PaymentRow({ entry: e, onOpen, showDate = false, first = false }: Readonly<{ entry: Entry; onOpen: (e: Entry) => void; showDate?: boolean; first?: boolean }>) {
@@ -40,7 +44,7 @@ export function PaymentRow({ entry: e, onOpen, showDate = false, first = false }
   const income = isIncome(e);
   const [head, ...rest] = e.note.split(' · ').map((x) => x.trim()).filter(Boolean);
   const title = head ?? e.category;
-  const sub = [e.entry_date > isoDate() ? tr('Upcoming') : '', head ? e.category : '', showDate ? shortDate(e.entry_date) : '', e.method ?? '', ...rest,
+  const sub = [e.entry_date > isoDate() ? tr('Upcoming') : '', head ? e.category : '', showDate ? shortDate(e.entry_date) : '', paidName(app.cardView, e), ...rest,
     e.group_id ? tr('{0} · your share {1}', groupName(e.group_id), fmtINR(myShare(e, app.me))) : ''].filter(Boolean).join(' · ');
   return (
     <button type="button" className={ui.cx(PAY_ROW, first ? 'border-t-0' : 'border-t')} onClick={() => onOpen(e)}>

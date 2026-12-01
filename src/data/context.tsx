@@ -15,7 +15,7 @@ import { clearLastBackup } from './backupSeen.ts';
 import { dismissNotice as dismissNoticeIn, dismissedKeys, enabledKinds, setNoticeKind as setNoticeKindIn, showDismissedAgain } from '../core/notifications.ts';
 import type { NoticeKind } from '../core/noticeKinds.ts';
 import { chosenFeatures as chosenFeaturesIn, featuresOn, setCheckInDay as setCheckInDayIn, setFeature as setFeatureIn } from '../core/features.ts';
-import { accountEntries, applyCheckIn, cashMoves, changeAccount, editItem, isWorkedOut, setSettings, startAccounts, workAccounts } from '../core/accounts.ts';
+import { accountEntries, applyCheckIn, cashMoves, changeAccount, editItem, isWorkedOut, setSettings, settingsOf, startAccounts, workAccounts } from '../core/accounts.ts';
 import type { AccountSettings } from '../core/accounts.ts';
 import type { AccountsSetup } from './appApi.ts';
 import type { Feature } from '../core/features.ts';
@@ -42,8 +42,15 @@ import { addGoal as addGoalTo, addNetUpdate as addNetUpdateTo, addTopUp as addTo
 import type { GoalInput, Goals } from '../core/goals.ts';
 import { addIncomeCategory as addIncomeCategoryTo, incomeCategories, removeIncomeCategory as removeIncomeCategoryFrom } from '../core/income.ts';
 import type { IncomeCatResult } from '../core/income.ts';
+import { useCardActions } from './useCardActions.ts';
+import { mergeCards, recurCard } from '../core/cards.ts';
+import type { Cards } from '../core/cards.ts';
+import { restoreLink, restoreLinks, setLink } from '../core/cardLinks.ts';
+import type { CardLink, CardLinks, LinkPatch } from '../core/cardLinks.ts';
+import { cardView as cardViewOf, keptCopies } from '../core/cardView.ts';
+import type { CardsIn } from '../core/accounts.ts';
 import { createSync } from './sync.ts';
-import type { GoalsBlock, MineBlock, ProfileBlock, RecurBlock, SyncState } from './sync.ts';
+import type { CardsBlock, GoalsBlock, MineBlock, ProfileBlock, RecurBlock, SyncState } from './sync.ts';
 import { migrateLegacy } from './legacy.ts';
 import type { AppApi, Engine, SharedGoalsApi, SharedUdhaarApi, ToastAction } from './appApi.ts';
 import { clearProfile, loadProfile, setLocalProfile, setProfileSaveListener } from './profile.ts';
@@ -92,7 +99,9 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [me, setMe] = useState<string | null>(null);
   const meRef = useRef<string | null>(null); // read inside a change (2.3: the accounts are worked out for this account)
   meRef.current = me;
-  const liveRef = useRef<{ entries: Entry[]; settlements: Settlement[] }>({ entries: [], settlements: [] }); // set below, once the entries are known
+  const [cards, setCards] = useState<Cards>({});
+  const [cardLinks, setCardLinks] = useState<CardLinks>({});
+  const liveRef = useRef<{ entries: Entry[]; settlements: Settlement[]; cards?: CardsIn }>({ entries: [], settlements: [] }); // set below, once the entries are known
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [lockCfg, setLockCfg] = useState<LockConfig | null>(null);
   const [locked, setLocked] = useState(false);
@@ -124,7 +133,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
   const reload = useCallback(async () => {
     const e = engRef.current;
     if (!e) return;
-    const [entries, mn, rcr, gl, g, m, i, st, owner, rc, lk, gr] = await Promise.all([
+    const [entries, mn, rcr, gl, g, m, i, st, owner, rc, lk, gr, cd, cl] = await Promise.all([
       e.store.allEntries(),
       e.store.getMeta<MineBlock>('mine'),
       e.store.getMeta<RecurBlock>('recurring'),
@@ -137,6 +146,8 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
       e.store.allReceipts(),
       e.store.getMeta<unknown>('lock'),
       e.store.getMeta<GroupRepeat[]>('groupRepeats'),
+      e.store.getMeta<CardsBlock>('cards'),
+      e.store.getMeta<CardLinks>('cardLinks'),
     ]);
     await reconcileProfile(e.store);
     const cfg = cleanLock(lk);
@@ -153,6 +164,8 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     setMine(mn?.items ?? {});
     setRecurring(rcr?.items ?? {});
     setGoals(gl?.items ?? {});
+    setCards(cd?.items ?? {});
+    setCardLinks(cl ?? {});
   }, [reconcileProfile]);
 
   useEffect(() => {
@@ -288,24 +301,33 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     void e.store.setMeta('profile', { name: p.name, whatsapp: p.whatsapp, t: new Date().toISOString(), dirty: 1 } satisfies ProfileBlock).then(afterChange);
   }), [afterChange]);
 
-  const addEntry = useCallback(async (input: NewEntryInput, id?: string): Promise<string> => {
+  // What is kept beside a payment about its card, written with the payment.
+  const keepLink = useCallback(async (id: string, patch: LinkPatch | undefined) => {
+    if (!patch) return;
+    const nowIso = new Date().toISOString();
+    await engRef.current?.store.mutateMeta<CardLinks>('cardLinks', (cur) => setLink(cur ?? {}, id, patch, nowIso));
+  }, []);
+
+  const addEntry = useCallback(async (input: NewEntryInput, id?: string, link?: LinkPatch): Promise<string> => {
     const e = engRef.current;
     if (!e) return '';
     const entry = makeEntry(input, new Date().toISOString(), id);
+    await keepLink(entry.id, link);
     await e.store.putEntries([entry]);
     await afterChange();
     return entry.id;
-  }, [afterChange]);
+  }, [afterChange, keepLink]);
 
   // Each change reads and writes inside one storage transaction, so a sync running at the same moment cannot
   // overwrite it with an older copy.
-  const updateEntry = useCallback(async (id: string, changes: Partial<NewEntryInput>) => {
+  const updateEntry = useCallback(async (id: string, changes: Partial<NewEntryInput>, link?: LinkPatch) => {
     const e = engRef.current;
     if (!e) return;
     const nowIso = new Date().toISOString();
+    await keepLink(id, link);
     await e.store.mutateEntries([id], (cur) => (cur ? editEntry(cur, changes, nowIso) : undefined));
     await afterChange();
-  }, [afterChange]);
+  }, [afterChange, keepLink]);
 
   const removeEntry = useCallback(async (id: string) => {
     const e = engRef.current;
@@ -319,10 +341,11 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     await afterChange();
   }, [afterChange]);
 
-  const undoEntry = useCallback(async (before: Entry) => {
+  const undoEntry = useCallback(async (before: Entry, link?: CardLink | null) => {
     const e = engRef.current;
     if (!e) return;
     const nowIso = new Date().toISOString();
+    if (link !== undefined) await e.store.mutateMeta<CardLinks>('cardLinks', (cur) => (cur ? restoreLink(cur, before.id, link ?? undefined, nowIso) : undefined));
     await e.store.mutateEntries([before.id], (cur) => (cur ? restoreEntry(cur, before, nowIso) : undefined));
     await afterChange();
   }, [afterChange]);
@@ -530,10 +553,10 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     await afterChange();
   }, [afterChange]);
 
-  const addRecurring = useCallback(async (i: RecurInput, loggedMonth?: string): Promise<string | null> => {
+  const addRecurring = useCallback(async (i: RecurInput, loggedMonth?: string, id?: string): Promise<string | null> => {
     let error: string | null = null;
     await changeRecurring((items, nowIso) => {
-      const r = addRecurringTo(items, i, nowIso, undefined, loggedMonth);
+      const r = addRecurringTo(items, i, nowIso, id, loggedMonth);
       if (!r.ok) { error = r.error; return items; }
       return r.items;
     });
@@ -576,7 +599,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
   // 2.3: the accounts worked out now from what moves them: the latest payments, settle-ups and Udhaar (read from refs inside a change).
   const workedOf = (items: Goals) => {
     const l = liveRef.current;
-    return workAccounts(items, l.entries, meRef.current, isoDate(), cashMoves(l.settlements, items, meRef.current));
+    return workAccounts(items, l.entries, meRef.current, isoDate(), cashMoves(l.settlements, items, meRef.current), l.cards);
   };
   // net worth items: every change also writes today's snapshot (the same line as the typed updates), unless nothing is left to add up.
   // With accounts, the snapshot uses their worked-out figures.
@@ -592,6 +615,11 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     for (const [id, s] of Object.entries(setup.settings)) out = setSettings(out, id, s, nowIso);
     out = startAccounts(out, setup.figures, isoDate(), nowIso);
     return withSnapshot(out, auto, nowIso);
+  }), [changeGoals]);
+  // Every account confirmed at today's worked-out figure, so a new routing (a debit card moved to another bank) does not reach back.
+  const confirmAccounts = useCallback(() => changeGoals((items, nowIso) => {
+    const first = Object.values(items).find((i) => i.k === 'w' && !i.x && settingsOf(i));
+    return first?.k === 'w' ? changeAccount(items, first.id, settingsOf(first), workedOf(items), isoDate(), nowIso) : items;
   }), [changeGoals]);
   const setAccount = useCallback((id: string, settings: AccountSettings | null, auto: readonly AutoLine[]) =>
     changeGoals((items, nowIso) => withSnapshot(changeAccount(items, id, settings, workedOf(items), isoDate(), nowIso), auto, nowIso)), [changeGoals]);
@@ -694,7 +722,10 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     const it = claimed.item;
     if (it && how === 'log') {
       try {
-        await e.store.putEntries([makeEntry({ date: scheduledDate(it, month), category: it.c, amount: it.a, method: it.m, note: it.n }, nowIso)]);
+        const entry = makeEntry({ date: scheduledDate(it, month), category: it.c, amount: it.a, method: it.m, note: it.n }, nowIso);
+        const card = recurCard((await e.store.getMeta<CardsBlock>('cards'))?.items ?? {}, id);
+        if (card && it.m === 'Card') await keepLink(entry.id, { card: card.id });
+        await e.store.putEntries([entry]);
       } catch (err) {
         await e.store.mutateMeta<RecurBlock>('recurring', (cur) => (cur?.items[id] ? { items: { ...cur.items, [id]: { ...cur.items[id]!, l: claimed.before } }, dirty: 1 } : undefined));
         await afterChange();
@@ -728,6 +759,12 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     if (Object.keys(b.goals).length) {
       await e.store.mutateMeta<GoalsBlock>('goals', (cur) => ({ items: mergeGoals(cur?.items ?? {}, b.goals), dirty: 1 }));
     }
+    if (Object.keys(b.cards).length) {
+      await e.store.mutateMeta<CardsBlock>('cards', (cur) => ({ items: mergeCards(cur?.items ?? {}, b.cards), dirty: 1 }));
+    }
+    if (Object.keys(b.cardLinks).length) {
+      await e.store.mutateMeta<CardLinks>('cardLinks', (cur) => restoreLinks(cur ?? {}, b.cardLinks));
+    }
     await afterChange();
     return { added, updated };
   }, [afterChange]);
@@ -759,7 +796,14 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
   }, [reload]);
 
   const own = useMemo(() => all.filter((e) => isMine(e, me)), [all, me]);
-  liveRef.current = { entries: accountEntries(own, all.filter((e) => e.group_id && !e.deleted_at), me), settlements };
+  const cardActions = useCardActions(engRef, afterChange);
+  const today = isoDate();
+  const cardView = useMemo(() => cardViewOf({ cards, links: cardLinks, entries: all, me, today }), [cards, cardLinks, all, me, today]);
+  // what a friend added and the person paid by card is kept beside it, so leaving the group does not change what is owed
+  useEffect(() => {
+    if (cardView.credit) void cardActions.setLinks(keptCopies({ cards, links: cardLinks, entries: all, me, today }));
+  }, [cardView, cardActions, cards, cardLinks, all, me, today]);
+  liveRef.current = { entries: accountEntries(own, all.filter((e) => e.group_id && !e.deleted_at), me), settlements, cards: { cards, view: cardView } };
   const categories = useMemo(() => categoryList(mine), [mine]);
   const dueItems = useMemo<DueItem[]>(() => dueItemsOf(goals), [goals]);
   const value = useMemo<AppApi>(() => ({
@@ -774,6 +818,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     groups, members, invites, groupRepeats, settlements, joinCode, clearJoinCode,
     dueItems, mine, categories, recurring, addRecurring, editRecurring, removeRecurring, logRecurring,
     goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions,
+    cards, cardLinks, cardView, cardActions, confirmAccounts,
     sync,
     syncEnabled,
     toastMsg,
@@ -782,7 +827,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets,
     addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat,
     syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll,
-  }), [loaded, eng, all, own, me, receipts, lockCfg, locked, unlock, setPin, updateLock, addReceipts, removeReceipt, receiptBlob, fetchHistory, loadSessions, loadSignInLog, groups, members, invites, groupRepeats, settlements, joinCode, clearJoinCode, dueItems, mine, categories, recurring, addRecurring, editRecurring, removeRecurring, logRecurring, goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions, sync, toastMsg, toastAction, toast, addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets, addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat, syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll]);
+  }), [cards, cardLinks, cardView, cardActions, confirmAccounts, loaded, eng, all, own, me, receipts, lockCfg, locked, unlock, setPin, updateLock, addReceipts, removeReceipt, receiptBlob, fetchHistory, loadSessions, loadSignInLog, groups, members, invites, groupRepeats, settlements, joinCode, clearJoinCode, dueItems, mine, categories, recurring, addRecurring, editRecurring, removeRecurring, logRecurring, goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions, sync, toastMsg, toastAction, toast, addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets, addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat, syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

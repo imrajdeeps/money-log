@@ -14,6 +14,7 @@ export interface ParsedMessage {
   merchant: string | null;
   date: string | null; // YYYY-MM-DD, null = not in the message (today)
   method: Method | null;
+  card?: 'bill' | 'refund'; // a message about a credit card: its bill was paid, or money went back on it (2.4)
   ref: string | null; // the bank's reference number, used to notice the same message pasted twice
 }
 
@@ -101,6 +102,14 @@ function findRef(text: string): string | null {
   return m ? m[1]!.toUpperCase() : null;
 }
 
+// "Payment of Rs 12,400 received on your HDFC Credit Card": the card's bill was paid, so it is not a purchase. A refund or cashback
+// credited to a credit card goes back on it.
+function cardMessage(text: string): 'bill' | 'refund' | undefined {
+  if (!/\bcredit\s*card\b|\bcard (?:ending|no\.?|xx)/i.test(text) || !/\b(?:received|credited|refunded|reversed)\b/i.test(text)) return undefined;
+  if (/\brefund|\brevers|\bcash ?back\b/i.test(text)) return 'refund';
+  return /\bpayment\b/i.test(text) && /\bcredit\s*card\b/i.test(text) && !/\b(?:spent|purchase|debited)\b/i.test(text) ? 'bill' : undefined;
+}
+
 export function parseMessage(raw: string, today: string): MessageResult {
   const text = raw.replace(/\s+/g, ' ').trim();
   if (text === '') return { ok: false, problem: tr('Paste a payment message first.') };
@@ -111,10 +120,11 @@ export function parseMessage(raw: string, today: string): MessageResult {
   if (amount === null) return { ok: false, problem: tr('No amount found in that message. Type the payment in below.') };
   const out = OUT.exec(text);
   const into = IN.exec(text);
-  const kind: EntryKind = into && (!out || into.index < out.index) ? 'in' : 'out';
+  const card = cardMessage(text);
+  const kind: EntryKind = card === 'refund' || (into && (!out || into.index < out.index)) ? 'in' : 'out';
   const merchant = kind === 'in' ? (findSender(text) ?? findMerchant(text)) : findMerchant(text);
   const incomeCategory = kind === 'in' ? incomeHint(text) : null;
-  return { ok: true, payment: { kind, incomeCategory, amount, merchant, date: findDate(text, today), method: findMethod(text), ref: findRef(text) } };
+  return { ok: true, payment: { kind, incomeCategory, amount, merchant, date: findDate(text, today), method: findMethod(text), ref: findRef(text), ...(card ? { card } : {}) } };
 }
 
 // ---------------------------------------------------------------- the note, and noticing the same message twice

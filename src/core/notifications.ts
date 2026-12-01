@@ -14,11 +14,13 @@ import { agoText, deviceName } from './signins.ts';
 import type { SessionInfo } from './signins.ts';
 import type { MonthRow } from './logic.ts';
 import type { RecurDue } from './recurring.ts';
+import type { DueBill } from './cardView.ts';
 
 export type Tone = 'attention' | 'soon' | 'reminder';
 export type OpenTarget =
   | { to: 'plan'; part: 'due' | 'goals' | 'networth' }
   | { to: 'month' }
+  | { to: 'card'; id: string }
   | { to: 'group'; id: string }
   | { to: 'settings'; part: 'recurring' | 'backup' | 'account' | 'password' };
 
@@ -35,6 +37,7 @@ export interface NoticeInput {
   groups: { id: string; name: string; balance: number }[]; // groups with company; balance in rupees: positive = owed to the person
   netWorth: NetNow | null;
   worthCheck?: { day: number; last: string | null; asks: number } | null; // 2.3: net worth worked out from accounts: the check-in day, the last check-in, how many figures it asks
+  cardBills?: DueBill[]; // 2.4: card bills to pay, overdue or due soon
   lastBackupMs: number | null; // when a backup was last downloaded on this device
   hasPayments: boolean;
   sync: { mode: string; pending: number; lastSync: number | null; error: string | null };
@@ -74,7 +77,25 @@ function dueNotices(i: NoticeInput): Notice[] {
     const detail = [item.amount ? fmtINR(item.amount) : null, shortDate(item.due)].filter(Boolean).join(' · ');
     out.push({ key: `due:${item.k}:${stage}`, kind: 'due', tone: stage === 'overdue' ? 'attention' : 'soon', title: dueTitle(item, days, stage), detail, open: { to: 'plan', part: 'due' } });
   }
-  return out.sort((a, b) => a.key.localeCompare(b.key));
+  return [...out.sort((a, b) => a.key.localeCompare(b.key)), ...cardNotices(i)];
+}
+
+// 2.4: a card's bill, as a due item (a kind of its own would make older versions drop the person's switches).
+function cardNotices(i: NoticeInput): Notice[] {
+  return (i.cardBills ?? []).map((b): Notice => {
+    const days = daysBetween(i.today, b.due);
+    const stage = dueStage(days);
+    return {
+      key: `card:${b.card.id}:${b.statement}:${stage}`, kind: 'due', tone: stage === 'overdue' ? 'attention' : 'soon',
+      title: billTitle(b, days, stage), detail: `${fmtINR(b.left)} · ${shortDate(b.due)}`, open: { to: 'card', id: b.card.id },
+    };
+  });
+}
+
+function billTitle(b: DueBill, days: number, stage: DueStage): string {
+  if (stage === 'overdue') return tr('{0} bill is overdue by {1} day{2}', b.card.n, -days, plural(-days));
+  if (stage === 'today') return tr('{0} bill is due today', b.card.n);
+  return tr('{0} bill is due {1}', b.card.n, dueRelative(days));
 }
 
 function recurringNotices(i: NoticeInput): Notice[] {

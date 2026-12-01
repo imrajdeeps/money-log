@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../data/context.tsx';
+import { RepeatPaidWith } from '../payments/index.ts';
 import { ask } from '../../ui/confirm.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 import { changeFrom, inRepeat, prevMonth, repeatState, scaleShares, sharesTotal, skipMonth } from '../../core/groupRepeats.ts';
@@ -162,6 +163,7 @@ export function RepeatSheet({ r, group, me, nameOf, onClose }: Readonly<{ r: Gro
       </div>
       {(mine || admin) && !editing && <Menu r={r} onEdit={() => setEditing(true)} onClose={close} stopOnly={!mine} />}
       {mine && editing && <EditRepeat r={r} group={group} me={me} nameOf={nameOf} onDone={close} onCancel={() => setEditing(false)} />}
+      {!editing && !r.stopped_at && <RepeatPaidWith r={r} me={me} />}
       {!mine && !admin && <p className="m-0 pt-3 text-[13px] leading-[19px] text-muted">{tr('Only the people in it can change, skip or stop it.')}</p>}
       {!editing && <button type="button" className={ui.btn('outline', 'none', 'w-full mt-2.5 min-h-[52px] text-[16px]')} onClick={close}>{tr('Cancel')}</button>}
     </dialog>

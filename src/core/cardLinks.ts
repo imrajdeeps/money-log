@@ -51,6 +51,13 @@ export function mergeLinks(local: CardLinks, remote: readonly CardLink[]): CardL
   return out;
 }
 
+/** The rows of a backup: the later change wins, and what changes here has to go up. */
+export function restoreLinks(local: CardLinks, backup: CardLinks): CardLinks {
+  const out = mergeLinks(local, Object.values(backup));
+  for (const [id, l] of Object.entries(out)) if (l !== linkOf(local, id)) out[id] = { ...l, dirty: 1 };
+  return out;
+}
+
 /** Mark rows as sent, unless they changed while they were on their way. */
 export function markSent(links: CardLinks, sent: readonly CardLink[]): CardLinks {
   const out: CardLinks = { ...links };

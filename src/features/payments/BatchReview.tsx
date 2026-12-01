@@ -1,3 +1,8 @@
+import { BILL_CATEGORY, usableCards } from '../../core/cards.ts';
+import type { Cards } from '../../core/cards.ts';
+import type { LinkPatch } from '../../core/cardLinks.ts';
+import { choiceFor, isBill, linkFor, named } from './payChoice.ts';
+import type { ParsedMessage } from './smsParse.ts';
 import { useMemo, useState } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { fmtINR, isoDate } from '../../core/logic.ts';
@@ -10,6 +15,12 @@ import { tr } from '../../core/i18n.ts';
 // Several bank messages pasted together: each is read, shown as a line to tick, and the ticked ones are saved in one go. A missed week
 // becomes a minute of catching up. Messages that look already saved (the same reference) start unticked, and a line can only be saved
 // once it has a category (money received has its own list of categories).
+// The card a message is about: the one it names, else the one used last; for a card's bill, the card it pays.
+function batchLink(cards: Cards, p: ParsedMessage, text: string, category: string): LinkPatch | undefined {
+  const save = { choice: choiceFor(cards, p.method, text), kind: p.kind, category, date: '', private: true, mine: true, billTo: null };
+  return linkFor(cards, isBill(cards, save) ? { ...save, choice: { method: p.method === 'Card' ? null : p.method, card: null }, billTo: named(cards, text, 'c')?.id ?? null } : save);
+}
+
 export function BatchReview({ onClose, onSaved }: Readonly<{ onClose: () => void; onSaved: () => void }>) {
   const app = useApp();
   const [text, setText] = useState('');
@@ -21,7 +32,7 @@ export function BatchReview({ onClose, onSaved }: Readonly<{ onClose: () => void
   const names = useMemo(() => app.categories.map((c) => c.name), [app.categories]);
 
   function read() {
-    const r = readBatch(text, isoDate(), app.entries, app.categories);
+    const r = readBatch(text, isoDate(), app.entries, app.categories, usableCards(app.cards, 'c').length > 0 ? BILL_CATEGORY : null);
     setRows(r);
     setPicked(Object.fromEntries(r.map((x) => [x.key, x.payment !== null && !x.duplicate && x.category !== null])));
     setCats(Object.fromEntries(r.map((x) => [x.key, x.category ?? ''])));
@@ -38,7 +49,7 @@ export function BatchReview({ onClose, onSaved }: Readonly<{ onClose: () => void
     try {
       for (const r of chosen) {
         const p = r.payment!;
-        await app.addEntry({ amount: p.amount, category: cats[r.key]!, method: p.method, note: r.note, date: p.date ?? isoDate(), kind: p.kind });
+        await app.addEntry({ amount: p.amount, category: cats[r.key]!, method: p.method, note: r.note, date: p.date ?? isoDate(), kind: p.kind }, undefined, batchLink(app.cards, p, r.text, cats[r.key]!));
         saved++;
         setPicked((cur) => ({ ...cur, [r.key]: false })); // a saved one cannot be saved again by another tap
       }

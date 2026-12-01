@@ -1,0 +1,102 @@
+// How a payment is paid, as the forms choose it (version 2.4): a way of paying, and for a card which one. Pure but for what the device
+// remembers (the card used last), which is a convenience only.
+import { billCardOf, cardOf, isBillCategory, mainCard, usableCards } from '../../core/cards.ts';
+import type { Card, CardKind, Cards } from '../../core/cards.ts';
+import type { LinkPatch } from '../../core/cardLinks.ts';
+import type { EntryKind, Method } from '../../core/logic.ts';
+import { tr } from '../../core/i18n.ts';
+
+export interface PayChoice { method: Method | null; card: string | null }
+
+export type PayKind = 'UPI' | CardKind | 'Card' | 'Cash' | 'Other';
+export const payKindName = (k: PayKind): string => {
+  if (k === 'c') return tr('Credit card');
+  if (k === 'd') return tr('Debit card');
+  return k;
+};
+
+/** The kind of paying a choice is: a card by its kind, or Card when it names none. */
+export function kindOf(cards: Cards, v: PayChoice): PayKind | null {
+  if (v.method !== 'Card') return v.method;
+  return cardOf(cards, v.card)?.y ?? 'Card';
+}
+
+/** The kinds to show: credit and debit when there are such cards, and Card when no credit card is set up or the choice names none. */
+export function payKinds(cards: Cards, v: PayChoice): PayKind[] {
+  const credit = usableCards(cards, 'c').length > 0;
+  const debit = usableCards(cards, 'd').length > 0;
+  const now = kindOf(cards, v);
+  const out: PayKind[] = ['UPI'];
+  if (credit || now === 'c') out.push('c');
+  if (debit || now === 'd') out.push('d');
+  if (!credit || now === 'Card') out.push('Card');
+  return [...out, 'Cash', 'Other'];
+}
+
+/** The cards to show under a kind: those in use, and the chosen one when it no longer is. */
+export function cardChoices(cards: Cards, v: PayChoice): Card[] {
+  const kind = kindOf(cards, v);
+  if (kind !== 'c' && kind !== 'd') return [];
+  const list = usableCards(cards, kind);
+  const chosen = cardOf(cards, v.card);
+  return chosen && !list.some((c) => c.id === chosen.id) ? [...list, chosen] : list;
+}
+
+const KEY = (kind: CardKind): string => `money-log.card.${kind}`;
+
+/** The card picked first: the one used last on this device, else the main one, else the first. */
+export function firstCard(cards: Cards, kind: CardKind): Card | null {
+  const list = usableCards(cards, kind);
+  let last: string | null = null;
+  try { last = localStorage.getItem(KEY(kind)); } catch { /* a remembered card is a convenience only */ }
+  return list.find((c) => c.id === last) ?? list.find((c) => c.id === mainCard(cards)?.id) ?? list[0] ?? null;
+}
+
+export function rememberCard(cards: Cards, v: PayChoice): void {
+  const c = v.method === 'Card' ? cardOf(cards, v.card) : null;
+  if (!c) return;
+  try { localStorage.setItem(KEY(c.y), c.id); } catch { /* as above */ }
+}
+
+/** The choice for a kind just tapped (tapped again: none). */
+export function pickKind(cards: Cards, kind: PayKind, v: PayChoice): PayChoice {
+  if (kindOf(cards, v) === kind) return { method: null, card: null };
+  if (kind === 'c' || kind === 'd') return { method: 'Card', card: firstCard(cards, kind)?.id ?? null };
+  return { method: kind, card: null };
+}
+
+/** A way of paying read from a message or a typed line: a card becomes the one used last, credit unless the words say debit. */
+export function choiceFor(cards: Cards, method: Method | null, words = ''): PayChoice {
+  if (method !== 'Card') return { method, card: null };
+  return { method, card: (named(cards, words) ?? firstCard(cards, /\bdebit\b/i.test(words) && usableCards(cards, 'd').length > 0 ? 'd' : 'c'))?.id ?? null };
+}
+
+/** The card a text names: every word of its name of three letters or more is in it. */
+export function named(cards: Cards, text: string, kind?: CardKind): Card | null {
+  const t = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+  const words = (c: Card) => c.n.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && w !== 'card' && w !== 'credit' && w !== 'debit' && w !== 'bank');
+  return usableCards(cards, kind).find((c) => words(c).length > 0 && words(c).every((w) => t.includes(` ${w} `))) ?? null;
+}
+
+export interface PaySave { choice: PayChoice; kind: EntryKind; category: string; date: string; private: boolean; mine: boolean; billTo: string | null }
+
+/** Whether this is a payment of a card's bill, and so has a card it pays. */
+export const isBill = (cards: Cards, p: Pick<PaySave, 'kind' | 'category' | 'private'>): boolean => p.kind === 'out' && p.private && isBillCategory(cards, p.category);
+
+/** The card the bill is for until one is picked. */
+export const billDefault = (cards: Cards, category: string): string | null =>
+  billCardOf(cards, category, '9999-12-31')?.id ?? mainCard(cards)?.id ?? usableCards(cards, 'c')[0]?.id ?? null;
+
+/** What stops a save: a card's bill cannot be paid from a credit card. */
+export const payProblem = (cards: Cards, p: PaySave): string | null =>
+  (isBill(cards, p) && kindOf(cards, p.choice) === 'c' ? tr('A card bill cannot be paid from a credit card. Choose UPI, a debit card, cash or other.') : null);
+
+/** What is kept beside the payment (nothing when no card is set up). */
+export function linkFor(cards: Cards, p: PaySave): LinkPatch | undefined {
+  if (Object.keys(cards).length === 0) return undefined;
+  const bill = isBill(cards, p);
+  return {
+    card: p.mine && p.choice.method === 'Card' ? p.choice.card : null,
+    to_card: bill ? p.billTo ?? billDefault(cards, p.category) : null,
+  };
+}

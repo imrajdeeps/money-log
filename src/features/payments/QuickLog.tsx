@@ -7,7 +7,11 @@ import { BatchReview } from './BatchReview.tsx';
 import { QuickLineBox } from './QuickLineBox.tsx';
 import type { QuickLine } from './quickLine.ts';
 import { KindSwitch } from './KindSwitch.tsx';
-import { MethodChips } from './MethodChips.tsx';
+import { BillTo, PayChips } from './PayChips.tsx';
+import { billDefault, choiceFor, isBill, linkFor, named, payProblem, rememberCard } from './payChoice.ts';
+import type { PayChoice, PaySave } from './payChoice.ts';
+import { BILL_CATEGORY } from '../../core/cards.ts';
+import type { LinkPatch } from '../../core/cardLinks.ts';
 import { PendingPhotos } from './PendingPhotos.tsx';
 import { CoupleSplit } from './CoupleSplit.tsx';
 import { SplitEditor, freshSplit } from './SplitEditor.tsx';
@@ -15,6 +19,7 @@ import type { SplitState } from './SplitEditor.tsx';
 import { activeMembers } from '../../core/groups.ts';
 import type { Member } from '../../core/groups.ts';
 import { alreadyAdded, noteFor, parseMessage, suggestCategory } from './smsParse.ts';
+import type { ParsedMessage } from './smsParse.ts';
 import { METHODS, catKey, fmtINR, isoDate, monthOf, newId, parseAmount } from '../../core/logic.ts';
 import { RepeatTick, repeatSaveNote } from './RepeatTick.tsx';
 import type { RepeatGroup } from './RepeatTick.tsx';
@@ -53,11 +58,14 @@ const saveLabel = (isIn: boolean, shared: boolean, busy = false): string => {
 
 // The payment form behind the "+ Add expense" button. It lives in a sheet that stays mounted, so a half-typed payment
 // survives closing it; the sheet focuses the amount (amountRef) the moment it opens.
-export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind, group: presetGroup, sms, onSms, onSeeAll }: Readonly<{ amountRef: RefObject<HTMLInputElement | null>; onSaved: () => void; category?: string; kind?: EntryKind; group?: string; sms?: string | null; onSms?: () => void; onSeeAll?: () => void }>) {
+export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind, group: presetGroup, bill, sms, onSms, onSeeAll }: Readonly<{ amountRef: RefObject<HTMLInputElement | null>; onSaved: () => void; category?: string; kind?: EntryKind; group?: string; bill?: { card: string; amount: string }; sms?: string | null; onSms?: () => void; onSeeAll?: () => void }>) {
   const app = useApp();
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
-  const [method, setMethod] = useState<Method | null>(lastMethod);
+  const [pay, setPay] = useState<PayChoice>({ method: lastMethod(), card: null });
+  const [payTouched, setPayTouched] = useState(false);
+  const [billTo, setBillTo] = useState<string | null>(null);
+  const method = pay.method;
   const [note, setNote] = useState('');
   const [date, setDate] = useState<string | null>(null); // null = today
   const [error, setError] = useState('');
@@ -107,10 +115,38 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     setError('');
   }
 
-  function pickMethod(m: Method | null) {
-    setMethod(m);
-    try { localStorage.setItem(METHOD_KEY, m ?? ''); } catch { /* a remembered choice is a convenience only */ }
+  function pickPay(v: PayChoice) {
+    setPay(v);
+    setPayTouched(true);
+    setError('');
+    try { localStorage.setItem(METHOD_KEY, v.method ?? ''); } catch { /* a remembered choice is a convenience only */ }
   }
+  // the way of paying remembered from last time is a card: the one used last, once the cards are known
+  useEffect(() => {
+    if (!payTouched) setPay((cur) => (cur.method === 'Card' && cur.card === null ? choiceFor(app.cards, 'Card') : cur));
+  }, [app.cards, payTouched]);
+
+  const privately = groupId === '';
+  const iPay = privately || split?.paidBy === app.me;
+  const paySave = (): PaySave => ({ choice: pay, kind, category, date: date ?? today, private: privately, mine: iPay, billTo });
+  const billing = isBill(app.cards, { kind, category, private: privately });
+  // a card's bill is paid from the bank: opened from its page, or its category chosen
+  const startBill = (card: string | null) => {
+    setBillTo(card ?? billDefault(app.cards, BILL_CATEGORY));
+    setPay({ method: 'UPI', card: null });
+    setPayTouched(true);
+  };
+  useEffect(() => {
+    if (!bill) return;
+    setKind('out');
+    setGroupId('');
+    setSplitOn(false);
+    setCategory(BILL_CATEGORY);
+    if (bill.amount) setAmount(bill.amount);
+    setBillTo(bill.card);
+    setPay({ method: 'UPI', card: null });
+    setPayTouched(true);
+  }, [bill]);
 
   const fail = (msg: string) => setError(msg);
 
@@ -123,7 +159,8 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     const cat = p.kind === 'in' ? p.incomeCategory : suggestCategory(p.merchant, app.entries, app.categories);
     setAmount(String(p.amount));
     setDate(p.date && p.date !== today ? p.date : null);
-    if (p.method) pickMethod(p.method);
+    if (p.card === 'bill' && billDefault(app.cards, BILL_CATEGORY)) return readBill(p, text);
+    if (p.method) pickPay(choiceFor(app.cards, p.method, text));
     setNote(noteFor(p));
     if (cat) setCategory(cat);
     setError('');
@@ -132,12 +169,22 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     setReadNote({ text: tr('Filled in: {0}.{1} Check it, then save.{2}', bits, cat ? '' : ' ' + tr('Pick a category.'), dup), bad: dup !== '' });
   }
 
+  // "Payment received on your credit card": that card's bill was paid, so nothing was bought
+  function readBill(p: ParsedMessage, text: string) {
+    setKind('out');
+    setCategory(BILL_CATEGORY);
+    startBill(named(app.cards, text, 'c')?.id ?? null);
+    setNote(noteFor(p));
+    setError('');
+    setReadNote({ text: tr('Filled in: a payment of {0} to your card. Check which card, then save.', fmtINR(p.amount)), bad: false });
+  }
+
   // "450 swiggy upi" typed in one line: fills the form, saves nothing
   function fillFromLine(l: QuickLine) {
     setKind('out');
     setAmount(String(l.amount));
     setNote(l.note);
-    if (l.method) pickMethod(l.method);
+    if (l.method) pickPay(choiceFor(app.cards, l.method, l.debit ? 'debit' : ''));
     setDate(l.date);
     setCategory(l.category ?? '');
     setError('');
@@ -166,7 +213,8 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
 
   // Money received: always private, no photos, no split, no repeat. Everything else is cleared as after a payment.
   async function saveIncome(amt: number, d: string, stay: boolean) {
-    await app.addEntry({ amount: amt, category, method, note: note.trim(), date: d, kind: 'in' });
+    await app.addEntry({ amount: amt, category, method, note: note.trim(), date: d, kind: 'in' }, undefined, linkFor(app.cards, paySave()));
+    rememberCard(app.cards, pay);
     app.toast(d > today ? tr('Recorded {0} for {1}', fmtINR(amt), shortDate(d)) : tr('Received {0} · {1}', fmtINR(amt), category));
     clearForm(stay);
   }
@@ -180,6 +228,7 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     setCategory('');
     setDate(null);
     setRepeat(false);
+    setBillTo(null);
     setError('');
     if (stay) {
       // "Save and add another": the form stays, ready for the next one, for the same group (with a fresh split) or the same Received
@@ -216,7 +265,9 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
   async function saidAfter(id: string, amt: number, d: string, recur: RecurInput | null): Promise<string> {
     let toast = tr('Saved {0} · {1}', fmtINR(amt), category);
     if (recur) {
-      const why = await app.addRecurring(recur, monthOf(d)); // done for the month it was logged in
+      const recurId = newId();
+      const why = await app.addRecurring(recur, monthOf(d), recurId); // done for the month it was logged in
+      if (!why && method === 'Card' && pay.card) await app.cardActions.setRecurCard(recurId, pay.card);
       toast += why ? tr('. It could not be set to repeat: {0}', why) : tr('. It will come up every month.');
     }
     return toast + (await photoNote(id));
@@ -228,10 +279,12 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     const entryId = newId();
     let toast = tr('Saved {0} · {1}', fmtINR(amt), category);
     try {
-      await app.addGroupRepeat({ id: newId(), groupId: g.group_id, category, note: note.trim(), amount: amt, day: Number(d.slice(8, 10)), paidBy: g.paid_by, shares: g.shares, entryId, date: d });
+      const repeatId = newId();
+      await app.addGroupRepeat({ id: repeatId, groupId: g.group_id, category, note: note.trim(), amount: amt, day: Number(d.slice(8, 10)), paidBy: g.paid_by, shares: g.shares, entryId, date: d });
       toast += tr('. It comes up every month in {0}.', groupName(g.group_id));
+      if (app.cardView.any && iPay) await app.cardActions.setRepeatPay(repeatId, monthOf(d), method === 'Card' ? pay.card : null);
     } catch (e) {
-      await app.addEntry({ amount: amt, category, method, note: note.trim(), date: d, group: g }, entryId);
+      await app.addEntry({ amount: amt, category, method, note: note.trim(), date: d, group: g }, entryId, linkFor(app.cards, paySave()));
       const why = e instanceof Error ? e.message : String(e);
       // with no connection the answer may only have been lost on the way back: say so, so nobody sets it up twice
       toast += why === 'No connection' ? tr('. With no connection it may not be set to repeat: look under Every month in {0} before setting it up again.', groupName(g.group_id)) : tr('. It could not be set to repeat: {0}', why);
@@ -244,13 +297,17 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     const basics = readBasics(amount, category, date, today);
     if ('problem' in basics) return fail(basics.problem);
     const { amt, date: d } = basics;
+    const badPay = payProblem(app.cards, paySave());
+    if (badPay) return fail(badPay);
     if (isIn) return saveIncome(amt, d, stay);
     const shared = sharedPart({ groupId, me: app.me, split, people, amt });
     if ('problem' in shared) return fail(shared.problem);
     const again = repeatPart({ repeat, groupId, category, amt, date: d, method, note: note.trim() });
     if ('problem' in again) return fail(again.problem);
     if (repeat && shared.group) return saveRepeating(amt, d, shared.group, stay);
-    const id = await app.addEntry({ amount: amt, category, method, note: note.trim(), date: d, group: shared.group });
+    const link: LinkPatch | undefined = linkFor(app.cards, paySave());
+    const id = await app.addEntry({ amount: amt, category, method, note: note.trim(), date: d, group: shared.group }, undefined, link);
+    rememberCard(app.cards, pay);
     app.toast(await saidAfter(id, amt, d, again.recur));
     clearForm(stay);
   }
@@ -331,7 +388,8 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
 
         <CategoryChips kind={kind} value={category} onChange={(v) => { setCategory(v); setError(''); }} />
 
-        <MethodChips value={method} onChange={pickMethod} options={METHODS} bare />
+        <PayChips value={pay} onChange={pickPay} income={isIn} plain={!iPay} />
+        {billing && <BillTo value={billTo ?? billDefault(app.cards, category)} onChange={setBillTo} />}
 
         <DateChips date={date} today={today} max={latestDay(today)} note={upcomingNote(date, today, groupId !== '')} onChange={(d) => { setDate(d); setError(''); }} bare />
 

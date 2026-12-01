@@ -52,11 +52,11 @@ create table if not exists public.plan_blocks (
   primary key (owner_id, block)
 );
 
--- Only the blocks the app uses can be stored, so one account holds at most seven small rows here
+-- Only the blocks the app uses can be stored, so one account holds at most eight small rows here
 -- (categories = the categories and budgets set in the app, Release 4; recurring = payments that repeat every month;
--- goals = the goals and top-ups set in the app, version 1.10).
+-- goals = the goals and top-ups set in the app, version 1.10; cards = the cards set up in the app, version 2.4).
 alter table public.plan_blocks drop constraint if exists plan_blocks_block_known;
-alter table public.plan_blocks add constraint plan_blocks_block_known check (block in ('budget', 'due', 'networth', 'due_done', 'categories', 'recurring', 'goals'));
+alter table public.plan_blocks add constraint plan_blocks_block_known check (block in ('budget', 'due', 'networth', 'due_done', 'categories', 'recurring', 'goals', 'cards'));
 
 -- ---------------------------------------------------------------------------------
 -- the shared ledger (Release 2)
@@ -2449,3 +2449,78 @@ grant execute on function public.log_group_repeat(uuid, text, uuid) to authentic
 grant execute on function public.skip_group_repeat(uuid, text) to authenticated;
 grant execute on function public.edit_group_repeat(uuid, numeric, int, jsonb) to authenticated;
 grant execute on function public.stop_group_repeat(uuid) to authenticated;
+
+-- =================================================================================
+-- Version 2.4: Cards
+-- =================================================================================
+-- Which card a payment was paid with, how the person paid one that somebody else added, the card a bill payment pays, the bill it was
+-- moved to, and whether it was paid ahead. Private to its owner, beside the payment: the payment itself keeps saying Card, so nobody in a
+-- group learns which card. id is the payment's id. There is no foreign key, and the key is the owner and the payment together, so a row
+-- says nothing about whether a payment exists or whether somebody else has a row for it. amount and day are kept only for an expense
+-- somebody else added, so leaving its group does not change what is owed on the card. Rows are never deleted: one no longer needed is
+-- emptied. The cards themselves are the block 'cards' of plan_blocks (see the top of this file).
+create table if not exists public.card_links (
+  owner_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  id          uuid not null,
+  how         text check (how in ('UPI', 'Card', 'Cash', 'Other')),
+  card        uuid,
+  to_card     uuid,
+  bill        date check (bill between date '2000-01-01' and date '2100-12-31'),
+  ahead       boolean not null default false,
+  amount      numeric(12, 2) check (amount > 0 and amount < 1000000000),
+  day         date check (day between date '2000-01-01' and date '2100-12-31'),
+  updated_at  timestamptz not null default now(),
+  synced_at   timestamptz not null default now(),
+  primary key (owner_id, id),
+  constraint card_links_copy_whole check ((amount is null) = (day is null))
+);
+create index if not exists card_links_sync_idx on public.card_links (owner_id, synced_at, id);
+
+drop trigger if exists card_links_keep_latest_edit on public.card_links;
+create trigger card_links_keep_latest_edit
+  before update on public.card_links
+  for each row execute function public.keep_latest_edit();
+drop trigger if exists card_links_touch_synced_at on public.card_links;
+create trigger card_links_touch_synced_at
+  before insert or update on public.card_links
+  for each row execute function public.touch_synced_at();
+
+-- Its own cap: the shared one only knows entries and settlements. (Runs as the caller; counts only the rows they can see.)
+create or replace function public.enforce_card_links_cap()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  cap int := tg_argv[0]::int;
+  n int;
+begin
+  if exists (select 1 from public.card_links l where l.owner_id = new.owner_id and l.id = new.id) then return new; end if; -- an upsert of an existing row
+  select count(*) into n from (select 1 from public.card_links l where l.owner_id = new.owner_id limit cap) s;
+  if n >= cap then
+    raise exception 'This account has reached its limit of % rows', cap using errcode = '53400';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.enforce_card_links_cap() from public, anon, authenticated;
+
+drop trigger if exists card_links_cap on public.card_links;
+create trigger card_links_cap before insert on public.card_links
+  for each row execute function public.enforce_card_links_cap(20000);
+
+alter table public.card_links enable row level security;
+alter table public.card_links force row level security;
+revoke all on public.card_links from anon, authenticated;
+grant select, insert, update on public.card_links to authenticated; -- no delete: a row no longer needed is emptied
+
+drop policy if exists card_links_select on public.card_links;
+drop policy if exists card_links_insert on public.card_links;
+drop policy if exists card_links_update on public.card_links;
+create policy card_links_select on public.card_links for select to authenticated
+  using (owner_id = (select auth.uid()));
+create policy card_links_insert on public.card_links for insert to authenticated
+  with check (owner_id = (select auth.uid()));
+create policy card_links_update on public.card_links for update to authenticated
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));

@@ -3,6 +3,7 @@ import { isMine } from '../core/logic.ts';
 import type { Entry } from '../core/logic.ts';
 import type { Settlement } from '../core/groups.ts';
 import type { Receipt } from '../core/receipts.ts';
+import type { CardLink } from '../core/cardLinks.ts';
 import { SyncError } from './syncTypes.ts';
 
 // What this phone may send: its own rows, and shared rows only for groups the account is still in (the database would
@@ -57,6 +58,8 @@ export const toReceiptRow = (r: Receipt, uid: string) => ({
   deleted_at: r.deleted_at,
   purged_at: r.purged_at,
 });
+
+export const toLinkRow = ({ dirty: _dirty, ahead, ...l }: CardLink, uid: string) => ({ owner_id: uid, ...l, ahead: ahead === 1 });
 
 // Statuses that mean "this data was refused", as opposed to "the server is having a bad moment".
 export const isRefusal = (e: unknown): e is SyncError => e instanceof SyncError && e.kind === 'http' && [400, 403, 409, 413, 422].includes(e.status);
