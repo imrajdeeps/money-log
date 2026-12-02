@@ -233,6 +233,12 @@ async function asha(p: Page): Promise<void> {
   await step(p, 'plan-net-worth-history', 1, ['/plan'], B('See every update'));
   await step(p, 'plan-net-worth-history', 2, ['/networth'], B('6 months'));
   await step(p, 'plan-net-worth-history', 3, tap('Change or delete the update of 20'), B('Change the amount or date'), { full: true });
+  const cf = 'plan-count-payments-from-a-day';
+  await step(p, cf, 1, ['/plan'], B('Open Savings account'));
+  await step(p, cf, 2, tap('Open Savings account'), X('Counting from'));
+  await step(p, cf, 3, `T.btn('Change', 0).click(); await T.sleep(450);` + tap('Pick a date') + type('Day', '2026-12-01') + type('What it held at the start of', '90000'), F('What it held at the start of'), { pad: 170 });
+  await step(p, cf, 4, null, `T.all('[role=status]').at(-1)`, { pad: 120 });
+  await p.go('/plan', 1200);
   const go = 'plan-goals';
   await step(p, go, 1, ['/plan'], B('Add a goal'));
   await step(p, go, 2, tap('Add a goal') + type('Name', 'Emergency fund') + type('Target', '100000'), F('Target'), { pad: 190 });

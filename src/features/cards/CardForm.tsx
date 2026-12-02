@@ -86,7 +86,10 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
 
   async function change(c: Card) {
     // a debit card moved to another bank: what it took until now stays where it was
-    if (acc !== c.acc && isWorkedOut(app.goals)) await app.confirmAccounts();
+    if (acc !== c.acc && isWorkedOut(app.goals)) {
+      const problem = await app.confirmAccounts();
+      if (problem) return setError(problem);
+    }
     const r = await app.cardActions.edit(c.id, { name: d.name, statementDay: Number(d.statement), dueDay: Number(d.due), account: acc, ...(acc !== c.acc ? { cats } : {}) });
     if (!r.ok) return setError(r.error);
     if (credit && d.account === NEW) await app.cardActions.newItem(c.id);

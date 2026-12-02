@@ -24,9 +24,15 @@ export interface AccountSettings {
   mk: boolean; // a market value (mutual funds, stocks): asked at the check-in
   at: string | null; // when its figure was confirmed: a payment logged later that same day still counts
   ck: string | null; // the day its figure was last really given (a check-in, the set-up); null: the day it is confirmed on
+  sc: string | null; // 2.4.1: the day what moves the accounts last changed (any of them); a start date cannot go back before it
+  fx: Fix[]; // 2.4.1: changes made by hand to what it counts from (a start date), for Why it moved; the latest few
 }
 
-export const NO_SETTINGS: AccountSettings = { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null, ck: null };
+/** A change made by hand: on day d the account's figure today moved by a (a start date put earlier or later). */
+export interface Fix { d: string; a: number }
+const MAX_FIXES = 6;
+
+export const NO_SETTINGS: AccountSettings = { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null, ck: null, sc: null, fx: [] };
 const MAX_CATS = 12;
 
 const all = (items: Goals): WorthItem[] => Object.values(items).filter((v): v is WorthItem => v.k === 'w' && !v.x);
@@ -42,13 +48,19 @@ export function settingsOf(it: WorthItem): AccountSettings | null {
   const ir = typeof w.ir === 'number' && Number.isFinite(w.ir) && w.ir > 0 && w.ir <= 30 && it.s === 'a' ? round2(w.ir) : 0;
   const at = textOr(w.at, (s) => Number.isFinite(parseTs(s)));
   const ck = textOr(w.ck, isValidDate);
-  return { pay, inc: w.inc === 1 && it.s === 'a', cat, ir, mk: w.mk === 1 && it.s === 'a', at, ck };
+  return { pay, inc: w.inc === 1 && it.s === 'a', cat, ir, mk: w.mk === 1 && it.s === 'a', at, ck, sc: textOr(w.sc, isValidDate), fx: fixesOf(w.fx) };
 }
+
+const isFix = (f: unknown): f is Fix => {
+  const x = f as Fix | null;
+  return typeof x === 'object' && x !== null && isValidDate(x.d) && typeof x.a === 'number' && Number.isFinite(x.a) && Math.abs(x.a) < 1e12 && round2(x.a) === x.a;
+};
+const fixesOf = (v: unknown): Fix[] => (Array.isArray(v) ? v.filter(isFix).map((f) => ({ d: f.d, a: f.a })).slice(-MAX_FIXES) : []);
 
 /** What is stored in the item's `w` for these settings (null: kept by hand again). */
 export function settingsField(s: AccountSettings | null): Record<string, unknown> | undefined {
   if (!s) return undefined;
-  return { on: 1, pay: s.pay, ...(s.inc ? { inc: 1 } : {}), cat: s.cat.slice(0, MAX_CATS), ...(s.ir > 0 ? { ir: s.ir } : {}), ...(s.mk ? { mk: 1 } : {}), ...(s.at ? { at: s.at } : {}), ...(s.ck ? { ck: s.ck } : {}) };
+  return { on: 1, pay: s.pay, ...(s.inc ? { inc: 1 } : {}), cat: s.cat.slice(0, MAX_CATS), ...(s.ir > 0 ? { ir: s.ir } : {}), ...(s.mk ? { mk: 1 } : {}), ...(s.at ? { at: s.at } : {}), ...(s.ck ? { ck: s.ck } : {}), ...(s.sc ? { sc: s.sc } : {}), ...(s.fx.length > 0 ? { fx: s.fx.slice(-MAX_FIXES) } : {}) };
 }
 
 /** Whether net worth is worked out from accounts: at least one item has settings. */
@@ -280,9 +292,9 @@ export function workAccounts(items: Goals, entries: readonly Entry[], me: string
 /** An item's figure today: worked out for an account, typed (or a loan's estimate) for the rest. */
 export const figureOf = (it: WorthItem, worked: Readonly<Record<string, Worked>>, todayIso: string): number => worked[it.id]?.value ?? valueNow(it, todayIso);
 
-const withAt = (it: WorthItem, nowIso: string, ck: string): Record<string, unknown> | undefined => {
+const withAt = (it: WorthItem, nowIso: string, ck: string, sc?: string): Record<string, unknown> | undefined => {
   const s = settingsOf(it);
-  return s ? settingsField({ ...s, at: nowIso, ck }) : it.w;
+  return s ? settingsField({ ...s, at: nowIso, ck, ...(sc ? { sc } : {}) }) : it.w;
 };
 
 /**
@@ -308,6 +320,24 @@ function keptSurprise(it: WorthItem, value: number, todayIso: string): Pick<Wort
 }
 
 /**
+ * The accounts that work out below zero today (one you own holding less than nothing, or a card paid more than was owed, outside Settings). Their figure cannot be confirmed (an item you own cannot hold less than 0), so a
+ * change leaves them on their own day; a change that would change their figure is refused (changeBlockedBy).
+ */
+export function belowZero(items: Goals, worked: Readonly<Record<string, Worked>>): Set<string> {
+  return new Set(all(items).filter((i) => settingsOf(i) !== null && !worked[i.id]?.card && (worked[i.id]?.value ?? 0) < 0).map((i) => i.id));
+}
+
+/** The first account below zero whose figure a change would change (before and after, worked out the same way), or null. */
+export function changeBlockedBy(items: Goals, before: Readonly<Record<string, Worked>>, after: Readonly<Record<string, Worked>>, except: ReadonlySet<string> = new Set()): { id: string; name: string; value: number } | null {
+  for (const id of belowZero(items, before)) {
+    if (except.has(id)) continue; // given a figure in this very change
+    const was = before[id]!.value;
+    if (after[id]?.value !== was) return { id, name: (items[id] as WorthItem).n, value: was };
+  }
+  return null;
+}
+
+/**
  * Change what moves an account (or set it up, or keep it by hand again) from today on. Every account is first confirmed at today's
  * worked-out figure, so the new routing does not reach back into payments already counted; an item set up now starts from its figure today.
  */
@@ -315,16 +345,32 @@ export function changeAccount(items: Goals, id: string, s: AccountSettings | nul
   const cur = items[id];
   if (cur?.k !== 'w' || cur.x) return items;
   const out: Goals = { ...items };
+  const low = belowZero(items, worked);
   for (const it of all(items)) {
     if (!settingsOf(it) && it.id !== id) continue;
+    if (low.has(it.id)) continue; // below zero: left on its own day (2.4.1); before, it was set to 0, which made up money
     const value = Math.max(0, round2(figureOf(it, worked, todayIso)));
-    out[it.id] = { ...it, a: value, d: todayIso, ...keptSurprise(it, value, todayIso), w: withAt(it, nowIso, checkedOn(it)), t: laterThan(it.t, nowIso) };
+    out[it.id] = { ...it, a: value, d: todayIso, ...keptSurprise(it, value, todayIso), w: withAt(it, nowIso, checkedOn(it), todayIso), t: laterThan(it.t, nowIso) };
+  }
+  const old = settingsOf(cur);
+  if (low.has(id) && s && old) { // its own figure cannot be confirmed: it keeps its day and moment (the caller checks the change leaves its figure)
+    return setSettings(out, id, { ...s, at: old.at, ck: old.ck, sc: todayIso, fx: old.fx }, nowIso);
   }
   const given = checkedOn(cur);
   const checked = given < todayIso ? given : todayIso; // never ahead of today (a clock that was wrong once)
   // kept by hand: its day is the day its figure was last given; a loan's estimate counts from its day, so that stays today with its figure
   if (!s && cur.e === 0) out[id] = { ...(out[id] as WorthItem), d: checked };
-  return setSettings(out, id, s ? { ...s, at: nowIso, ck: checked } : null, nowIso);
+  return setSettings(out, id, s ? { ...s, at: nowIso, ck: checked, sc: todayIso, fx: old?.fx ?? s.fx } : null, nowIso);
+}
+
+/** The earliest day a start date can go back to: what moves the accounts changed later than that, so earlier payments may be counted elsewhere. */
+export function earliestStart(items: Goals): string | null {
+  let day: string | null = null;
+  for (const it of all(items)) {
+    const sc = settingsOf(it)?.sc ?? null;
+    if (sc !== null && (day === null || sc > day)) day = sc;
+  }
+  return day;
 }
 
 /**
@@ -428,9 +474,55 @@ export function startAccounts(items: Goals, figures: Readonly<Record<string, num
   for (const [id, n] of Object.entries(figures)) {
     const it = items[id];
     if (it?.k !== 'w' || it.x || !validFigure(n)) continue;
-    out[id] = { ...it, a: round2(n), d: todayIso, p: null, pd: '', w: withAt(it, nowIso, todayIso), t: laterThan(it.t, nowIso) };
+    out[id] = { ...it, a: round2(n), d: todayIso, p: null, pd: '', w: withAt(it, nowIso, todayIso, todayIso), t: laterThan(it.t, nowIso) };
   }
   return out;
+}
+
+// ---------------------------------------------------------------- the start date (2.4.1)
+/** Whether payments can be counted from a day of your choice: cash and bank worked out from payments (not a market value, no interest, not a card). */
+export function canStartFrom(it: WorthItem, worked: Readonly<Record<string, Worked>>): boolean {
+  const s = settingsOf(it);
+  return s !== null && it.s === 'a' && it.c === 'liquid' && !s.mk && s.ir === 0 && !worked[it.id]?.card;
+}
+
+/** The day before: counting from a day means the figure is confirmed at the end of the day before it. */
+export function dayBefore(day: string): string {
+  const [y = 2000, m = 1, d = 1] = day.split('-').map(Number);
+  return isoDate(new Date(y, m - 1, d - 1));
+}
+
+/** The day after: an account confirmed at the end of one day counts the payments from the next. */
+export function dayAfter(day: string): string {
+  const [y = 2000, m = 1, d = 1] = day.split('-').map(Number);
+  return isoDate(new Date(y, m - 1, d + 1));
+}
+
+/** The account counting from the start of `day`, holding `opening` then. What the payments since make of it is worked out as for any account. */
+export function withStart(items: Goals, id: string, day: string, opening: number): Goals {
+  const it = items[id];
+  const s = it?.k === 'w' && !it.x ? settingsOf(it) : null;
+  if (!s || it?.k !== 'w') return items;
+  return { ...items, [id]: { ...it, a: round2(opening), d: dayBefore(day), p: null, pd: '', w: settingsField({ ...s, at: null }) } };
+}
+
+/** The earliest day a payment (or a settle-up, or Udhaar) reaches the account, counted from any day; null when none does. */
+export function firstFlowDay(items: Goals, id: string, entries: readonly Entry[], me: string | null, todayIso: string, cash: readonly CashMove[] = [], cards?: CardsIn): string | null {
+  const flows = workAccounts(withStart(items, id, '2000-01-01', 0), entries, me, todayIso, cash, cards)[id]?.flows ?? [];
+  return flows.at(-1)?.date ?? null;
+}
+
+/**
+ * Save a start date: the account counts from the start of `day`, holding `opening` then. `delta` is how far that moves today's figure, kept
+ * for Why it moved. Refused for a day ahead, a figure below zero, or an account that cannot count from a day.
+ */
+export function startFrom(items: Goals, id: string, day: string, opening: number, delta: number, todayIso: string, nowIso: string): Goals {
+  const it = items[id];
+  const s = it?.k === 'w' && !it.x ? settingsOf(it) : null;
+  if (!s || it?.k !== 'w' || it.s !== 'a' || it.c !== 'liquid' || s.mk || s.ir > 0 || !isValidDate(day) || day > todayIso || !validFigure(opening)) return items;
+  const next = withStart(items, id, day, opening)[id] as WorthItem;
+  const fx = Number.isFinite(delta) && round2(delta) !== 0 ? [...s.fx, { d: todayIso, a: round2(delta) }].slice(-MAX_FIXES) : s.fx;
+  return { ...items, [id]: { ...next, w: settingsField({ ...s, at: null, fx }), t: laterThan(it.t, nowIso) } };
 }
 
 /** The day the check-in was last done in full: the earliest of the days its figures were last given (null before the first). */
@@ -443,7 +535,7 @@ export function lastCheckIn(items: Goals, worked: Readonly<Record<string, Worked
 export interface MovedLine { name: string; amount: number }
 export interface WhyMoved {
   from: string; start: number | null; end: number; change: number | null;
-  saved: number; markets: number; interest: number; other: number; came: number; kept: number | null; moved: MovedLine[];
+  saved: number; markets: number; interest: number; fixes: number; other: number; came: number; kept: number | null; moved: MovedLine[];
 }
 
 /** The last day of the month before today's: "this month" counts the payments dated after it, from the 1st. */
@@ -507,6 +599,13 @@ function growth(items: Goals, from: string, todayIso: string): { markets: number
   return { markets, interest };
 }
 
+/** What start dates changed by hand in the period moved the figures by (2.4.1): its own line, never saving or the market. */
+function fixesIn(items: Goals, from: string, todayIso: string): number {
+  let sum = 0;
+  for (const it of all(items)) for (const f of settingsOf(it)?.fx ?? []) if (f.d > from && f.d <= todayIso) sum = round2(sum + f.a);
+  return sum;
+}
+
 /** Whether a market value has not been checked in since `from` (one only set up since then has not been either): how far it moved is not known. */
 export const marketUnchecked = (items: Goals, from: string): boolean =>
   all(items).some((it) => settingsOf(it)?.mk === true && (it.p === null || it.d <= from));
@@ -523,7 +622,8 @@ export function whyItMoved(items: Goals, entries: readonly Entry[], me: string |
   const saved = round2(came - spent);
   const start = figureAt(items, from);
   const change = start === null ? null : round2(end - start);
-  const other = change === null ? 0 : round2(change - saved - markets - interest);
+  const fixes = fixesIn(items, from, todayIso);
+  const other = change === null ? 0 : round2(change - saved - markets - interest - fixes);
   const lines = [...moved.entries()].map(([id, amount]) => ({ name: names.get(id) ?? '', amount })).sort((a, b) => b.amount - a.amount);
-  return { from, start, end, change, saved, markets, interest, other, came, kept: came > 0 ? saved / came : null, moved: lines };
+  return { from, start, end, change, saved, markets, interest, fixes, other, came, kept: came > 0 ? saved / came : null, moved: lines };
 }

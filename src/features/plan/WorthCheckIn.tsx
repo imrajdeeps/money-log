@@ -28,8 +28,9 @@ export function WorthCheckIn({ auto, onDone }: Readonly<{ auto: readonly AutoLin
       values[id] = n;
     }
     setBusy(true);
-    await app.checkInWorth(values, auto);
+    const problem = await app.checkInWorth(values, auto);
     setBusy(false);
+    if (problem) return setError(problem);
     app.toast(tr('Net worth saved'));
     onDone();
   }

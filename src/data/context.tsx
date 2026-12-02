@@ -1,3 +1,4 @@
+import { shortDate } from '../core/format.ts';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type { DueItem } from '../core/blocks.ts';
@@ -14,8 +15,8 @@ import { clearLastActive, loadLastActive, saveLastActive } from './lockSeen.ts';
 import { clearLastBackup } from './backupSeen.ts';
 import { dismissNotice as dismissNoticeIn, dismissedKeys, enabledKinds, setNoticeKind as setNoticeKindIn, showDismissedAgain } from '../core/notifications.ts';
 import type { NoticeKind } from '../core/noticeKinds.ts';
-import { chosenFeatures as chosenFeaturesIn, featuresOn, setCheckInDay as setCheckInDayIn, setFeature as setFeatureIn } from '../core/features.ts';
-import { accountEntries, applyCheckIn, cashMoves, changeAccount, editItem, isWorkedOut, setSettings, settingsOf, startAccounts, workAccounts } from '../core/accounts.ts';
+import { chosenFeatures as chosenFeaturesIn, featuresOn, setCheckInDay as setCheckInDayIn, setFeature as setFeatureIn, worthLocked } from '../core/features.ts';
+import { accountEntries, applyCheckIn, belowZero, cashMoves, changeAccount, changeBlockedBy, earliestStart, editItem, isWorkedOut, setSettings, settingsOf, startAccounts, startFrom, withStart, workAccounts } from '../core/accounts.ts';
 import type { AccountSettings } from '../core/accounts.ts';
 import type { AccountsSetup } from './appApi.ts';
 import type { Feature } from '../core/features.ts';
@@ -31,7 +32,7 @@ import type { AutoLine, WorthInput } from '../core/worth.ts';
 import { addUdhaar as addUdhaarTo, editUdhaar as editUdhaarIn, removeUdhaar as removeUdhaarFrom, setUdhaarSettled as setUdhaarSettledIn, udhaarList } from '../core/udhaar.ts';
 import type { Group, Invite, Member, NewSettlementInput, Settlement, UsualSplit } from '../core/groups.ts';
 import type { GroupKind } from '../core/groupKinds.ts';
-import { editEntry, isMine, isoDate, makeEntry, monthOf, parseTs, restoreEntry, softDelete } from '../core/logic.ts';
+import { editEntry, fmtINR, isMine, isoDate, makeEntry, monthOf, parseTs, restoreEntry, softDelete } from '../core/logic.ts';
 import type { Entry, Group as Cat, NewEntryInput, Shares } from '../core/logic.ts';
 import type { GroupRepeat, NewGroupRepeat } from '../core/groupRepeats.ts';
 import { openStore } from './store.ts';
@@ -39,7 +40,7 @@ import { BASEPATH, appRootUrl } from '../core/paths.ts';
 import { addRecurring as addRecurringTo, editRecurring as editRecurringIn, markHandled, mergeRecurring, removeRecurring as removeRecurringFrom, scheduledDate } from '../core/recurring.ts';
 import type { RecurInput, Recurring } from '../core/recurring.ts';
 import { addGoal as addGoalTo, addNetUpdate as addNetUpdateTo, addTopUp as addTopUpTo, editGoal as editGoalIn, mergeGoals, purgeRemoved, removeGoal as removeGoalFrom, removeNetUpdate as removeNetUpdateFrom, removeTopUp as removeTopUpFrom, editNetUpdate as editNetUpdateIn, restoreNetUpdate as restoreNetUpdateIn } from '../core/goals.ts';
-import type { GoalInput, Goals } from '../core/goals.ts';
+import type { GoalInput, Goals, WorthItem } from '../core/goals.ts';
 import { addIncomeCategory as addIncomeCategoryTo, incomeCategories, removeIncomeCategory as removeIncomeCategoryFrom } from '../core/income.ts';
 import type { IncomeCatResult } from '../core/income.ts';
 import { useCardActions } from './useCardActions.ts';
@@ -610,33 +611,65 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     const worked = isWorkedOut(items) ? workedOf(items) : undefined;
     return snapshotWorth(items, worthSummary(items, today, auto, worked).net, today, nowIso);
   };
-  const setUpAccounts = useCallback((setup: AccountsSetup, auto: readonly AutoLine[]) => changeGoals((items, nowIso) => {
+  type GoalsResult = { ok: true; items: Goals } | { ok: false; error: string };
+  // 2.4.1: a newer version keeps net worth now (worthLocked): this device changes nothing in it.
+  const readOnly = (items: Goals): GoalsResult | null => (worthLocked(items) ? { ok: false, error: tr('Update Hisaab on this device: here your net worth can be read, not changed.') } : null);
+  // 2.4.1: a change that would change the figure of an account below zero is refused; before, the account was set to 0.
+  const refuseBelowZero = (items: Goals, out: Goals, except: ReadonlySet<string> = new Set()): GoalsResult | null => {
+    const b = changeBlockedBy(items, workedOf(items), workedOf(out), except);
+    return b ? { ok: false, error: tr('{0} works out below zero ({1}): a payment or money received is missing. Confirm what it holds today first.', b.name, `−${fmtINR(-b.value)}`) } : null;
+  };
+  const setUpAccounts = useCallback((setup: AccountsSetup, auto: readonly AutoLine[]) => runGoals((items, nowIso) => {
     let out = items;
     for (const [id, s] of Object.entries(setup.settings)) out = setSettings(out, id, s, nowIso);
     out = startAccounts(out, setup.figures, isoDate(), nowIso);
-    return withSnapshot(out, auto, nowIso);
-  }), [changeGoals]);
-  // Every account confirmed at today's worked-out figure, so a new routing (a debit card moved to another bank) does not reach back.
-  const confirmAccounts = useCallback(() => changeGoals((items, nowIso) => {
+    return readOnly(items) ?? refuseBelowZero(items, out, new Set(Object.keys(setup.figures))) ?? { ok: true, items: withSnapshot(out, auto, nowIso) };
+  }), [runGoals]);
+  // Every account confirmed at today's worked-out figure, so a new routing (a debit card moved to another bank) does not reach back. Not while
+  // an account is below zero: its figure cannot be confirmed, and a moved card would change it.
+  const confirmAccounts = useCallback(() => runGoals((items, nowIso) => {
+    const low = [...belowZero(items, workedOf(items))].map((id) => (items[id] as WorthItem).n);
+    if (low.length > 0) return readOnly(items) ?? { ok: false, error: tr('Below zero: {0}. Confirm what it holds today first, then move the card.', low.join(', ')) };
     const first = Object.values(items).find((i) => i.k === 'w' && !i.x && settingsOf(i));
-    return first?.k === 'w' ? changeAccount(items, first.id, settingsOf(first), workedOf(items), isoDate(), nowIso) : items;
-  }), [changeGoals]);
-  const setAccount = useCallback((id: string, settings: AccountSettings | null, auto: readonly AutoLine[]) =>
-    changeGoals((items, nowIso) => withSnapshot(changeAccount(items, id, settings, workedOf(items), isoDate(), nowIso), auto, nowIso)), [changeGoals]);
+    return readOnly(items) ?? { ok: true, items: first?.k === 'w' ? changeAccount(items, first.id, settingsOf(first), workedOf(items), isoDate(), nowIso) : items };
+  }), [runGoals]);
+  const setAccount = useCallback((id: string, settings: AccountSettings | null, auto: readonly AutoLine[]) => runGoals((items, nowIso) => {
+    const out = changeAccount(items, id, settings, workedOf(items), isoDate(), nowIso);
+    return readOnly(items) ?? refuseBelowZero(items, out) ?? { ok: true, items: withSnapshot(out, auto, nowIso) };
+  }), [runGoals]);
+  // 2.4.1: count an account's payments from the start of a day, holding `opening` then.
+  const startAccount = useCallback((id: string, day: string, opening: number, auto: readonly AutoLine[]) => runGoals((items, nowIso) => {
+    const lock = readOnly(items);
+    if (lock) return lock;
+    const limit = earliestStart(items);
+    if (limit !== null && day < limit) return { ok: false, error: tr('Not before {0}: what moves your accounts changed that day, so earlier payments may be counted in another account.', shortDate(limit)) };
+    const before = workedOf(items)[id]?.value ?? 0;
+    const value = workedOf(withStart(items, id, day, opening))[id]?.value ?? 0;
+    if (value < 0) return { ok: false, error: tr('That makes it {0} today, below zero: a payment or money received is missing, or the figure is wrong.', `−${fmtINR(-value)}`) };
+    const out = startFrom(items, id, day, opening, value - before, isoDate(), nowIso);
+    if (out === items) return { ok: false, error: tr('Choose a day up to today and an amount with at most two decimals.') };
+    return refuseBelowZero(items, out, new Set([id])) ?? { ok: true, items: withSnapshot(out, auto, nowIso) };
+  }), [runGoals]);
   const checkInAccounts = useCallback((answers: Readonly<Record<string, number>>, auto: readonly AutoLine[]) =>
-    changeGoals((items, nowIso) => withSnapshot(applyCheckIn(items, answers, workedOf(items), isoDate(), nowIso), auto, nowIso)), [changeGoals]);
+    runGoals((items, nowIso) => readOnly(items) ?? { ok: true, items: withSnapshot(applyCheckIn(items, answers, workedOf(items), isoDate(), nowIso), auto, nowIso) }), [runGoals]);
   const setCheckInDay = useCallback((day: number) => changeGoals((items, nowIso) => setCheckInDayIn(items, day, nowIso)), [changeGoals]);
-  const recordNetWorth = useCallback((net: number) => changeGoals((items, nowIso) => recordWorked(items, net, isoDate(), nowIso)), [changeGoals]);
+  const recordNetWorth = useCallback((net: number) => changeGoals((items, nowIso) => (worthLocked(items) ? items : recordWorked(items, net, isoDate(), nowIso))), [changeGoals]);
   const addWorthItem = useCallback((i: WorthInput, auto: readonly AutoLine[]) => runGoals((items, nowIso) => {
     const r = addWorthItemTo(items, i, isoDate(), nowIso);
-    return r.ok ? { ok: true, items: withSnapshot(r.items, auto, nowIso) } : r;
+    return readOnly(items) ?? (r.ok ? { ok: true, items: withSnapshot(r.items, auto, nowIso) } : r);
   }), [runGoals]);
   const editWorthItem = useCallback((id: string, i: WorthInput, auto: readonly AutoLine[]) => runGoals((items, nowIso) => {
     const r = editItem(items, id, i, isoDate(), nowIso);
-    return r.ok ? { ok: true, items: withSnapshot(r.items, auto, nowIso) } : r;
+    return readOnly(items) ?? (r.ok ? refuseBelowZero(items, r.items, new Set([id])) ?? { ok: true, items: withSnapshot(r.items, auto, nowIso) } : r); // its own figure put right on purpose
   }), [runGoals]);
-  const checkInWorth = useCallback((values: Readonly<Record<string, number>>, auto: readonly AutoLine[]) => changeGoals((items, nowIso) => withSnapshot(checkInWorthIn(items, values, isoDate(), nowIso), auto, nowIso)), [changeGoals]);
-  const removeWorthItem = useCallback((id: string, auto: readonly AutoLine[]) => changeGoals((items, nowIso) => withSnapshot(removeWorthItemFrom(items, id, nowIso), auto, nowIso)), [changeGoals]);
+  const checkInWorth = useCallback((values: Readonly<Record<string, number>>, auto: readonly AutoLine[]) =>
+    runGoals((items, nowIso) => readOnly(items) ?? { ok: true, items: withSnapshot(checkInWorthIn(items, values, isoDate(), nowIso), auto, nowIso) }), [runGoals]);
+  const removeWorthItem = useCallback((id: string, auto: readonly AutoLine[]) => runGoals((items, nowIso) => {
+    // the other accounts are confirmed first, so payments it took do not move onto them back to their own day (as with Keep it by hand)
+    const confirmed = isWorkedOut(items) ? changeAccount(items, id, null, workedOf(items), isoDate(), nowIso) : items;
+    const out = removeWorthItemFrom(confirmed, id, nowIso);
+    return readOnly(items) ?? refuseBelowZero(items, out, new Set([id])) ?? { ok: true, items: withSnapshot(out, auto, nowIso) };
+  }), [runGoals]);
   const addUdhaar = useCallback((i: UdhaarInput) => runGoals((items, nowIso) => addUdhaarTo(items, i, isoDate(), nowIso)), [runGoals]);
   const editUdhaar = useCallback((id: string, i: UdhaarInput) => runGoals((items, nowIso) => editUdhaarIn(items, id, i, isoDate(), nowIso)), [runGoals]);
   const setUdhaarSettled = useCallback((id: string, settled: boolean) => changeGoals((items, nowIso) => setUdhaarSettledIn(items, id, settled, nowIso)), [changeGoals]);
@@ -689,11 +722,11 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
   const removeIncomeCategory = useCallback((name: string) => changeGoals((items, nowIso) => removeIncomeCategoryFrom(items, name, nowIso)), [changeGoals]);
   const incomeCats = useMemo(() => incomeCategories(goals), [goals]);
 
-  const addNetWorth = useCallback((amount: number, date: string) => runGoals((items, nowIso) => addNetUpdateTo(items, amount, date, isoDate(), nowIso)), [runGoals]);
-  const removeNetWorth = useCallback((id: string) => changeGoals((items, nowIso) => removeNetUpdateFrom(items, id, nowIso)), [changeGoals]);
+  const addNetWorth = useCallback((amount: number, date: string) => runGoals((items, nowIso) => readOnly(items) ?? addNetUpdateTo(items, amount, date, isoDate(), nowIso)), [runGoals]);
+  const removeNetWorth = useCallback((id: string) => runGoals((items, nowIso) => readOnly(items) ?? { ok: true, items: removeNetUpdateFrom(items, id, nowIso) }), [runGoals]);
   // the net worth history (version 2.1): change an update, or bring back one just deleted (Undo)
-  const editNetWorth = useCallback((id: string, amount: number, date: string) => runGoals((items, nowIso) => editNetUpdateIn(items, id, amount, date, isoDate(), nowIso)), [runGoals]);
-  const restoreNetWorth = useCallback((id: string) => changeGoals((items, nowIso) => restoreNetUpdateIn(items, id, nowIso)), [changeGoals]);
+  const editNetWorth = useCallback((id: string, amount: number, date: string) => runGoals((items, nowIso) => readOnly(items) ?? editNetUpdateIn(items, id, amount, date, isoDate(), nowIso)), [runGoals]);
+  const restoreNetWorth = useCallback((id: string) => runGoals((items, nowIso) => readOnly(items) ?? { ok: true, items: restoreNetUpdateIn(items, id, nowIso) }), [runGoals]);
 
   // The due list lives in the goals block (kind 'd'): the same read-modify-write as goals, so two quick taps never lose one.
   const addDue = useCallback((i: DueInput) => runGoals((items, nowIso) => addDueItem(items, i, nowIso)), [runGoals]);
@@ -817,7 +850,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     deletedGroupEntries: all.filter((e) => e.group_id && e.deleted_at),
     groups, members, invites, groupRepeats, settlements, joinCode, clearJoinCode,
     dueItems, mine, categories, recurring, addRecurring, editRecurring, removeRecurring, logRecurring,
-    goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions,
+    goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, startAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions,
     cards, cardLinks, cardView, cardActions, confirmAccounts,
     sync,
     syncEnabled,
@@ -827,7 +860,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets,
     addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat,
     syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll,
-  }), [cards, cardLinks, cardView, cardActions, confirmAccounts, loaded, eng, all, own, me, receipts, lockCfg, locked, unlock, setPin, updateLock, addReceipts, removeReceipt, receiptBlob, fetchHistory, loadSessions, loadSignInLog, groups, members, invites, groupRepeats, settlements, joinCode, clearJoinCode, dueItems, mine, categories, recurring, addRecurring, editRecurring, removeRecurring, logRecurring, goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions, sync, toastMsg, toastAction, toast, addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets, addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat, syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll]);
+  }), [cards, cardLinks, cardView, cardActions, confirmAccounts, loaded, eng, all, own, me, receipts, lockCfg, locked, unlock, setPin, updateLock, addReceipts, removeReceipt, receiptBlob, fetchHistory, loadSessions, loadSignInLog, groups, members, invites, groupRepeats, settlements, joinCode, clearJoinCode, dueItems, mine, categories, recurring, addRecurring, editRecurring, removeRecurring, logRecurring, goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, startAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions, sync, toastMsg, toastAction, toast, addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets, addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat, syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
