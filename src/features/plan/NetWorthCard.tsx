@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { netNow, netUpdates, parseNetAmount } from '../../core/goals.ts';
 import { checkInAsks } from '../../core/accounts.ts';
+import { worthLocked } from '../../core/features.ts';
 import { typedCheck } from '../../core/worthHistory.ts';
 import { checkText } from './netWorthCheck.ts';
 import { WorthPanel } from './WorthPanel.tsx';
@@ -124,7 +125,8 @@ export function NetWorthCard({ onHistory }: Readonly<{ onHistory: () => void }>)
   const why = useWhy(view);
   const { workedOut } = view;
   const record = app.recordNetWorth;
-  useEffect(() => { if (workedOut && value !== null) void record(value); }, [workedOut, value, record]);
+  const readOnly = worthLocked(app.goals); // 2.4.1: a newer version keeps net worth: nothing is changed or recorded here
+  useEffect(() => { if (workedOut && value !== null && !readOnly) void record(value); }, [workedOut, value, record, readOnly]);
   const spark = useMemo(() => updates.slice(0, SPARK_POINTS).map((u) => u.a).reverse(), [updates]);
 
   return (
@@ -147,14 +149,15 @@ export function NetWorthCard({ onHistory }: Readonly<{ onHistory: () => void }>)
             <span>{tr('See every update · change or delete one')}</span><Icon name="chevron" size={18} stroke={2} />
           </button>
         )}
-        <div className="flex gap-2.5 pt-1">
+        {readOnly && <p className="relative z-[2] m-0 text-[14px] leading-5 text-[#dce9df]">{tr('Update Hisaab on this device: here your net worth can be read, not changed.')}</p>}
+        {!readOnly && <div className="flex gap-2.5 pt-1">
           {hasItems
             ? <button type="button" className={HERO_LIME} onClick={() => setMode('checkin')}>{checkLabel(workedOut, asks)}</button>
             : <button type="button" className={HERO_LIME} onClick={() => setMode('add')}>{tr('Add an item')}</button>}
           {hasItems
             ? <button type="button" className={HERO_OUTLINE} onClick={() => setMode('add')}>{tr('Add an item')}</button>
             : <button type="button" className={HERO_OUTLINE} onClick={() => setEditing(true)}>{now ? tr('Type a new number') : tr('Or just type a number')}</button>}
-        </div>
+        </div>}
       </section>
       {editing && !hasItems && <UpdateForm last={now?.value ?? null} onDone={() => setEditing(false)} />}
       <WorthPanel mode={mode} setMode={setMode} view={view} />

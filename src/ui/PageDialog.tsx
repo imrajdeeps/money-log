@@ -7,10 +7,11 @@ import * as ui from './styles.ts';
 // and a 24px title, a 640px dialog from 1024px. Closing it (the back link, Escape) calls onClose.
 export function PageDialog({ title, back, intro, onClose, children }: Readonly<{ title: string; back: string; intro?: ReactNode; onClose: () => void; children: ReactNode }>) {
   const ref = useRef<HTMLDialogElement>(null);
+  // open on the page; and again when it shows another part of itself (a new title) after Escape or the back link closed it
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
-  }, []);
+  }, [title]);
   return (
     <dialog ref={ref} className="page" aria-label={title} onClose={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="flex flex-col gap-3.5">

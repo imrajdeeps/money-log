@@ -66,7 +66,7 @@ export interface AppApi {
   cardLinks: CardLinks;
   cardView: CardView;
   cardActions: CardActions;
-  confirmAccounts: () => Promise<void>;
+  confirmAccounts: () => Promise<string | null>; // refused while an account is below zero
   ready: boolean;
   storageKind: Store['kind'];
   me: string | null; // this device's account id once it has signed in
@@ -105,12 +105,14 @@ export interface AppApi {
   // net worth items (version 1.33): each change also writes today's snapshot into the history; `auto` is the automatic lines in force
   addWorthItem: (i: WorthInput, auto: readonly AutoLine[]) => Promise<string | null>;
   editWorthItem: (id: string, i: WorthInput, auto: readonly AutoLine[]) => Promise<string | null>;
-  checkInWorth: (values: Readonly<Record<string, number>>, auto: readonly AutoLine[]) => Promise<void>;
-  removeWorthItem: (id: string, auto: readonly AutoLine[]) => Promise<void>;
+  checkInWorth: (values: Readonly<Record<string, number>>, auto: readonly AutoLine[]) => Promise<string | null>;
+  removeWorthItem: (id: string, auto: readonly AutoLine[]) => Promise<string | null>;
   // 2.3: net worth worked out from accounts (the payments, settle-ups and Udhaar that move them are the app's own).
-  setUpAccounts: (setup: AccountsSetup, auto: readonly AutoLine[]) => Promise<void>;
-  setAccount: (id: string, settings: AccountSettings | null, auto: readonly AutoLine[]) => Promise<void>; // from today on; null: kept by hand again
-  checkInAccounts: (answers: Readonly<Record<string, number>>, auto: readonly AutoLine[]) => Promise<void>; // only the accounts answered are confirmed
+  // each answers null when it worked, else what to tell the person (2.4.1: an account below zero, or a newer version keeps net worth)
+  setUpAccounts: (setup: AccountsSetup, auto: readonly AutoLine[]) => Promise<string | null>;
+  setAccount: (id: string, settings: AccountSettings | null, auto: readonly AutoLine[]) => Promise<string | null>; // from today on; null: kept by hand again
+  startAccount: (id: string, day: string, opening: number, auto: readonly AutoLine[]) => Promise<string | null>; // 2.4.1: count its payments from the start of a day
+  checkInAccounts: (answers: Readonly<Record<string, number>>, auto: readonly AutoLine[]) => Promise<string | null>; // only the accounts answered are confirmed
   setCheckInDay: (day: number) => Promise<void>;
   recordNetWorth: (net: number) => Promise<void>; // today's point in the history, when the worked-out figure moved
   udhaar: UdhaarItem[]; // money lent or borrowed, open ones first
@@ -124,9 +126,9 @@ export interface AppApi {
   addTopUp: (goalId: string, amount: number, date: string) => Promise<string | null>;
   removeTopUp: (id: string) => Promise<void>;
   addNetWorth: (amount: number, date: string) => Promise<string | null>; // a net worth update; the error text, or null
-  removeNetWorth: (id: string) => Promise<void>;
+  removeNetWorth: (id: string) => Promise<string | null>;
   editNetWorth: (id: string, amount: number, date: string) => Promise<string | null>; // change an update; the error text, or null
-  restoreNetWorth: (id: string) => Promise<void>; // bring back an update just deleted (Undo)
+  restoreNetWorth: (id: string) => Promise<string | null>; // bring back an update just deleted (Undo)
   incomeCats: string[]; // what can be picked for income: built-in, then the person's own
   addIncomeCategory: (name: string) => Promise<IncomeCatResult>;
   removeIncomeCategory: (name: string) => Promise<void>; // one of the person's own only
