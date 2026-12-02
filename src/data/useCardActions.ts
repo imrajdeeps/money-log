@@ -1,3 +1,4 @@
+import { worthLocked } from '../core/features.ts';
 import { useCallback, useMemo } from 'react';
 import type { RefObject } from 'react';
 import * as C from '../core/cards.ts';
@@ -75,6 +76,7 @@ export function useCardActions(engRef: RefObject<Engine | null>, afterChange: ()
     const all = (await e.store.getMeta<CardsBlock>('cards'))?.items ?? {};
     await e.store.mutateMeta<GoalsBlock>('goals', (cur) => {
       const before = cur?.items ?? {};
+      if (worthLocked(before)) return undefined; // 2.4.1: a newer version keeps net worth: no line is added here
       const there = fresh ? null : C.itemFor(all, id, before);
       if (there) { made.item = there.id; made.cats = settingsOf(there)?.cat ?? []; return undefined; } // the line it has already
       const r = addWorthItem(before, { name: card.n, side: 'd', cls: 'card', amount: String(card.o), emi: '', rate: '' }, isoDate(), nowIso);

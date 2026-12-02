@@ -3,6 +3,7 @@ import { useSpendEntries } from '../../data/useSpendEntries.ts';
 import { worthAuto } from '../../data/phonePrefs.ts';
 import { groupLookup } from '../../core/analytics.ts';
 import { marketUnchecked, settingsOf } from '../../core/accounts.ts';
+import { worthLocked } from '../../core/features.ts';
 import type { Worked } from '../../core/accounts.ts';
 import { budgetEntries, fmtINR, isoDate } from '../../core/logic.ts';
 import { classLabel, debtShare, groupsNet, isEstimated, movedUp, runwayMonths, usualMonthlySpend, valueNow, worthItems, worthMoves } from '../../core/worth.ts';
@@ -225,7 +226,7 @@ export function WorthPanel({ mode, setMode, view }: Readonly<{ mode: WorthMode; 
   return (
     <>
       {form}
-      {!view.workedOut && mode !== 'setup' && <SetupOffer onSetup={() => setMode('setup')} />}
+      {!view.workedOut && mode !== 'setup' && !worthLocked(app.goals) && <SetupOffer onSetup={() => setMode('setup')} />}
       {view.workedOut && mode !== 'why' && <WhyCard view={view} onWhy={() => setMode('why')} />}
       <Side title={tr('What you own')} total={sum.assets} items={assets} lines={view.auto.filter((l) => l.amount > 0)} view={view} onOpen={open} />
       <Side title={tr('What you owe')} total={sum.debts} items={debts} lines={view.auto.filter((l) => l.amount < 0)} view={view} onOpen={open} />

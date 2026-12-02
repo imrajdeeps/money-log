@@ -7,6 +7,7 @@ import type { WorthItem } from '../../core/goals.ts';
 import { catKey, fmtINR, parseAmount } from '../../core/logic.ts';
 import type { Method } from '../../core/logic.ts';
 import { classLabel, worthItems } from '../../core/worth.ts';
+import { PageDialog } from '../../ui/PageDialog.tsx';
 import type { WorthView } from './useWorth.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
@@ -96,7 +97,8 @@ export function AccountsSetup({ view, onAdd, onDone }: Readonly<{ view: WorthVie
       if (n === null) return setError(tr('Enter what {0} holds today, with at most two decimals.', i.n));
       typed[i.id] = n;
     }
-    await app.setUpAccounts({ settings, figures: typed }, view.auto);
+    const problem = await app.setUpAccounts({ settings, figures: typed }, view.auto);
+    if (problem) return setError(problem);
     await app.cardActions.giveItems();
     app.toast(tr('Your net worth is worked out from your accounts now'));
     onDone();
@@ -104,20 +106,15 @@ export function AccountsSetup({ view, onAdd, onDone }: Readonly<{ view: WorthVie
 
   if (banks.length === 0) {
     return (
-      <section className="flex flex-col gap-3 bg-card border border-line rounded-card p-4">
-        <h3 className="m-0 text-[18px] font-bold">{tr('Your accounts')}</h3>
+      <PageDialog title={tr('Your accounts')} back={tr('Plan')} onClose={onDone}>
         <p className="m-0 text-[14px] leading-5">{tr('Add your bank account first (Cash and bank), then set up your accounts here.')}</p>
         <div className="flex gap-2.5 [&>*]:flex-1"><button type="button" className={ui.btn()} onClick={onAdd}>{tr('Add an item')}</button><button type="button" className={ui.btn('outline')} onClick={onDone}>{tr('Cancel')}</button></div>
-      </section>
+      </PageDialog>
     );
   }
   const accountsForPay = [...banks, ...cards];
   return (
-    <section className="flex flex-col gap-3" aria-label={tr('Your accounts')}>
-      <div className="flex flex-col gap-0.5">
-        <h3 className="m-0 text-[20px] font-bold">{tr('Your accounts')}</h3>
-        <p className="m-0 text-[14px] text-muted">{tr('Once, about two minutes. After this your payments keep the figures up to date.')}</p>
-      </div>
+    <PageDialog title={tr('Your accounts')} back={tr('Plan')} intro={tr('Once, about two minutes. After this your payments keep the figures up to date.')} onClose={onDone}>
       <Question title={tr('Where does your salary land?')} hint={tr('Money you log as received goes here.')}>
         <Pick label={tr('Money you receive')} value={choices.salary} options={banks} none={tr('Not tracked')} onChange={(id) => setChoices({ ...choices, salary: id })} />
       </Question>
@@ -172,6 +169,6 @@ export function AccountsSetup({ view, onAdd, onDone }: Readonly<{ view: WorthVie
         <button type="button" className={ui.btn('outline')} onClick={onDone}>{tr('Cancel')}</button>
       </div>
       <p className="m-0 text-[12px] text-muted">{tr('Net worth now, before the set-up: {0}', fmtINR(view.summary.net))}</p>
-    </section>
+    </PageDialog>
   );
 }

@@ -6,6 +6,7 @@ import { shortDate } from '../../core/format.ts';
 import { fmtINR } from '../../core/logic.ts';
 import { signed, whyShares } from './accountText.ts';
 import type { WorthView } from './useWorth.ts';
+import { PageDialog } from '../../ui/PageDialog.tsx';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
@@ -24,6 +25,7 @@ export function WhyRows({ w }: Readonly<{ w: Why }>) {
     { n: tr('You saved'), v: w.saved, show: true },
     { n: tr('Markets'), v: w.markets, show: w.markets !== 0 },
     { n: tr('Interest, estimated'), v: w.interest, show: w.interest !== 0 },
+    { n: tr('Start date changed'), v: w.fixes, show: w.fixes !== 0 },
     { n: tr('Everything else'), v: w.other, show: w.change !== null && w.other !== 0 },
   ].filter((r) => r.show);
   return (
@@ -43,11 +45,7 @@ export function WhyMoved({ view, onDone }: Readonly<{ view: WorthView; onDone: (
   const start = `${view.today.slice(0, 7)}-01`;
   const split = whyShares(w);
   return (
-    <section className="flex flex-col gap-3 bg-card border border-line rounded-card p-4" aria-label={tr('Why your net worth moved')}>
-      <div className="flex flex-col gap-0.5">
-        <h3 className="m-0 text-[20px] font-bold">{tr('Why your net worth moved')}</h3>
-        <p className="m-0 text-[13px] text-muted">{tr('{0} to {1}. Money moved between your own accounts does not count as a change.', shortDate(start), shortDate(view.today))}</p>
-      </div>
+    <PageDialog title={tr('Why your net worth moved')} back={tr('Plan')} intro={tr('{0} to {1}. Money moved between your own accounts does not count as a change.', shortDate(start), shortDate(view.today))} onClose={onDone}>
       <div className="flex flex-col gap-0.5">
         <span className="text-[13px] font-semibold text-muted">{tr('Net worth, {0}', shortDate(view.today))}</span>
         <span className="text-[30px] leading-[36px] font-extrabold tabular-nums">{fmtINR(w.end)}</span>
@@ -64,7 +62,6 @@ export function WhyMoved({ view, onDone }: Readonly<{ view: WorthView; onDone: (
         </div>
       )}
       {w.kept !== null && <p className="m-0 text-[14px]">{w.saved >= 0 ? tr('You kept {0}% of what came in this month.', Math.round(w.kept * 100)) : tr('You spent {0} more than came in this month.', fmtINR(-w.saved))}</p>}
-      <button type="button" className={ui.btn('outline')} onClick={onDone}>{tr('Back to Plan')}</button>
-    </section>
+    </PageDialog>
   );
 }

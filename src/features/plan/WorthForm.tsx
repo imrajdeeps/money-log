@@ -47,7 +47,8 @@ export function WorthForm({ item, auto, onDone, onWorkOut }: Readonly<{ item?: W
 
   async function remove() {
     if (!item || !(await ask(tr('Remove {0}? Your history stays.', item.n), tr('Remove')))) return;
-    await app.removeWorthItem(item.id, auto);
+    const problem = await app.removeWorthItem(item.id, auto);
+    if (problem) return setError(problem);
     app.toast(tr('Removed: {0}', item.n));
     onDone();
   }

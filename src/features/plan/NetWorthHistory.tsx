@@ -198,8 +198,9 @@ function UpdateRow({ row, first, odd, onKeep }: Readonly<{ row: HistoryRow; firs
   const [menu, setMenu] = useState(false);
   const { u, before } = row;
   const remove = async () => {
-    await app.removeNetWorth(u.id);
-    app.toast(tr('Deleted the update of {0}', shortDate(u.d)), { label: tr('Undo'), run: () => app.restoreNetWorth(u.id) });
+    const problem = await app.removeNetWorth(u.id);
+    if (problem) return app.toast(problem);
+    app.toast(tr('Deleted the update of {0}', shortDate(u.d)), { label: tr('Undo'), run: async () => { await app.restoreNetWorth(u.id); } });
   };
   const ch = changeLine(row.change);
   const src = sourceText(u);

@@ -53,11 +53,14 @@ const entries = (): Entry[] => [
 
 test('settings are read safely: malformed or missing means kept by hand; interest and market values are for things owned', () => {
   const g = goals();
-  assert.deepEqual(settingsOf(g[BANK] as WorthItem), { pay: ['UPI'], inc: true, cat: [], ir: 0, mk: false, at: null, ck: null });
+  assert.deepEqual(settingsOf(g[BANK] as WorthItem), { pay: ['UPI'], inc: true, cat: [], ir: 0, mk: false, at: null, ck: null, sc: null, fx: [] });
   assert.equal(settingsOf(g[LOAN] as WorthItem), null);
   assert.equal(settingsOf({ ...(g[BANK] as WorthItem), w: { pay: ['UPI'] } }), null, 'not switched on');
-  assert.deepEqual(settingsOf({ ...(g[BANK] as WorthItem), w: { on: 1, pay: ['UPI', 'Crypto', 'UPI'], cat: [' SIP ', 7], ir: 'x', at: 'later', ck: '2026-02-30' } }), { pay: ['UPI'], inc: false, cat: ['SIP'], ir: 0, mk: false, at: null, ck: null });
-  assert.deepEqual(settingsOf({ ...(g[CARD] as WorthItem), w: { on: 1, ir: 30, mk: 1, inc: 1 } }), { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null, ck: null });
+  assert.deepEqual(settingsOf({ ...(g[BANK] as WorthItem), w: { on: 1, pay: ['UPI', 'Crypto', 'UPI'], cat: [' SIP ', 7], ir: 'x', at: 'later', ck: '2026-02-30' } }), { pay: ['UPI'], inc: false, cat: ['SIP'], ir: 0, mk: false, at: null, ck: null, sc: null, fx: [] });
+  const fx = (v: unknown) => settingsOf({ ...(g[BANK] as WorthItem), w: { on: 1, fx: v } })!.fx;
+  assert.deepEqual(fx([{ d: '2026-12-02', a: 28700 }, { d: '2026-02-30', a: 1 }, { d: '2026-12-02', a: 1.001 }, 'x', null]), [{ d: '2026-12-02', a: 28700 }], 'a start date changed by hand: only well-formed ones');
+  assert.equal(fx(Array.from({ length: 9 }, (_, i) => ({ d: '2026-12-02', a: i }))).length, 6, 'the latest six');
+  assert.deepEqual(settingsOf({ ...(g[CARD] as WorthItem), w: { on: 1, ir: 30, mk: 1, inc: 1 } }), { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null, ck: null, sc: null, fx: [] });
   assert.ok(isWorkedOut(g));
   assert.equal(isWorkedOut({ [LOAN]: g[LOAN]! }), false);
 });
@@ -93,7 +96,7 @@ test('a payment with no way of paying comes from the UPI account (never a card);
 
 test('a way of paying, and money received, belong to one account: giving them to another takes them away', () => {
   const g = setSettings(goals(), FD, { ...NO_SETTINGS, pay: ['UPI'], inc: true, ir: 7 }, NOW);
-  assert.deepEqual(settingsOf(g[BANK] as WorthItem), { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null, ck: null });
+  assert.deepEqual(settingsOf(g[BANK] as WorthItem), { pay: [], inc: false, cat: [], ir: 0, mk: false, at: null, ck: null, sc: null, fx: [] });
   assert.deepEqual(settingsOf(g[FD] as WorthItem)!.pay, ['UPI']);
   assert.ok((g[BANK] as WorthItem).t > T, 'the account that lost them is changed too, so it syncs');
   const off = setSettings(g, FD, null, NOW);

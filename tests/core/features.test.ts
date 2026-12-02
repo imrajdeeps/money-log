@@ -83,3 +83,12 @@ test('a change from a device whose clock is behind still wins over the change it
   assert.ok(later[FEATURES_ID]!.t > ahead[FEATURES_ID]!.t);
   assert.deepEqual([...featuresOn(mergeGoals(ahead, later))].includes('plan'), false);
 });
+
+test('2.4.1: a later version marks net worth as kept by it; the mark survives a change of parts on this version', async () => {
+  const { WORTH_LOCK, worthLocked, setFeature: set } = await import('../../src/core/features.ts');
+  const { FEATURES_ID } = await import('../../src/core/goals.ts');
+  const marked = { [FEATURES_ID]: { id: FEATURES_ID, k: 'f' as const, on: ['plan', 'worth', WORTH_LOCK], x: 0 as const, t: '2026-12-02T10:00:00.000Z' } };
+  assert.equal(worthLocked({}), false);
+  assert.equal(worthLocked(marked), true);
+  assert.equal(worthLocked(set(marked, 'insights', true, '2026-12-03T10:00:00.000Z')), true, 'switching another part on keeps it');
+});

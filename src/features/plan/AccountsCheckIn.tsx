@@ -8,6 +8,7 @@ import { ordinal, shortDate } from '../../core/format.ts';
 import type { WorthItem } from '../../core/goals.ts';
 import { fmtINR, isoDate, parseAmount } from '../../core/logic.ts';
 import type { WorthView } from './useWorth.ts';
+import { PageDialog } from '../../ui/PageDialog.tsx';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
@@ -128,8 +129,9 @@ export function AccountsCheckIn({ view, onDone }: Readonly<{ view: WorthView; on
       const how = method === 'Card' && app.cardView.any && !debit ? null : method;
       await app.addEntry({ amount: g.amount, category: 'Other', method: how, note: tr('Not logged, found at the check-in'), date }, undefined, debit ? { card: debit.id } : undefined);
     }
-    await app.checkInAccounts(c.answers, view.auto);
+    const problem = await app.checkInAccounts(c.answers, view.auto);
     setBusy(false);
+    if (problem) return setError(problem);
     app.toast(tr('Check-in saved'));
     onDone();
   };
@@ -137,11 +139,7 @@ export function AccountsCheckIn({ view, onDone }: Readonly<{ view: WorthView; on
   const autoText = view.auto.filter((l) => l.amount !== 0).map((l) => `${l.label} ${fmtINR(Math.abs(l.amount))}`);
   const summary = [...forYou.map((f) => `${f.name} ${fmtINR(f.value)}`), ...autoText].join(', ');
   return (
-    <section className="flex flex-col gap-3" aria-label={tr('Check in')}>
-      <div className="flex flex-col gap-0.5">
-        <h3 className="m-0 text-[20px] font-bold">{tr('Check in')}</h3>
-        <p className="m-0 text-[14px] text-muted">{asks.length === 1 ? tr('Only the 1 figure the app cannot work out. The rest moved with your payments.') : tr('Only the {0} figures the app cannot work out. The rest moved with your payments.', asks.length)}</p>
-      </div>
+    <PageDialog title={tr('Check in')} back={tr('Plan')} intro={asks.length === 1 ? tr('Only the 1 figure the app cannot work out. The rest moved with your payments.') : tr('Only the {0} figures the app cannot work out. The rest moved with your payments.', asks.length)} onClose={onDone}>
       {ahead && <p className={ui.msg()} role="note">{ahead}</p>}
       <div className="flex flex-col px-4 bg-card border border-line rounded-card [&>*+*]:border-t [&>*+*]:border-line">
         {asks.map((a) => {
@@ -162,6 +160,6 @@ export function AccountsCheckIn({ view, onDone }: Readonly<{ view: WorthView; on
         <button type="button" className={ui.btn()} disabled={busy} onClick={() => void save()}>{tr('Save check-in')}</button>
         <button type="button" className={ui.btn('outline')} onClick={onDone}>{tr('Cancel')}</button>
       </div>
-    </section>
+    </PageDialog>
   );
 }

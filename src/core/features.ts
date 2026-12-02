@@ -61,6 +61,14 @@ export function setCheckInDay(items: Goals, day: number, nowIso: string): Goals 
   return { ...items, [FEATURES_ID]: { id: FEATURES_ID, k: 'f', on: [...kept, `${DAY_PREFIX}${day}`], x: 0, t: prev ? laterThan(prev, nowIso) : nowIso } };
 }
 
+// 2.4.1: the mark a later version (2.5) sets once it keeps net worth facts this version does not know. With it, this device shows net worth
+// but changes nothing in it, and writes no point in its history: its own working-out would write over the newer one's. Kept in the same
+// item, which every version carries unchanged.
+export const WORTH_LOCK = 'worth-2-5';
+
+/** Whether net worth is read only on this device (a newer version keeps it now). */
+export const worthLocked = (items: Goals): boolean => settingsOf(items)?.on.includes(WORTH_LOCK) === true;
+
 // The notes on the bell that belong to a part: they go when the part is off.
 const NOTICES_OF: Partial<Record<Feature, readonly NoticeKind[]>> = { plan: ['due', 'goal'], worth: ['networth'] };
 
