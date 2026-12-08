@@ -24,6 +24,7 @@ export interface CardActions {
   setOff: (id: string, off: boolean) => Promise<void>;
   makeMain: (id: string) => Promise<void>;
   setOpening: (id: string, bill: number) => Promise<void>;
+  removeBillCategory: (id: string, category: string) => Promise<void>; // 2.4.2: its payments are spending again
   addFix: (i: FixInput) => Promise<void>;
   removeFix: (id: string) => Promise<void>;
   setRepeatPay: (repeat: string, month: string, card: string | null) => Promise<void>;
@@ -78,7 +79,7 @@ export function useCardActions(engRef: RefObject<Engine | null>, afterChange: ()
       const before = cur?.items ?? {};
       if (worthLocked(before)) return undefined; // 2.4.1: a newer version keeps net worth: no line is added here
       const there = fresh ? null : C.itemFor(all, id, before);
-      if (there) { made.item = there.id; made.cats = settingsOf(there)?.cat ?? []; return undefined; } // the line it has already
+      if (there) { made.item = there.id; made.cats = (settingsOf(there)?.cat ?? []).filter(C.looksLikeBill); return undefined; } // the line it has already; only categories named as a bill come along unasked (2.4.2)
       const r = addWorthItem(before, { name: card.n, side: 'd', cls: 'card', amount: String(card.o), emi: '', rate: '' }, isoDate(), nowIso);
       if (!r.ok) return undefined;
       made.item = Object.keys(r.items).find((k) => !Object.hasOwn(before, k)) ?? null;
@@ -110,6 +111,7 @@ export function useCardActions(engRef: RefObject<Engine | null>, afterChange: ()
     setOff: (id, off) => change((cards, nowIso) => C.setCardOff(cards, id, off, isoDate(), nowIso)),
     makeMain: (id) => change((cards, nowIso) => C.makeMain(cards, id, isoDate(), nowIso)),
     setOpening: (id, bill) => change((cards, nowIso) => C.setOpening(cards, id, bill, nowIso)),
+    removeBillCategory: (id, category) => change((cards, nowIso) => C.removeBillCategory(cards, id, category, nowIso)),
     addFix: async (i) => { await run((cards, nowIso) => C.addFix(cards, i, nowIso)); },
     removeFix: (id) => change((cards, nowIso) => C.removeFix(cards, id, nowIso)),
     setRepeatPay: (repeat, month, card) => change((cards, nowIso) => C.setRepeatPay(cards, repeat, month, card, nowIso)),

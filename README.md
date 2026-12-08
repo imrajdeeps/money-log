@@ -144,6 +144,14 @@ Only the current month is offered: a month the app was not opened in is not adde
 phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
 name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
 
+## A category that is not a card's bill (version 2.4.2)
+No SQL, no new package. Found by the owner: a dinner could not be saved on the credit card (*A card bill cannot be paid from a credit card*), because *Eating out* had been ticked on the card's line in net worth (*Payments in these categories pay it off*), and 2.4.0 copied every ticked category into the card as a bill category. Every *Eating out* paid by UPI or cash then counted as paying the card: not spending, and it lowered what the card owed.
+
+- **The card's page lists *Its bill is logged as*:** *Credit card bill* always; any other has **Not a bill**, which says what changes (how many payments count as spending again) and takes it off (`removeBillCategory` in `core/cards.ts`). Nothing about the payments is stored, so the months, budgets, cash flow and the card's balance follow at once, from the card's set-up on.
+- **No silent copying:** linking a card to its line in net worth asks which of the line's categories pay the card; only names like *HDFC bill* or *ICICI card* are ticked to start with (`looksLikeBill`), and only those come along when a line is found for a card by itself.
+- **The error says which card and how:** *Eating out counts as paying the Blue card bill … tap Not a bill beside Eating out*, and the form says so under the bill line too.
+- **Checks:** `npm run check`, `npm test` (the owner's case, taking it off, the names, the message; each broken on purpose and caught), the built app in a browser.
+
 ## Accounts: below zero, a start date, pages of their own (version 2.4.1)
 No SQL, no new package. The first part of a larger plan for accounts and investments (*Into* on each payment, *Invested*, selling come later).
 

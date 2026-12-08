@@ -2,11 +2,11 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { isWorkedOut, settingsOf } from '../../core/accounts.ts';
-import { allCards, lastStatement, mainCard } from '../../core/cards.ts';
+import { allCards, lastStatement, looksLikeBill, mainCard } from '../../core/cards.ts';
 import type { Card, CardKind } from '../../core/cards.ts';
 import type { WorthItem } from '../../core/goals.ts';
 import { longDate } from '../../core/format.ts';
-import { isoDate, parseAmount } from '../../core/logic.ts';
+import { catKey, isoDate, parseAmount } from '../../core/logic.ts';
 import { ask } from '../../ui/confirm.tsx';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
@@ -38,11 +38,11 @@ function YesNo({ legend, value, yes, no, onChange }: Readonly<{ legend: string; 
   );
 }
 
-interface Draft { kind: CardKind; name: string; statement: string; due: string; owed: string; bill: string; billToday: boolean | null; logged: boolean | null; account: string; main: boolean }
+interface Draft { kind: CardKind; name: string; statement: string; due: string; owed: string; bill: string; billToday: boolean | null; logged: boolean | null; account: string; main: boolean; billCats: string[] | null } // billCats: null until the person picks
 
 const start = (card: Card | null, account: string): Draft => ({
   kind: card?.y ?? 'c', name: card?.n ?? '', statement: card?.days.at(-1) ? String(card.days.at(-1)!.s) : '', due: card?.days.at(-1) ? String(card.days.at(-1)!.u) : '',
-  owed: '', bill: '', billToday: null, logged: null, account: card ? card.acc ?? '' : account, main: false,
+  owed: '', bill: '', billToday: null, logged: null, account: card ? card.acc ?? '' : account, main: false, billCats: null,
 });
 
 const onStatementDay = (d: Draft): boolean => d.kind === 'c' && d.statement !== '' && lastStatement(Number(d.statement), isoDate()).today;
@@ -74,7 +74,10 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
   const mustHaveOne = credit && !card && debts.length === 1 && isWorkedOut(app.goals); // the line there is, or a new one: with none it would be there twice
   const acc = d.account === '' || d.account === NEW ? null : d.account;
   const item = debts.find((i) => i.id === acc);
-  const cats = item ? settingsOf(item)?.cat ?? [] : []; // the categories its bill was logged under keep working
+  const lineCats = item ? settingsOf(item)?.cat ?? [] : []; // the categories ticked on its line in net worth
+  // 2.4.2: only those the person keeps count as paying the card; a name like "HDFC bill" is kept unless unticked, anything else only if ticked
+  const cats = d.billCats ?? lineCats.filter(looksLikeBill);
+  const toggleCat = (c: string) => set({ billCats: cats.some((x) => catKey(x) === catKey(c)) ? cats.filter((x) => catKey(x) !== catKey(c)) : [...cats, c] });
   const firstCredit = credit && mainCard(app.cards) === null;
 
   async function save(ev: FormEvent) {
@@ -142,13 +145,20 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
       )}
       {(accounts.length > 0 || (card !== null && credit && isWorkedOut(app.goals))) && (
         <label className={ui.fieldBare}><span>{credit ? tr('Its line in net worth') : tr('The bank account it takes from')}</span>
-          <select value={d.account} onChange={(e) => set({ account: e.target.value })}>
+          <select value={d.account} onChange={(e) => set({ account: e.target.value, billCats: null })}>
             {!mustHaveOne && <option value="">{mustChoose ? tr('Choose') : tr('None')}</option>}
             {credit && isWorkedOut(app.goals) && <option value={NEW}>{tr('A new one')}</option>}
             {mustChoose && !isWorkedOut(app.goals) && <option value={NEW}>{tr('None')}</option>}
             {accounts.map((i) => <option key={i.id} value={i.id}>{i.n}</option>)}
           </select>
         </label>
+      )}
+      {credit && lineCats.length > 0 && (!card || acc !== card.acc) && (
+        <fieldset className={ui.chipsBare}>
+          <legend>{tr('Which of its categories are paying this card?')}</legend>
+          {lineCats.map((c) => <button key={c} type="button" className={ui.chipTick} aria-pressed={cats.some((x) => catKey(x) === catKey(c))} onClick={() => toggleCat(c)}>{c}</button>)}
+          <p className="m-0 w-full text-[13px] leading-[18px] text-muted">{tr('They were ticked on its line in net worth. One you tick counts as paying the card, not as spending. Credit card bill always does.')}</p>
+        </fieldset>
       )}
       {credit && !card && !firstCredit && (
         <label className={ui.tickRow}><input type="checkbox" checked={d.main} onChange={(e) => set({ main: e.target.checked })} /><span><b>{tr('Main card')}</b><small>{tr('A card payment that names no card goes here.')}</small></span></label>

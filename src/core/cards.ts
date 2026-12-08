@@ -104,6 +104,19 @@ export function billCardOf(cards: Cards, category: string, day: string): Card | 
   return isBuiltInBill(category) ? mainOn(cards, day) : null;
 }
 
+/** Whether a category's name says it is a card's bill ("HDFC card", "ICICI bill"): only those are carried over from net worth without asking (2.4.2). */
+export const looksLikeBill = (category: string): boolean => /\b(card|bill)\b/i.test(category);
+
+/**
+ * Stop logging a card's bill under one of its own categories (2.4.2). The built-in one cannot be removed. Payments of that category are then
+ * spending again, from the card's set-up on: nothing is stored about them, so every figure follows at once.
+ */
+export function removeBillCategory(cards: Cards, id: string, category: string, nowIso: string): Cards {
+  const cur = cardOf(cards, id);
+  if (cur?.y !== 'c' || !cur.cats.some((c) => catKey(c) === catKey(category))) return cards;
+  return { ...cards, [id]: { ...cur, cats: cur.cats.filter((c) => catKey(c) !== catKey(category)), t: laterThan(cur.t, nowIso) } };
+}
+
 /** Whether a payment of this category can be a card's bill. */
 export const isBillCategory = (cards: Cards, category: string): boolean =>
   creditCards(cards).length > 0 && (isBuiltInBill(category) || creditCards(cards).some((c) => c.cats.some((x) => catKey(x) === catKey(category))));
