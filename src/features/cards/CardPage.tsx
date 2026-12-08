@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useApp } from '../../data/context.tsx';
-import { BILL_CATEGORY, fixesOf, isBillCategory, mainCard, removeBillCategory as removeBillCategoryIn, usableCards } from '../../core/cards.ts';
-import { cardView as cardViewOf } from '../../core/cardView.ts';
+import { BILL_CATEGORY, fixesOf, isBillCategory, mainCard, usableCards } from '../../core/cards.ts';
+import { withoutBillCategory } from '../../core/cardView.ts';
 import type { Card, CardFix } from '../../core/cards.ts';
 import type { Bill, Ledger, LedgerRow, Over } from '../../core/cardLedger.ts';
 import { daysBetween, dueRelative } from '../../core/blocks.ts';
 import { longDate, ordinal, shortDate } from '../../core/format.ts';
-import { catKey, fmtINR, isoDate, parseAmount, round2 } from '../../core/logic.ts';
+import { fmtINR, isoDate, parseAmount } from '../../core/logic.ts';
 import { ask } from '../../ui/confirm.tsx';
 import { CategorySelect } from '../../ui/CategorySelect.tsx';
 import { EditDialog } from '../payments/index.ts';
@@ -169,45 +169,38 @@ function Corrections({ card }: Readonly<{ card: Card }>) {
 
 const owedText = (n: number): string => (n < 0 ? `− ${fmtINR(-n)}` : fmtINR(n));
 
-function changeText(n: number, sum: number, before: number, after: number): string {
-  const owed = tr('What you owe on the card goes from {0} to {1}.', owedText(before), owedText(after));
-  if (n === 0) return before === after ? tr('No payment changes.') : owed;
-  if (n === 1) return `${tr('1 payment ({0}) counts as spending again.', fmtINR(sum))} ${owed}`;
-  return `${tr('{0} payments ({1}) count as spending again.', n, fmtINR(sum))} ${owed}`;
+/** "1 payment (₹2,640) counts as spending again. What you owe on HDFC goes from ₹11,710 to ₹16,990." */
+function changeText(w: ReturnType<typeof withoutBillCategory>): string {
+  const owed = w.owed.map((o) => tr('What you owe on {0} goes from {1} to {2}.', o.card.n, owedText(o.before), owedText(o.after)));
+  let head = tr('No payment changes.');
+  if (w.n === 1) head = tr('1 payment ({0}) counts as spending again.', fmtINR(w.spending));
+  else if (w.n > 1) head = tr('{0} payments ({1}) count as spending again.', w.n, fmtINR(w.spending));
+  return [w.n === 0 && owed.length > 0 ? '' : head, ...owed].filter(Boolean).join(' ');
 }
 
 // 2.4.2: the categories this card's bill is logged under. The built-in one always is; any other can be taken off (they came along from its line
 // in net worth, where any category could be ticked, and an everyday one like Eating out then counted as paying the card).
 function BillCategories({ card }: Readonly<{ card: Card }>) {
   const app = useApp();
-  const paid = (cat: string): { n: number; sum: number } => {
-    const ids = [...app.cardView.billTo].filter(([, c]) => c.id === card.id).map(([id]) => id);
-    const list = app.entries.filter((e) => ids.includes(e.id) && catKey(e.category) === catKey(cat));
-    return { n: list.length, sum: round2(list.reduce((s, e) => s + e.amount, 0)) };
-  };
-  // what the card would owe without it, worked out the same way as now (a payment that said Card and named none becomes a purchase on it)
-  const owedWithout = (cat: string): number => {
-    const seen = new Set(app.entries.map((e) => e.id));
-    const entries = [...app.entries, ...app.groupEntries.filter((e) => !seen.has(e.id))];
-    const v = cardViewOf({ cards: removeBillCategoryIn(app.cards, card.id, cat, new Date().toISOString()), links: app.cardLinks, entries, me: app.me, today: isoDate() });
-    return v.ledgers.get(card.id)?.owed ?? 0;
-  };
   const remove = async (cat: string) => {
-    const p = paid(cat);
-    const what = changeText(p.n, p.sum, app.cardView.ledgers.get(card.id)?.owed ?? 0, owedWithout(cat));
-    if (!(await ask(tr('Stop counting {0} as the {1} bill? {2}', cat, card.n, what), tr('Stop counting it'), 'go'))) return;
-    await app.cardActions.removeBillCategory(card.id, cat);
+    // worked out from the same payments as the app's own figures (deleted ones too: a kept copy can still count)
+    const seen = new Set(app.allEntries.map((e) => e.id));
+    const entries = [...app.allEntries, ...[...app.groupEntries, ...app.deletedGroupEntries].filter((e) => !seen.has(e.id))];
+    const w = withoutBillCategory({ cards: app.cards, links: app.cardLinks, entries, me: app.me, today: isoDate() }, app.cardView, cat, new Date().toISOString());
+    if (!(await ask(tr('Stop counting {0} as a card bill? {1}', cat, changeText(w)), tr('Stop counting it'), 'go'))) return;
+    await app.cardActions.removeBillCategory(cat);
     app.toast(tr('{0} is spending again', cat));
   };
+  const heading = `bill-cats-${card.id}`;
   return (
-    <section className="flex flex-col gap-2" aria-label={tr('Its bill is logged as')}>
-      <h3 className={H}>{tr('Its bill is logged as')}</h3>
+    <section className="flex flex-col gap-2" aria-labelledby={heading}>
+      <h3 id={heading} className={H}>{tr('Its bill is logged as')}</h3>
       <ul className={ui.cx(BOX, 'list-none m-0 px-4')}>
         <li className={ROW}><span className="flex flex-col"><span className="text-[15px] font-semibold">{BILL_CATEGORY}</span><span className="text-[13px] text-muted">{tr('Always: moved money, not spending')}</span></span></li>
         {card.cats.map((c) => (
           <li key={c} className={ui.cx(ROW, 'border-t border-line')}>
             <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold truncate">{c}</span><span className="text-[13px] text-muted">{tr('Counts as paying this card, not as spending')}</span></span>
-            <button type="button" className={ui.cx(ui.linkBtn, 'min-h-11 text-[14px] font-[650]')} onClick={() => void remove(c)}>{tr('Not a bill')}</button>
+            <button type="button" className={ui.cx(ui.linkBtn, 'min-h-11 text-[14px] font-[650]')} aria-label={tr('{0}: not a bill', c)} onClick={() => void remove(c)}>{tr('Not a bill')}</button>
           </li>
         ))}
       </ul>

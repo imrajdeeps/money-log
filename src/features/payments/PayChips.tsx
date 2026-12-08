@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useApp } from '../../data/context.tsx';
-import { BILL_CATEGORY, cardOf, mainCard, usableCards } from '../../core/cards.ts';
+import { BILL_CATEGORY, billCardOf, mainCard, usableCards } from '../../core/cards.ts';
 import type { Method } from '../../core/logic.ts';
 import { METHODS, catKey } from '../../core/logic.ts';
 import { cardChoices, kindOf, payKindName, payKinds, pickKind } from './payChoice.ts';
@@ -59,7 +59,7 @@ export function PayChips({ value, onChange, income = false, plain = false, hint 
 /** The card a bill payment is for. */
 export function BillTo({ value, category, onChange }: Readonly<{ value: string | null; category: string; onChange: (id: string) => void }>) {
   const { cards, cardView } = useApp();
-  const own = catKey(category) !== catKey(BILL_CATEGORY) ? cardOf(cards, value)?.n : undefined; // 2.4.2: a category of the person's own counts as the bill
+  const own = catKey(category) !== catKey(BILL_CATEGORY) ? billCardOf(cards, category, '9999-12-31')?.n : undefined; // 2.4.2: the card whose bill a category of the person's own is
   const list = usableCards(cards, 'c');
   const owed = (id: string) => cardView.ledgers.get(id)?.owed ?? 0;
   return (
