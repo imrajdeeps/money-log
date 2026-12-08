@@ -104,6 +104,35 @@ export function billCardOf(cards: Cards, category: string, day: string): Card | 
   return isBuiltInBill(category) ? mainOn(cards, day) : null;
 }
 
+const NAME_STOP = new Set(['card', 'credit', 'debit', 'bank', 'the', 'and']);
+/**
+ * Whether a category's name says it is this card's bill (2.4.2): it names the card ("HDFC bill" for "HDFC credit card"), or says credit card.
+ * Only those are carried over from net worth without asking, and ticked to start with when asked; "Phone bill" or "Eating out" are not.
+ */
+export function namesCard(category: string, cardName: string): boolean {
+  if (/\bcredit card\b/i.test(category)) return true;
+  const words = (t: string) => t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !NAME_STOP.has(w));
+  const cat = new Set(words(category));
+  return words(cardName).some((w) => cat.has(w));
+}
+
+/**
+ * Stop logging card bills under one of the person's own categories (2.4.2), on every credit card that has it: on one alone, its payments
+ * would go to the next card with it and still not be spending. The built-in one cannot be removed. Nothing is stored about the payments,
+ * so every figure follows at once, from each card's set-up on.
+ */
+export function removeBillCategory(cards: Cards, category: string, nowIso: string): Cards {
+  const out: Cards = { ...cards };
+  for (const c of creditCards(cards)) {
+    if (c.cats.some((x) => catKey(x) === catKey(category))) out[c.id] = { ...c, cats: c.cats.filter((x) => catKey(x) !== catKey(category)), t: laterThan(c.t, nowIso) };
+  }
+  return creditCards(cards).some((c) => out[c.id] !== cards[c.id]) ? out : cards;
+}
+
+/** The categories another credit card already logs its bill under: a category is one card's bill only (2.4.2). */
+const heldElsewhere = (cards: Cards, id: string | null): Set<string> => new Set(creditCards(cards).filter((c) => c.id !== id).flatMap((c) => c.cats.map(catKey)));
+export const freeBillCats = (cards: Cards, id: string | null, cats: readonly string[]): string[] => { const held = heldElsewhere(cards, id); return cats.filter((c) => !held.has(catKey(c))); };
+
 /** Whether a payment of this category can be a card's bill. */
 export const isBillCategory = (cards: Cards, category: string): boolean =>
   creditCards(cards).length > 0 && (isBuiltInBill(category) || creditCards(cards).some((c) => c.cats.some((x) => catKey(x) === catKey(category))));
@@ -225,13 +254,13 @@ export function addCard(cards: Cards, i: CardInput, todayIso: string, nowIso: st
   const card: Card = {
     k: 'card', id, n: normName(i.name), y: i.kind, f: todayIso, at: nowIso,
     o: credit ? i.owed : 0, b: credit ? i.bill : 0, op: last.today && i.billToday ? todayIso : last.before, lg: i.logged ? 1 : 0,
-    acc: i.account, days: credit ? [{ f: todayIso, s: i.statementDay, u: i.dueDay }] : [], cats: credit ? cleanCats(i.cats) : [], off: null, x: 0, t: nowIso,
+    acc: i.account, days: credit ? [{ f: todayIso, s: i.statementDay, u: i.dueDay }] : [], cats: credit ? cleanCats(freeBillCats(cards, id, i.cats)) : [], off: null, x: 0, t: nowIso,
   };
   const out: Cards = { ...cards, [id]: card };
   return { ok: true, id, cards: credit && (i.main || !mainCard(cards)) ? setMain(out, card, todayIso, nowIso) : out };
 }
 
-export interface CardEdit { name: string; statementDay: number; dueDay: number; account: string | null; cats?: readonly string[] } // cats: the categories the linked item's bill was logged under
+export interface CardEdit { name: string; statementDay: number; dueDay: number; account: string | null; cats?: readonly string[]; replaceCats?: boolean } // cats: the categories the linked item's bill was logged under; replaceCats: the person chose them, so they replace the card's (2.4.2)
 
 // New days count from the statement after the next one that is coming; until the first statement after the set-up they simply replace
 // the old ones (a day typed wrong is put right).
@@ -253,7 +282,7 @@ export function editCard(cards: Cards, id: string, i: CardEdit, todayIso: string
   const bad = checkCard(cards, { name: i.name, kind: cur.y, statementDay: i.statementDay, dueDay: i.dueDay, owed: cur.o, bill: cur.b }, id);
   if (bad) return { ok: false, error: bad };
   const days = cur.y === 'c' ? withDays(cur, i.statementDay, i.dueDay, todayIso) : {};
-  const cats = cur.y === 'c' && i.cats ? cleanCats([...cur.cats, ...i.cats]) : cur.cats;
+  const cats = cur.y === 'c' && i.cats ? cleanCats(freeBillCats(cards, id, i.replaceCats ? i.cats : [...cur.cats, ...i.cats])) : cur.cats;
   return { ok: true, id, cards: { ...cards, [id]: { ...cur, ...days, n: normName(i.name), acc: i.account, cats, t: laterThan(cur.t, nowIso) } } };
 }
 

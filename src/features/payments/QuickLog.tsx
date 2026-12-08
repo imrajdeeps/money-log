@@ -428,7 +428,7 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
         <CategoryChips kind={kind} value={category} onChange={(v) => { setCategory(v); setBillTo(null); setError(''); }} />
 
         <PayChips value={pay} onChange={pickPay} income={isIn} plain={!iPay} />
-        {billing && <BillTo value={billTo ?? billDefault(app.cards, category, date ?? today)} onChange={setBillTo} />}
+        {billing && <BillTo value={billTo ?? billDefault(app.cards, category, date ?? today)} category={category} onChange={setBillTo} />}
 
         <DateChips date={date} today={today} max={latestDay(today)} note={upcomingNote(date, today, groupId !== '')} onChange={(d) => { setDate(d); setError(''); }} bare />
 

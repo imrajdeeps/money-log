@@ -1,3 +1,4 @@
+import { billOnCardText } from '../payments/index.ts';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
@@ -42,7 +43,8 @@ export function RecurringCard() {
     if (amount === null) { setError(draft.amount.trim() === '' ? tr('Enter an amount.') : tr('Amount must be a positive number with at most 2 decimals.')); return; }
     const input = { category: draft.category, amount, day: Number(draft.day), method: methodOf(draft.pay), note: draft.note };
     const chosen = cardOf(app.cards, cardIn(draft.pay));
-    if (chosen?.y === 'c' && isBillCategory(app.cards, draft.category)) { setError(tr('A card bill cannot be paid from a credit card. Choose UPI, a debit card, cash or other.')); return; }
+    const onCard = chosen?.y === 'c' && isBillCategory(app.cards, draft.category) ? billOnCardText(app.cards, draft.category, '') : null;
+    if (onCard) { setError(onCard); return; }
     const id = draft.id ?? newId();
     const problem = draft.id ? await app.editRecurring(id, input) : await app.addRecurring(input, undefined, id);
     if (problem) { setError(problem); return; }

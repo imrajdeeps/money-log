@@ -10,3 +10,4 @@ export { QuickLog } from './QuickLog.tsx';
 export { RecentList } from './RecentList.tsx';
 export { StaleSharesCard } from './StaleShares.tsx';
 export { smsFromHash } from './smsParse.ts';
+export { billOnCardText } from './payChoice.ts';

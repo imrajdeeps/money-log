@@ -145,7 +145,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
           <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
         </label>
         {privately ? <PaidWith entry={entry} /> : <PayChips value={pay} onChange={(v) => { setPay(v); setError(''); }} income={kind === 'in'} plain={!iPay} />}
-        {isBill(app.cards, paySave) && <BillTo value={billTo ?? billDefault(app.cards, category, date)} onChange={setBillTo} />}
+        {isBill(app.cards, paySave) && <BillTo value={billTo ?? billDefault(app.cards, category, date)} category={category} onChange={setBillTo} />}
         {kind === 'out' && <PhotoStrip entryId={entry.id} canEdit={!readOnly} />}
         {shared && inGroup && entry.group_id && (
           <div className="flex flex-col gap-2">

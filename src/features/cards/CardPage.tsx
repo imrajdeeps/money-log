@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useApp } from '../../data/context.tsx';
 import { BILL_CATEGORY, fixesOf, isBillCategory, mainCard, usableCards } from '../../core/cards.ts';
+import { withoutBillCategory } from '../../core/cardView.ts';
 import type { Card, CardFix } from '../../core/cards.ts';
 import type { Bill, Ledger, LedgerRow, Over } from '../../core/cardLedger.ts';
 import { daysBetween, dueRelative } from '../../core/blocks.ts';
@@ -166,6 +167,47 @@ function Corrections({ card }: Readonly<{ card: Card }>) {
   );
 }
 
+const owedText = (n: number): string => (n < 0 ? `− ${fmtINR(-n)}` : fmtINR(n));
+
+/** "1 payment (₹2,640) counts as spending again. What you owe on HDFC goes from ₹11,710 to ₹16,990." */
+function changeText(w: ReturnType<typeof withoutBillCategory>): string {
+  const owed = w.owed.map((o) => tr('What you owe on {0} goes from {1} to {2}.', o.card.n, owedText(o.before), owedText(o.after)));
+  let head = tr('No payment changes.');
+  if (w.n === 1) head = tr('1 payment ({0}) counts as spending again.', fmtINR(w.spending));
+  else if (w.n > 1) head = tr('{0} payments ({1}) count as spending again.', w.n, fmtINR(w.spending));
+  return [w.n === 0 && owed.length > 0 ? '' : head, ...owed].filter(Boolean).join(' ');
+}
+
+// 2.4.2: the categories this card's bill is logged under. The built-in one always is; any other can be taken off (they came along from its line
+// in net worth, where any category could be ticked, and an everyday one like Eating out then counted as paying the card).
+function BillCategories({ card }: Readonly<{ card: Card }>) {
+  const app = useApp();
+  const remove = async (cat: string) => {
+    // worked out from the same payments as the app's own figures (deleted ones too: a kept copy can still count)
+    const seen = new Set(app.allEntries.map((e) => e.id));
+    const entries = [...app.allEntries, ...[...app.groupEntries, ...app.deletedGroupEntries].filter((e) => !seen.has(e.id))];
+    const w = withoutBillCategory({ cards: app.cards, links: app.cardLinks, entries, me: app.me, today: isoDate() }, app.cardView, cat, new Date().toISOString());
+    if (!(await ask(tr('Stop counting {0} as a card bill? {1}', cat, changeText(w)), tr('Stop counting it'), 'go'))) return;
+    await app.cardActions.removeBillCategory(cat);
+    app.toast(tr('{0} is spending again', cat));
+  };
+  const heading = `bill-cats-${card.id}`;
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby={heading}>
+      <h3 id={heading} className={H}>{tr('Its bill is logged as')}</h3>
+      <ul className={ui.cx(BOX, 'list-none m-0 px-4')}>
+        <li className={ROW}><span className="flex flex-col"><span className="text-[15px] font-semibold">{BILL_CATEGORY}</span><span className="text-[13px] text-muted">{tr('Always: moved money, not spending')}</span></span></li>
+        {card.cats.map((c) => (
+          <li key={c} className={ui.cx(ROW, 'border-t border-line')}>
+            <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold truncate">{c}</span><span className="text-[13px] text-muted">{tr('Counts as paying this card, not as spending')}</span></span>
+            <button type="button" className={ui.cx(ui.linkBtn, 'min-h-11 text-[14px] font-[650]')} aria-label={tr('{0}: not a bill', c)} onClick={() => void remove(c)}>{tr('Not a bill')}</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function CardTools({ card, ledger, onEdit }: Readonly<{ card: Card; ledger: Ledger | undefined; onEdit: () => void }>) {
   const app = useApp();
   const isMain = mainCard(app.cards)?.id === card.id;
@@ -225,6 +267,7 @@ export function CardPage({ card }: Readonly<{ card: Card }>) {
       <div className="flex flex-col gap-0.5"><h3 className="m-0 text-[20px] font-bold text-ink">{card.n}</h3><span className="text-[14px] text-muted">{about || (card.y === 'c' ? tr('Credit card') : tr('Debit card'))}</span></div>
       {editing && <CardForm card={card} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />}
       {ledger && <CreditBody card={card} ledger={ledger} />}
+      {card.y === 'c' && <BillCategories card={card} />}
       {!editing && <CardTools card={card} ledger={ledger} onEdit={() => setEditing(true)} />}
     </div>
   );

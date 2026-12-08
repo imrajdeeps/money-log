@@ -1,12 +1,12 @@
 // What the cards make of the person's payments (version 2.4): how each was paid, each credit card's ledger, and how much of a bill payment
 // is spending. One rule, used everywhere money is added up (docs/prd-2.4.md, Decisions). Pure.
-import { afterSetUp, allCards, allFixes, billCardOf, cardOf, cardsSince, creditCards, isBillCategory, mainOn, repeatPaidWith } from './cards.ts';
+import { afterSetUp, allCards, allFixes, billCardOf, cardOf, cardsSince, creditCards, isBillCategory, mainOn, removeBillCategory, repeatPaidWith } from './cards.ts';
 import type { Card, Cards } from './cards.ts';
 import { linkOf } from './cardLinks.ts';
 import type { CardLink, CardLinks } from './cardLinks.ts';
 import { ledgerOf, spentOnBills } from './cardLedger.ts';
 import type { Ledger, LedgerEvent } from './cardLedger.ts';
-import { isIncome, isMine, round2 } from './logic.ts';
+import { catKey, isIncome, isMine, round2 } from './logic.ts';
 import type { Entry, Method } from './logic.ts';
 import { tr } from './i18n.ts';
 
@@ -74,6 +74,18 @@ export function paidWith(s: CardSources, e: Entry): PaidWith {
   const since = cardsSince(s.cards);
   if (!since || !afterSetUp(since, e.entry_date, e.created_at)) return asIs(e);
   return { method: null, card: null, waiting: true, asIs: false };
+}
+
+/**
+ * What taking a category off every card's bill would change (2.4.2), worked out as the app does: how many payments count as spending again
+ * and by how much (a part above what was owed counted already), and each card's figure before and after.
+ */
+export function withoutBillCategory(s: CardSources, view: CardView, category: string, nowIso: string): { n: number; spending: number; owed: { card: Card; before: number; after: number }[] } {
+  const after = cardView({ ...s, cards: removeBillCategory(s.cards, category, nowIso) });
+  const moved = s.entries.filter((e) => view.billTo.has(e.id) && catKey(e.category) === catKey(category) && !after.billTo.has(e.id));
+  const spending = round2(moved.reduce((sum, e) => sum + e.amount - (view.counted.get(e.id) ?? 0), 0));
+  const owed = creditCards(s.cards).map((card) => ({ card, before: view.ledgers.get(card.id)?.owed ?? 0, after: after.ledgers.get(card.id)?.owed ?? 0 })).filter((o) => o.before !== o.after);
+  return { n: moved.length, spending, owed };
 }
 
 /** The credit card a payment pays the bill of: only the person's own private payment, after that card's set-up, not from a credit card. */

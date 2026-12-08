@@ -144,6 +144,15 @@ Only the current month is offered: a month the app was not opened in is not adde
 phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
 name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
 
+## A category that is not a card's bill (version 2.4.2)
+No SQL, no new package. Found by the owner: a dinner could not be saved on the credit card (*A card bill cannot be paid from a credit card*), because *Eating out* had been ticked on the card's line in net worth (*Payments in these categories pay it off*), and 2.4.0 copied every ticked category into the card as a bill category. Every *Eating out* paid by UPI or cash then counted as paying the card: not spending, and it lowered what the card owed.
+
+- **The card's page lists *Its bill is logged as*:** *Credit card bill* always; any other has **Not a bill**, which says what changes (how many payments count as spending again, and each card's new figure, worked out as the app does: `withoutBillCategory` in `core/cardView.ts`) and takes it off every card that has it (`removeBillCategory` in `core/cards.ts`), and off their lines in net worth so an older device cannot copy it back (unless another account also lists it). Nothing about the payments is stored, so the months, budgets, cash flow and the cards' balances follow at once, from each card's set-up on.
+- **A category is one card's bill only:** a second card does not take one another card has.
+- **No silent copying:** linking a card to its line in net worth asks which categories pay the card (the line's and the card's own); only those it has and those that name the card (*HDFC bill* for an HDFC card, `namesCard`) are ticked to start with, the choice replaces the card's list, and only names of the card come along when a line is found for a card by itself.
+- **The error says which card and how:** *Eating out counts as paying the Blue card bill … tap Not a bill beside Eating out*, and the form says so under the bill line too.
+- **Checks:** `npm run check`, `npm test` (the owner's case, two cards with one category, the form's choice, the question against what happens, the names, the message; each rule broken on purpose and caught), an independent review (its findings fixed), the built app in a browser on the mock server.
+
 ## Accounts: below zero, a start date, pages of their own (version 2.4.1)
 No SQL, no new package. The first part of a larger plan for accounts and investments (*Into* on each payment, *Invested*, selling come later).
 
