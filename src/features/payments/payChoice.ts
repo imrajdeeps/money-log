@@ -1,8 +1,9 @@
 // How a payment is paid, as the forms choose it (version 2.4): a way of paying, and for a card which one. Pure but for what the device
 // remembers (the card used last), which is a convenience only.
-import { billCardOf, cardOf, isBillCategory, mainCard, usableCards } from '../../core/cards.ts';
+import { BILL_CATEGORY, billCardOf, cardOf, isBillCategory, mainCard, usableCards } from '../../core/cards.ts';
 import type { Card, CardKind, Cards } from '../../core/cards.ts';
 import type { CardLink, LinkPatch } from '../../core/cardLinks.ts';
+import { catKey } from '../../core/logic.ts';
 import type { EntryKind, Method } from '../../core/logic.ts';
 import { tr } from '../../core/i18n.ts';
 
@@ -91,9 +92,18 @@ export const billDefault = (cards: Cards, category: string, date = ''): string |
 export const messageMethod = (cards: Cards, p: Pick<PaySave, 'kind' | 'category' | 'private'>, method: Method | null): Method | null =>
   (method === 'Card' && isBill(cards, p) ? null : method);
 
-/** What stops a save: a card's bill cannot be paid from a credit card. */
-export const payProblem = (cards: Cards, p: PaySave): string | null =>
-  (isBill(cards, p) && kindOf(cards, p.choice) === 'c' ? tr('A card bill cannot be paid from a credit card. Choose UPI, a debit card, cash or other.') : null);
+/** What stops a save: a card's bill cannot be paid from a credit card. A category of the person's own says which card counts it as its bill (2.4.2). */
+export function payProblem(cards: Cards, p: PaySave): string | null {
+  return isBill(cards, p) && kindOf(cards, p.choice) === 'c' ? billOnCardText(cards, p.category, p.date) : null;
+}
+
+/** Why a payment of this category cannot go on a credit card, or null when it can (a category of the person's own counts from its card's set-up). */
+export function billOnCardText(cards: Cards, category: string, date: string): string | null {
+  if (catKey(category) === catKey(BILL_CATEGORY)) return tr('A card bill cannot be paid from a credit card. Choose UPI, a debit card, cash or other.');
+  const own = billCardOf(cards, category, date || '9999-12-31');
+  if (!own || (date !== '' && date < own.f)) return null; // before its set-up it is not that card's bill
+  return tr('{0} counts as paying the {1} bill, so it cannot go on a credit card. Not a bill? Open the card in Settings, Cards, and tap Not a bill beside {0}.', category, own.n);
+}
 
 /**
  * What is kept beside the payment (nothing when no card is set up). On another card it is no longer on the bill it was moved to. paid: the card

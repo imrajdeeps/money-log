@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import { useApp } from '../../data/context.tsx';
-import { mainCard, usableCards } from '../../core/cards.ts';
+import { BILL_CATEGORY, billCardOf, mainCard, usableCards } from '../../core/cards.ts';
 import type { Method } from '../../core/logic.ts';
-import { METHODS } from '../../core/logic.ts';
+import { METHODS, catKey } from '../../core/logic.ts';
 import { cardChoices, kindOf, payKindName, payKinds, pickKind } from './payChoice.ts';
 import type { PayChoice, PayKind } from './payChoice.ts';
 import * as ui from '../../ui/styles.ts';
@@ -57,8 +57,9 @@ export function PayChips({ value, onChange, income = false, plain = false, hint 
 }
 
 /** The card a bill payment is for. */
-export function BillTo({ value, onChange }: Readonly<{ value: string | null; onChange: (id: string) => void }>) {
+export function BillTo({ value, category, onChange }: Readonly<{ value: string | null; category: string; onChange: (id: string) => void }>) {
   const { cards, cardView } = useApp();
+  const own = catKey(category) !== catKey(BILL_CATEGORY) ? billCardOf(cards, category, '9999-12-31')?.n : undefined; // 2.4.2: the card whose bill a category of the person's own is
   const list = usableCards(cards, 'c');
   const owed = (id: string) => cardView.ledgers.get(id)?.owed ?? 0;
   return (
@@ -70,6 +71,7 @@ export function BillTo({ value, onChange }: Readonly<{ value: string | null; onC
         </fieldset>
       )}
       <p className={ui.msg('good')} role="status">{value && owed(value) > 0 ? tr('Moved money, not spending: the purchases in it are counted already.') : tr('Nothing is owed on this card in the app, so this counts as spending until you say what it was.')}</p>
+      {own && <p className="m-0 text-[13px] leading-[18px] text-muted">{tr('{0} counts as paying {1}. Not a bill? Open the card in Settings, Cards, and tap Not a bill beside it.', category, own)}</p>}
     </div>
   );
 }
