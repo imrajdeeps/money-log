@@ -13,6 +13,7 @@ export interface LockConfig {
   hash: string; // base64 of PBKDF2-SHA-256(pin, salt)
   timeoutSec: number; // lock again after the app has been in the background this long; 0 = every time
   len?: number; // how many digits the PIN has, once known: the lock screen then submits by itself at that many digits
+  bio?: string; // 2.5: the passkey this phone made for unlocking with its fingerprint or face (its id, base64); none: PIN only
 }
 
 // What is remembered between attempts, so closing and reopening the app does not reset the delay.
@@ -68,7 +69,8 @@ export function cleanLock(x: any): LockConfig | null {
   if (!Number.isInteger(x.timeoutSec) || x.timeoutSec < 0 || x.timeoutSec > 86400) return null;
   try { unb64(x.salt); unb64(x.hash); } catch { return null; }
   const len = Number.isInteger(x.len) && x.len >= 4 && x.len <= 8 ? (x.len as number) : undefined;
-  return { v: 1, salt: x.salt, iterations: x.iterations, hash: x.hash, timeoutSec: x.timeoutSec, ...(len ? { len } : {}) };
+  const bio = typeof x.bio === 'string' && x.bio.length > 0 && x.bio.length <= 1400 && /^[A-Za-z0-9+/=]+$/.test(x.bio) ? (x.bio as string) : undefined;
+  return { v: 1, salt: x.salt, iterations: x.iterations, hash: x.hash, timeoutSec: x.timeoutSec, ...(len ? { len } : {}), ...(bio ? { bio } : {}) };
 }
 
 // The first 4 wrong PINs cost nothing; after that each one makes the wait longer: 30 s, 1 min, 2 min, ... at most 15 min.

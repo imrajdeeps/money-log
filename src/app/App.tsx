@@ -24,6 +24,8 @@ import type { Group } from '../core/logic.ts';
 import { groupInAddress, monthInAddress, monthSearch } from '../core/monthAddress.ts';
 import { MonthScreen } from '../features/month/index.ts';
 import { NotificationBell, NotificationsScreen } from '../features/notifications/index.ts';
+import { planTab } from '../data/phonePrefs.ts';
+import type { PlanTab } from '../data/phonePrefs.ts';
 import { NetWorthHistory, PlanScreen } from '../features/plan/index.ts';
 import { TourHost } from '../features/tour/index.ts';
 import type { OpenTarget } from '../core/notifications.ts';
@@ -40,6 +42,7 @@ import { tr } from '../core/i18n.ts';
 // the other pages are drawn only while they are showing.
 type Page = 'home' | 'settings' | 'add' | Section;
 
+const PLAN_TAB_OF: Partial<Record<string, PlanTab>> = { networth: 'worth', goals: 'goals', due: 'due' };
 const ROUTES = { month: '/month', plan: '/plan', groups: '/groups', payments: '/payments', goals: '/goals', analytics: '/analytics', cashflow: '/cashflow', circle: '/circle', udhaar: '/udhaar', notifications: '/notifications', networth: '/networth' } as const;
 const SECTIONS = Object.keys(ROUTES) as Section[];
 const TITLES: Record<Section, string> = { month: 'Month', plan: 'Plan', groups: 'Groups', payments: 'All payments', goals: 'Goals', analytics: 'Insights', cashflow: 'Cash flow', circle: 'Your Circle', udhaar: 'Udhaar', notifications: 'Notifications', networth: 'Net worth history' };
@@ -133,7 +136,13 @@ function Shell() {
   const goAddIncome = useCallback(() => { void navigate({ to: '/add', search: { kind: 'in' } }); }, [navigate]);
   const goAddGroup = useCallback((id: string) => { void navigate({ to: '/add', search: { group: id } }); }, [navigate]);
   const goAddFor = useCallback((category: string) => { void navigate({ to: '/add', search: { category } }); }, [navigate]);
-  const goPage = useCallback((to: Section, part?: string) => { anchor.current = part; void navigate({ to: ROUTES[to] }); }, [navigate]);
+  const goPage = useCallback((to: Section, part?: string) => {
+    // 2.5: a part of Plan is a tab: open it on that tab
+    const tab = PLAN_TAB_OF[part ?? ''];
+    if ((to === 'plan' || to === 'goals') && (tab || to === 'goals')) planTab.save(tab ?? 'goals');
+    anchor.current = part;
+    void navigate({ to: ROUTES[to] });
+  }, [navigate]);
   const goMonth = useCallback((g?: Group) => { void navigate({ to: '/month', search: monthSearch(g) }); }, [navigate]);
   // on the Month page itself: a group keeps the month, a month keeps the group and takes the place of the last one in the history
   const pickGroup = useCallback((g?: Group) => { void navigate({ to: '/month', search: monthSearch(g, month) }); }, [navigate, month]);
@@ -159,6 +168,8 @@ function Shell() {
     else if (to === 'about') goSettings('about');
     else goPage(to);
   }, [goHome, goSettings, goPage]);
+  // 2.5: the Goals address (/goals, from a link or the history) opens Plan on its Goals tab
+  useLayoutEffect(() => { if (page === 'goals') planTab.save('goals'); }, [page]); // before the first paint: no flash of another tab
   // Whichever way the address changed (a tap, the back button, a link), the page starts at the top, or at the part that
   // was asked for; and Add expense puts the cursor in the amount.
   useEffect(() => {

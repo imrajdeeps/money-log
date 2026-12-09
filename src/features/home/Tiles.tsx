@@ -121,7 +121,7 @@ export function DueTile({ due, bills, open, openCard }: Readonly<{ due: ReturnTy
   }
   const n = dueNumber(due);
   return (
-    <BentoCard title={tr('Due soon')} span={4} half pad="tight" onOpen={() => open('plan')} openLabel={tr('Open the due list')}>
+    <BentoCard title={tr('Due soon')} span={4} half pad="tight" onOpen={() => open('plan', 'due')} openLabel={tr('Open the due list')}>
       <p className={`${hs.statNum} ${n.late ? 'text-bad' : ''}`}>{n.text}</p>
       <BillLines bills={bills} />
       {due.next.map((v) => (
@@ -270,7 +270,17 @@ export function GoalsTile({ goal, open }: Readonly<{ goal: GoalTile | null; open
   );
 }
 
-export function UdhaarTile({ totals, hasEntries, open }: Readonly<{ totals: ReturnType<typeof udhaarTotals>; hasEntries: boolean; open: Open }>) {
+const waitingText = (n: number): string => (n === 1 ? tr('1 waiting for an answer') : tr('{0} waiting for an answer', n));
+
+// "3 people · 1 waiting for an answer"; nothing to say: empty
+function udhaarCount(people: number, waiting: number): string {
+  const parts: string[] = [];
+  if (people > 0) parts.push(people === 1 ? tr('1 person') : tr('{0} people', people));
+  if (waiting > 0) parts.push(waitingText(waiting));
+  return parts.join(' · ');
+}
+
+export function UdhaarTile({ totals, hasEntries, waiting, open }: Readonly<{ totals: ReturnType<typeof udhaarTotals>; hasEntries: boolean; waiting: number; open: Open }>) {
   if (!hasEntries) {
     return (
       <BentoCard title={tr('Udhaar')} span={3} half pad="tight">
@@ -279,13 +289,16 @@ export function UdhaarTile({ totals, hasEntries, open }: Readonly<{ totals: Retu
     );
   }
   const t = totals;
+  const settled = t.owedToMe === 0 && t.iOwe === 0; // then the waiting ones are the main line
+  const line = udhaarCount(t.people.filter((p) => p.net !== 0).length, settled ? 0 : waiting);
   return (
     <BentoCard title={tr('Udhaar')} span={3} half pad="tight" onOpen={() => open('udhaar')} openLabel={tr('Open Udhaar: money lent and borrowed')}>
-      {t.owedToMe === 0 && t.iOwe === 0 && <p className={hs.statNum}>{tr('All settled')}</p>}
+      {settled && <p className={hs.statNum}>{waiting > 0 ? waitingText(waiting) : tr('All settled')}</p>}
       {t.owedToMe > 0 && <><p className={`${hs.statNum} text-good`}>{fmtINR(t.owedToMe)}</p><p className={hs.toneLine('good')}>{tr('owed to you')}</p></>}
       {t.iOwe > 0 && (t.owedToMe > 0
         ? <p className={hs.toneLine('bad')}>{tr('You owe {0}', fmtINR(t.iOwe))}</p>
         : <><p className={`${hs.statNum} text-bad`}>{fmtINR(t.iOwe)}</p><p className={hs.toneLine('bad')}>{tr('you owe')}</p></>)}
+      {line && <p className={hs.toneLine('')}>{line}</p>}
     </BentoCard>
   );
 }

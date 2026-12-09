@@ -12,6 +12,7 @@ import type { AddResult, CategoryInfo, Mine } from '../core/categories.ts';
 import { config } from './config.ts';
 import { checkPin, cleanLock, coverAtStart, makeLock, registerFailure, secondsToWait, shouldLock } from './lock.ts';
 import { clearLastActive, loadLastActive, saveLastActive } from './lockSeen.ts';
+import { enrolBiometric, verifyBiometric } from './biometric.ts';
 import { clearLastBackup } from './backupSeen.ts';
 import { dismissNotice as dismissNoticeIn, dismissedKeys, enabledKinds, setNoticeKind as setNoticeKindIn, showDismissedAgain } from '../core/notifications.ts';
 import type { NoticeKind } from '../core/noticeKinds.ts';
@@ -480,7 +481,8 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     const bad = await checkCurrent(currentPin);
     if (bad) return bad;
     if (change === 'remove') await e.store.delMeta('lock');
-    else await e.store.setMeta('lock', change.pin ? await makeLock(change.pin, change.timeoutSec ?? cfg.timeoutSec) : { ...cfg, timeoutSec: change.timeoutSec ?? cfg.timeoutSec });
+    else if (change.pin) await e.store.setMeta('lock', { ...await makeLock(change.pin, change.timeoutSec ?? cfg.timeoutSec), bio: cfg.bio }); // a new PIN keeps the fingerprint (2.5)
+    else await e.store.setMeta('lock', { ...cfg, timeoutSec: change.timeoutSec ?? cfg.timeoutSec });
     await reload();
     return null;
   }, [checkCurrent, reload]);
@@ -504,6 +506,33 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     await e.store.setMeta('lockTries', next);
     return { ok: false, waitSec: secondsToWait(next, Date.now()) };
   }, [reload]);
+
+  // 2.5: the phone's fingerprint or face, as well as the PIN. Turning it on asks the phone once; turning it off forgets the passkey's id.
+  // Turning it on asks for the PIN first, as every other change to the lock does: whoever holds the unlocked phone cannot add it by themselves.
+  const setBiometric = useCallback(async (on: boolean, pin = ''): Promise<string | null> => {
+    const e = engRef.current;
+    const cfg = lockRef.current;
+    if (!e || !cfg) return tr('Turn on the PIN first.');
+    if (!on) { const { bio: _gone, ...rest } = cfg; await e.store.setMeta('lock', rest); await reload(); return null; }
+    const bad = await checkCurrent(pin);
+    if (bad) return bad;
+    const id = await enrolBiometric();
+    hiddenAt.current = null; // the phone's own prompt can hide the page for a moment: that is not leaving the app
+    if (!id) return tr('The phone did not set it up. Try again, or keep using the PIN.');
+    await e.store.setMeta('lock', { ...cfg, bio: id });
+    await reload();
+    return null;
+  }, [reload, checkCurrent]);
+  const unlockBiometric = useCallback(async (): Promise<boolean> => {
+    const e = engRef.current;
+    const id = lockRef.current?.bio;
+    if (!e || !id || !(await verifyBiometric(id))) return false;
+    hiddenAt.current = null; // the phone's prompt hid the page for a moment: not a reason to lock again
+    await e.store.setMeta('lockTries', { fails: 0, until: 0 }); // the phone verified its owner: the wrong PIN tries start again
+    saveLastActive(Date.now());
+    setLocked(false);
+    return true;
+  }, []);
 
   // Changes to the categories and budgets are read-modify-write on the stored map, so two quick taps never lose one.
   const changeMine = useCallback(async (f: (m: Mine, list: CategoryInfo[], nowIso: string) => Mine) => {
@@ -842,7 +871,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
   const value = useMemo<AppApi>(() => ({
     ready: loaded,
     storageKind: eng?.store.kind ?? 'memory',
-    me, receipts, lock: lockCfg, locked, unlock, setPin, updateLock,
+    me, receipts, lock: lockCfg, locked, unlock, setPin, updateLock, setBiometric, unlockBiometric,
     addReceipts, removeReceipt, receiptBlob, fetchHistory, loadSessions, loadSignInLog,
     entries: own.filter((e) => !e.deleted_at),
     allEntries: own,
@@ -860,7 +889,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets,
     addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat,
     syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll,
-  }), [cards, cardLinks, cardView, cardActions, confirmAccounts, loaded, eng, all, own, me, receipts, lockCfg, locked, unlock, setPin, updateLock, addReceipts, removeReceipt, receiptBlob, fetchHistory, loadSessions, loadSignInLog, groups, members, invites, groupRepeats, settlements, joinCode, clearJoinCode, dueItems, mine, categories, recurring, addRecurring, editRecurring, removeRecurring, logRecurring, goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, startAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions, sync, toastMsg, toastAction, toast, addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets, addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat, syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll]);
+  }), [cards, cardLinks, cardView, cardActions, confirmAccounts, loaded, eng, all, own, me, receipts, lockCfg, locked, unlock, setPin, updateLock, setBiometric, unlockBiometric, addReceipts, removeReceipt, receiptBlob, fetchHistory, loadSessions, loadSignInLog, groups, members, invites, groupRepeats, settlements, joinCode, clearJoinCode, dueItems, mine, categories, recurring, addRecurring, editRecurring, removeRecurring, logRecurring, goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, startAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions, sync, toastMsg, toastAction, toast, addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets, addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat, syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

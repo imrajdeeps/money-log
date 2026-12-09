@@ -34,6 +34,28 @@ function ForgotPin() {
   );
 }
 
+// 2.5: unlock with the phone's fingerprint or face, when it was set up in Settings, App lock. A tap asks the phone (browsers ask only after a
+// tap); a cancel or a failure says so and the PIN keeps working. When the phone verifies its owner, the wrong PIN tries start again.
+function BiometricButton() {
+  const app = useApp();
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    const ok = await app.unlockBiometric();
+    setBusy(false);
+    setFailed(!ok);
+  };
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <button type="button" disabled={busy} onClick={() => { void go(); }} className="min-h-12 px-[18px] rounded-full border-0 bg-good-bg text-brand text-[16px] font-bold [font-family:inherit] flex items-center gap-2 cursor-pointer disabled:opacity-60">
+        <Icon name="fingerprint" size={24} stroke={1.8} />{tr('Use fingerprint or face')}
+      </button>
+      {failed && <p className="m-0 text-[13px] text-muted" role="status">{tr('Not unlocked. Try again, or type your PIN.')}</p>}
+    </div>
+  );
+}
+
 // Covers the whole app until the right PIN is typed. It is a privacy screen, not encryption (see data/lock.ts).
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
 
@@ -91,6 +113,7 @@ export function LockScreen() {
             <span key={i} className={ui.cx('w-4 h-4 rounded-full border-2', wrong ? 'border-bad bg-bad' : i < pin.length ? 'border-ink bg-ink' : 'border-field-line bg-transparent')} />
           ))}
         </div>
+        {app.lock?.bio && <BiometricButton />}
         <p className="m-0 min-h-11 text-[15px] leading-[22px] font-semibold text-center text-bad" role="alert">{msg}{waitText(wait)}</p>
         <div className={ui.cx('grid grid-cols-[repeat(3,76px)] gap-x-[22px] gap-y-3', wait > 0 && 'opacity-40')}>
           {KEYS.map((k, i) => k === ''

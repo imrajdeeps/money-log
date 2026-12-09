@@ -144,6 +144,17 @@ Only the current month is offered: a month the app was not opened in is not adde
 phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
 name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
 
+## Udhaar on the Overview and in the Circle, Plan in tabs, fingerprint or face (version 2.5.0)
+No SQL, no new package. From the owner's screenshots of 10 Dec.
+
+- **The Overview's Udhaar tile counts what you share with your Circle** (`withShared` in `core/sharedUdhaar.ts`); it showed the empty invitation when only shared entries were open. It says how many people, and how many wait for an answer.
+- **Your Circle: Show udhaar amounts,** off to start with and kept on this device (`circleAmounts` in `data/phonePrefs.ts`). On, each person shows what they owe you (green) or you owe them (red), from the shared udhaar still open, with what was lent and borrowed (`amountsByPerson`).
+- **Groups, With people, outside groups:** the name first, the amount and who owes under it, so nothing wraps.
+- **Plan in tabs: Net worth, Goals, Due.** The tab used last opens next time (this device); a tile or a notice opens its tab. Settings, Features has a switch for each; goals and the due list are on unless turned off, kept as `no-goals` / `no-due` in the feature list, so accounts set up before 2.5 and older devices keep both. A tab that is off takes its Overview tile and its notices with it.
+- **The lock opens with the phone's fingerprint or face** (Settings, App lock, under the PIN; only on a phone that has it). Turning it on asks for the PIN, then the phone once. It uses one passkey made on the phone (WebAuthn, platform authenticator, user verification required): nothing is sent anywhere, and there is no server to check its signature, so the phone's answer is trusted. Whatever unlocks the phone opens Hisaab too (any fingerprint enrolled on it, its face unlock or its screen lock), and the setting says so. As with the PIN it hides the app, it does not encrypt it (`data/biometric.ts`). A new PIN keeps it; turning the PIN off removes it.
+- **The delete key on the lock screen** has rounded corners and its ✕ in the middle.
+- **Checks:** `npm run check`, `npm test`, the built app in a browser.
+
 ## A category that is not a card's bill (version 2.4.2)
 No SQL, no new package. Found by the owner: a dinner could not be saved on the credit card (*A card bill cannot be paid from a credit card*), because *Eating out* had been ticked on the card's line in net worth (*Payments in these categories pay it off*), and 2.4.0 copied every ticked category into the card as a bill category. Every *Eating out* paid by UPI or cash then counted as paying the card: not spending, and it lowered what the card owed.
 
