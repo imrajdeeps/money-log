@@ -75,6 +75,8 @@ export interface AppApi {
   locked: boolean;
   unlock: (pin: string) => Promise<{ ok: true } | { ok: false; waitSec: number }>;
   setPin: (pin: string, timeoutSec: number) => Promise<void>;
+  setBiometric: (on: boolean, pin?: string) => Promise<string | null>; // 2.5: unlock with the phone's fingerprint or face too; on asks for the PIN
+  unlockBiometric: () => Promise<boolean>; // true when the phone verified its owner and the app unlocked
   // Changes or removes the lock; the current PIN is needed. Returns an error text, or null when it worked.
   updateLock: (currentPin: string, change: 'remove' | { pin?: string; timeoutSec?: number }) => Promise<string | null>;
   addReceipts: (entryId: string, pictures: Blob[]) => Promise<void>;

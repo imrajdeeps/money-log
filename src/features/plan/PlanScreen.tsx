@@ -12,6 +12,8 @@ import { saveFile } from '../../ui/files.ts';
 import { SwipeRow } from '../../ui/SwipeRow.tsx';
 import { shortDate, stamp } from '../../core/format.ts';
 import { fmtINR, isoDate } from '../../core/logic.ts';
+import { planTab } from '../../data/phonePrefs.ts';
+import type { PlanTab } from '../../data/phonePrefs.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
@@ -134,27 +136,40 @@ function WorthHint({ onOpen }: Readonly<{ onOpen: () => void }>) {
   );
 }
 
+const TAB_NAME: Record<PlanTab, string> = { worth: 'Net worth', goals: 'Goals', due: 'Due' };
+
+// 2.5: Plan in tabs (the owner: "plan - networth ! Goals ! Due items, 3 tabs"). A part turned off in Settings, Features has no tab; with one
+// left there are no tabs. The tab used last opens next time (on this phone); a tile or a notice that opens a part opens its tab.
+function Tabs({ tabs, tab }: Readonly<{ tabs: readonly PlanTab[]; tab: PlanTab }>) {
+  return (
+    <div role="tablist" aria-label={tr('Plan')} className={ui.cx('grid gap-1 p-1 rounded-[14px] bg-press lg:max-w-[480px]', tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+      {tabs.map((t) => (
+        <button key={t} type="button" role="tab" id={`plan-tab-${t}`} aria-selected={tab === t} aria-controls="plan-panel" onClick={() => planTab.save(t)}
+          className={ui.cx('min-h-11 rounded-[10px] border-0 text-[15px] cursor-pointer [font-family:inherit] text-ink', tab === t ? 'bg-card font-bold shadow-[0_1px_3px_rgba(0,0,0,0.12)]' : 'bg-transparent font-semibold')}>{tr(TAB_NAME[t])}</button>
+      ))}
+    </div>
+  );
+}
+
 export function PlanScreen({ onUdhaar, onFeatures, onNetWorth }: Readonly<{ onUdhaar: () => void; onFeatures: () => void; onNetWorth: () => void }>) {
   const app = useApp();
   const worth = app.features.has('worth');
+  const tabs = (['worth', 'goals', 'due'] as const).filter((t) => app.features.has(t));
+  const stored = planTab.use();
+  const tab = stored && tabs.includes(stored) ? stored : tabs[0];
   const udhaar = app.features.has('udhaar') && <button type="button" className={ui.btn('outline')} onClick={onUdhaar}>{tr('Udhaar: money lent and borrowed')}</button>;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col">
-        <h2 className="m-0 text-[24px] leading-[30px] font-bold">{tr('Plan')}</h2>
-        <p className="m-0 text-[14px] text-muted">{worth ? tr('What you own and owe, what you are saving for, and what is due.') : tr('What you are saving for, and what is due.')}</p>
+      <h2 className="m-0 text-[24px] leading-[30px] font-bold">{tr('Plan')}</h2>
+      {tabs.length > 1 && tab && <Tabs tabs={tabs} tab={tab} />}
+      <div id="plan-panel" role={tabs.length > 1 ? 'tabpanel' : undefined} aria-labelledby={tabs.length > 1 && tab ? `plan-tab-${tab}` : undefined} className="flex flex-col gap-4 lg:max-w-[720px]">
+        {tab === 'worth' && <section aria-label={tr('Net worth')}><NetWorthCard onHistory={onNetWorth} /></section>}
+        {tab === 'goals' && <GoalsScreen />}
+        {tab === 'due' && <DueSection />}
+        {!tab && <p className="m-0 text-[15px] leading-[22px] text-muted">{tr('Every part of Plan is turned off. Turn one on in Settings, Features.')}</p>}
       </div>
-      {worth ? (
-        <div className="grid gap-x-7 gap-y-4 items-start lg:grid-cols-2">
-          <section aria-label={tr('Net worth')}><NetWorthCard onHistory={onNetWorth} /></section>
-          <div className="flex flex-col gap-4"><GoalsScreen /><DueSection />{udhaar}</div>
-        </div>
-      ) : (
-        <div className="grid gap-x-7 gap-y-4 items-start lg:grid-cols-2">
-          <GoalsScreen />
-          <div className="flex flex-col gap-4"><DueSection />{udhaar}<WorthHint onOpen={onFeatures} /></div>
-        </div>
-      )}
+      {udhaar}
+      {!worth && <WorthHint onOpen={onFeatures} />}
     </div>
   );
 }

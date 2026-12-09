@@ -9,7 +9,7 @@ import { tr } from '../../../core/i18n.ts';
 // One part's switch. Net worth lives inside Plan: it sits indented under it and cannot be switched while Plan is off.
 function FeatureRow({ feature, first }: Readonly<{ feature: Feature; first: boolean }>) {
   const app = useApp();
-  const insidePlan = feature === 'worth';
+  const insidePlan = feature === 'worth' || feature === 'goals' || feature === 'due';
   const locked = insidePlan && !app.chosenFeatures.has('plan');
   const name = tr(FEATURE_NAMES[feature]);
   return (

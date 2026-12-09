@@ -40,6 +40,23 @@ test('shared entries add to the private totals, one line per Circle person', () 
 
 test('the Groups page lines: net per person, waiting while unanswered, nothing when it nets to zero', () => {
   const shared = parseSharedUdhaar({ entries: [row(1, { amount: 5000 }), row(2, { way: 'took', amount: 1200, who: 'Rohan', who_id: ROHAN, state: 'invited' }), row(3, { way: 'took', amount: 5000, id: id(9) })] });
-  assert.deepEqual(personLines(shared), [{ whoId: ROHAN, who: 'Rohan', net: -1200, waiting: true }]);
-  assert.deepEqual(personLines(shared.slice(0, 2)), [{ whoId: AMAN, who: 'Aman', net: 5000, waiting: false }, { whoId: ROHAN, who: 'Rohan', net: -1200, waiting: true }]);
+  assert.deepEqual(personLines(shared), [{ whoId: ROHAN, who: 'Rohan', net: -1200, waiting: true, open: 1 }]);
+  assert.deepEqual(personLines(shared.slice(0, 2)), [{ whoId: AMAN, who: 'Aman', net: 5000, waiting: false, open: 1 }, { whoId: ROHAN, who: 'Rohan', net: -1200, waiting: true, open: 1 }]);
+});
+
+test('2.5: the Overview tile counts what is shared, and says how many wait for an answer', async () => {
+  const { waitingCount, amountsByPerson } = await import('../../src/core/sharedUdhaar.ts');
+  const { udhaarTotals } = await import('../../src/core/udhaar.ts');
+  // the owner's case, made up: no private entry, one shared entry with a friend who owes
+  const shared = parseSharedUdhaar({ entries: [row(1, { amount: 120000 }), row(2, { way: 'took', amount: 19494 }), row(3, { way: 'took', amount: 2000, who: 'Rohan', who_id: ROHAN }), row(4, { amount: 500, who: 'Rohan', who_id: ROHAN, state: 'invited', mine: false })] });
+  const t = withShared(udhaarTotals({}), shared);
+  assert.deepEqual([t.owedToMe, t.iOwe], [100506, 2000]);
+  assert.equal(t.people.filter((p) => p.net !== 0).length, 2);
+  assert.equal(waitingCount(shared), 1, 'a request from Rohan, not answered yet');
+  assert.equal(waitingCount(shared.map((e) => ({ ...e, settled: true }))), 0);
+  // the Circle page's amounts: what was lent and borrowed with each, still open, and the net
+  const a = amountsByPerson(shared);
+  assert.deepEqual(a.get(AMAN), { net: 100506, lent: 120000, borrowed: 19494 });
+  assert.deepEqual(a.get(ROHAN), { net: -2000, lent: 0, borrowed: 2000 }, 'a request from them does not count until accepted');
+  assert.equal(amountsByPerson(shared.map((e) => ({ ...e, settled: true }))).size, 0, 'settled: nothing open');
 });

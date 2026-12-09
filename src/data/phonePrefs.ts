@@ -46,3 +46,10 @@ export const groupSeen = localPref<Record<string, string[]>>('money-log.group-se
 
 // Version 2.0: "Play soft sounds" (Settings, Appearance). On unless the person turned it off; kept on this phone only.
 export const soundsOn = localPref<boolean>('money-log.sounds', (v) => v !== false, true);
+
+// Version 2.5: the Circle page's "Show udhaar amounts". Off until the person turns it on, so amounts are not on screen by surprise.
+export const circleAmounts = localPref<boolean>('money-log.circle-amounts', (v) => v === true, false);
+
+// Version 2.5: the Plan tab used last on this phone (null: the first one there is).
+export type PlanTab = 'worth' | 'goals' | 'due';
+export const planTab = localPref<PlanTab | null>('money-log.plan-tab', (v) => (v === 'worth' || v === 'goals' || v === 'due' ? v : null), null);

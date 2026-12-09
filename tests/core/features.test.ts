@@ -19,7 +19,7 @@ test('turning parts on and off keeps one item, in a fixed order', () => {
   assert.deepEqual(Object.keys(items), [FEATURES_ID]);
   assert.deepEqual(items[FEATURES_ID], { id: FEATURES_ID, k: 'f', on: ['plan', 'worth', 'udhaar', 'insights'], x: 0, t: T2 });
   items = setFeature(items, 'udhaar', false, T2);
-  assert.deepEqual([...featuresOn(items)], ['plan', 'worth', 'insights']);
+  assert.deepEqual([...featuresOn(items)].sort(), ['due', 'goals', 'insights', 'plan', 'worth'], 'goals and the due list are on unless turned off (2.5)');
 });
 
 test('Net worth lives inside Plan: with Plan off it does not show, and comes back with Plan', () => {
@@ -53,7 +53,7 @@ test('the cleaner refuses a wrong id, junk and a second item, and keeps a part a
   assert.deepEqual(cleanGoals({ [FEATURES_ID]: { id: FEATURES_ID, k: 'f', on: ['plan', 7], x: 0, t: T1 } }), {});
   const newer = cleanGoals({ [FEATURES_ID]: { id: FEATURES_ID, k: 'f', on: ['repeats', 'plan'], x: 0, t: T1 } });
   assert.deepEqual(newer[FEATURES_ID], { id: FEATURES_ID, k: 'f', on: ['plan', 'repeats'], x: 0, t: T1 }, 'an unknown part is kept, known ones first');
-  assert.deepEqual([...featuresOn(newer)], ['plan'], 'and only the known ones act');
+  assert.deepEqual([...featuresOn(newer)].sort(), ['due', 'goals', 'plan'], 'and only the known ones act (goals and due: on unless off)');
   const flipped = setFeature(newer, 'udhaar', true, T1);
   assert.deepEqual(flipped[FEATURES_ID] && (flipped[FEATURES_ID] as { on: string[] }).on, ['plan', 'udhaar', 'repeats'], 'switching a part here keeps the newer one on');
   const otherId = '11111111-1111-4111-8111-111111111111';
@@ -91,4 +91,21 @@ test('2.4.1: a later version marks net worth as kept by it; the mark survives a 
   assert.equal(worthLocked({}), false);
   assert.equal(worthLocked(marked), true);
   assert.equal(worthLocked(set(marked, 'insights', true, '2026-12-03T10:00:00.000Z')), true, 'switching another part on keeps it');
+});
+
+test('2.5: goals and the due list are tabs of Plan, on unless turned off, kept as no-goals / no-due', async () => {
+  const { setFeature: set, featuresOn: on, chosenFeatures: chosen } = await import('../../src/core/features.ts');
+  assert.ok(on({}).size === 2 && !on({}).has('goals'), 'with Plan off by default there is no tab at all');
+  const before = { [FEATURES_ID]: { id: FEATURES_ID, k: 'f' as const, on: ['plan', 'worth', 'udhaar'], x: 0 as const, t: T1 } }; // chosen before 2.5
+  assert.ok(on(before).has('goals') && on(before).has('due'), 'an account that chose its parts before 2.5 keeps both');
+  const noDue = set(before, 'due', false, T2);
+  assert.deepEqual((noDue[FEATURES_ID] as { on: string[] }).on, ['plan', 'worth', 'udhaar', 'no-due'], 'off is written as no-due; goals is not written at all');
+  assert.ok(!on(noDue).has('due') && on(noDue).has('goals'));
+  const back = set(noDue, 'due', true, T2);
+  assert.deepEqual((back[FEATURES_ID] as { on: string[] }).on, ['plan', 'worth', 'udhaar']);
+  const planOff = set(noDue, 'plan', false, T2);
+  assert.ok(!on(planOff).has('goals') && chosen(planOff).has('goals'), 'off with Plan, the choice kept');
+  // a device on 2.4 switching another part keeps no-due (it keeps names it does not know), and reading "goals" written by nobody is fine
+  const older = { [FEATURES_ID]: { id: FEATURES_ID, k: 'f' as const, on: ['plan', 'insights', 'no-due'], x: 0 as const, t: T2 } };
+  assert.ok(!on(older).has('due'));
 });

@@ -202,7 +202,7 @@ test('the check-in day is kept with the features: the 1st by default, 1 to 28, a
   assert.equal(checkInDay({}), 1);
   const g = setCheckInDay({}, 15, NOW);
   assert.equal(checkInDay(g), 15);
-  assert.deepEqual([...chosenFeatures(g)].sort(), ['insights', 'udhaar'], 'the defaults stay as they were');
+  assert.deepEqual([...chosenFeatures(g)].sort(), ['due', 'goals', 'insights', 'udhaar'], 'the defaults stay as they were (goals and due: on unless off, 2.5)');
   assert.equal(setCheckInDay(g, 29, NOW), g);
   assert.equal(setCheckInDay(g, 15, NOW), g);
   const on = setFeature(g, 'plan', true, '2026-12-02T10:00:00.000Z');

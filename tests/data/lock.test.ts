@@ -89,3 +89,12 @@ test('at start the app is covered unless it was in use a moment ago, inside the 
   assert.equal(coverAtStart(cfg(300), null, now), true, 'no record of use: covered');
   assert.equal(coverAtStart(cfg(300), now + 5000, now), true, 'a record from the future (clock set back): covered');
 });
+
+test('2.5: the passkey id for fingerprint or face is kept with the PIN, and junk is dropped', async () => {
+  const { cleanLock } = await import('../../src/data/lock.ts');
+  const base = { v: 1, salt: 'AAAA', iterations: 150000, hash: 'BBBB', timeoutSec: 60, len: 4 };
+  assert.equal(cleanLock({ ...base, bio: 'q83vEjRWeJA=' })?.bio, 'q83vEjRWeJA=');
+  assert.equal(cleanLock({ ...base, bio: '<script>' })?.bio, undefined);
+  assert.equal(cleanLock({ ...base, bio: 7 })?.bio, undefined);
+  assert.equal('bio' in (cleanLock(base) ?? {}), false);
+});

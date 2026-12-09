@@ -12,7 +12,8 @@ const PATHS = {
   dots: 'M5 12h.01M12 12h.01M19 12h.01',
   dotsFill: 'M5 10.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM12 10.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM19 10.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z',
   close: 'M6 6l12 12M18 6 6 18',
-  backspace: 'M9 5h11v14H9l-6-7zM12.5 9.5l5 5M17.5 9.5l-5 5', // delete one digit (the lock screen's keypad)
+  backspace: 'M8.6 5H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8.6a1 1 0 0 1-.75-.34L2.6 12.66a1 1 0 0 1 0-1.32l5.25-6A1 1 0 0 1 8.6 5zM11.5 9.5l5 5M16.5 9.5l-5 5', // delete one digit (the lock screen's keypad); 2.5: rounded, the ✕ in the middle of the box
+  fingerprint: 'M7.5 4.6A8.5 8.5 0 0 1 20.5 12v1.5M3.5 9.5A8.5 8.5 0 0 1 5 6.2M3.5 13v-1a8.5 8.5 0 0 1 .2-1.8M8 19.5a12 12 0 0 1-1.5-6V12a5.5 5.5 0 0 1 11 0v1.5a19 19 0 0 1-.7 5M12 12v1.5a14.5 14.5 0 0 0 2 7.3M9.2 17.5A9 9 0 0 1 9 15', // 2.5: unlock with the phone's fingerprint or face
   chevron: 'M9 5l7 7-7 7',
   skip: 'M5 12h14M13 6l6 6-6 6', // 2.2: skip a month of a repeat
   back: 'M15 5l-7 7 7 7',

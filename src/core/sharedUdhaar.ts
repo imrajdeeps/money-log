@@ -77,7 +77,7 @@ export function withShared(t: UdhaarTotals, list: readonly SharedUdhaar[]): Udha
   return { owedToMe, iOwe, people };
 }
 
-export interface PersonLine { whoId: string; who: string; net: number; waiting: boolean }
+export interface PersonLine { whoId: string; who: string; net: number; waiting: boolean; open: number } // open: entries still open
 
 /** One line per Circle person with an open shared entry, for the Groups page ("Between you and Aman"): the net, and whether any of it
  *  still waits for the other person's answer. Settled to zero means no line. */
@@ -85,10 +85,28 @@ export function personLines(list: readonly SharedUdhaar[]): PersonLine[] {
   const by = new Map<string, PersonLine>();
   for (const e of list) {
     if (!sharedCounts(e)) continue;
-    const cur = by.get(e.whoId) ?? { whoId: e.whoId, who: e.who, net: 0, waiting: false };
+    const cur = by.get(e.whoId) ?? { whoId: e.whoId, who: e.who, net: 0, waiting: false, open: 0 };
+    cur.open += 1;
     cur.net = round2(cur.net + (e.way === 'gave' ? e.amount : -e.amount));
     cur.waiting = cur.waiting || e.state === 'invited';
     by.set(e.whoId, cur);
   }
   return [...by.values()].filter((p) => p.net !== 0).sort((a, b) => Math.abs(b.net) - Math.abs(a.net) || a.who.localeCompare(b.who));
+}
+
+/** How many shared entries wait for an answer, from either side (2.5: shown on the Home tile). */
+export const waitingCount = (list: readonly SharedUdhaar[]): number => list.filter((e) => e.state === 'invited' && !e.settled).length;
+
+/** What is open with one Circle person (2.5: the Circle page's amounts): the net, and what was lent and borrowed that is still open. */
+export interface PersonAmounts { net: number; lent: number; borrowed: number }
+export function amountsByPerson(list: readonly SharedUdhaar[]): Map<string, PersonAmounts> {
+  const by = new Map<string, PersonAmounts>();
+  for (const e of list) {
+    if (!sharedCounts(e)) continue;
+    const cur = by.get(e.whoId) ?? { net: 0, lent: 0, borrowed: 0 };
+    if (e.way === 'gave') cur.lent = round2(cur.lent + e.amount); else cur.borrowed = round2(cur.borrowed + e.amount);
+    cur.net = round2(cur.lent - cur.borrowed);
+    by.set(e.whoId, cur);
+  }
+  return by;
 }
