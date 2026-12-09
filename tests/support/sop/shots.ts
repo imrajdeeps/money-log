@@ -47,6 +47,10 @@ const flat = `/groups/${ids.flat}`;
 const trip = `/groups/${ids.trip}`;
 const pair = `/groups/${ids.pair}`;
 const card = (id: string) => `/settings/cards?card=${id}`;
+// 2.5: Plan is in tabs: a step there opens its tab first
+const W: Do = ['/plan', tap('Net worth')];
+const G: Do = ['/plan', tap('Goals')];
+const D: Do = ['/plan', tap('Due')];
 
 async function asha(p: Page): Promise<void> {
   await signIn(p, 'asha');
@@ -59,7 +63,7 @@ async function asha(p: Page): Promise<void> {
   await step(p, r, 6, ['/'], BOX('Recurring payments'));
   await step(p, r, 7, ['/month'], B('Count it from 1 Dec'));
   await step(p, r, 8, [card(ids.blue)], B('Pay the bill'));
-  await step(p, r, 9, ['/plan'], B('Check 3 numbers'));
+  await step(p, r, 9, W, B('Check 3 numbers'));
   await step(p, r, 10, ['/settings/backup'], B('Download backup'));
 
   const fs = 'start-here-first-settings';
@@ -224,39 +228,40 @@ async function asha(p: Page): Promise<void> {
   await step(p, mc, 4, null, B('Stop using it'));
 
   const ci = 'plan-check-in-each-month';
-  await step(p, ci, 1, ['/plan'], B('Check 3 numbers'));
+  await step(p, ci, 1, W, B('Check 3 numbers'));
   await step(p, ci, 2, tap('Check 3 numbers') + type('What Mutual funds is worth today', '154000') + tap('No, it is different') + type('What Savings account holds', '112000'), F('What Mutual funds is worth today'), { pad: 190 });
   await step(p, ci, 3, null, `T.btn('Add ₹') || ${B('Leave it out')}`);
   await step(p, ci, 4, null, B('Save check-in'));
-  await step(p, 'plan-why-it-moved', 1, ['/plan'], B('See why it moved this month'));
+  await step(p, 'plan-why-it-moved', 1, W, B('See why it moved this month'));
   await step(p, 'plan-why-it-moved', 2, tap('See why it moved this month'), BOX('Why your net worth moved'));
-  await step(p, 'plan-net-worth-history', 1, ['/plan'], B('See every update'));
+  await step(p, 'plan-net-worth-history', 1, W, B('See every update'));
   await step(p, 'plan-net-worth-history', 2, ['/networth'], B('6 months'));
   await step(p, 'plan-net-worth-history', 3, tap('Change or delete the update of 20'), B('Change the amount or date'), { full: true });
   const cf = 'plan-count-payments-from-a-day';
-  await step(p, cf, 1, ['/plan'], B('Open Savings account'));
+  await step(p, cf, 1, W, B('Open Savings account'));
   await step(p, cf, 2, tap('Open Savings account'), X('Counting from'));
   await step(p, cf, 3, `T.btn('Change', 0).click(); await T.sleep(450);` + tap('Pick a date') + type('Day', '2026-12-01') + type('What it held at the start of', '90000'), F('What it held at the start of'), { pad: 170 });
   await step(p, cf, 4, null, `T.all('[role=status]').at(-1)`, { pad: 120 });
   await p.go('/plan', 1200);
+  await p.js(tap('Net worth'));
   const go = 'plan-goals';
-  await step(p, go, 1, ['/plan'], B('Add a goal'));
+  await step(p, go, 1, G, B('Add a goal'));
   await step(p, go, 2, tap('Add a goal') + type('Name', 'Emergency fund') + type('Target', '100000'), F('Target'), { pad: 190 });
   await step(p, go, 3, null, F('Count payments in this category'));
   await step(p, go, 4, null, B('Save goal'));
-  await step(p, go, 5, ['/plan'], B('+ Add to this goal'));
+  await step(p, go, 5, G, B('+ Add to this goal'));
   const sg = 'plan-shared-goals';
-  await step(p, sg, 1, ['/plan'], B('New shared goal'));
+  await step(p, sg, 1, G, B('New shared goal'));
   await step(p, sg, 2, tap('New shared goal') + type('Goal', 'A gift for Amma'), F('Goal'), { pad: 200 });
   await step(p, sg, 3, null, B('Make shared goal'), { pad: 200 });
-  await step(p, sg, 4, ['/plan'], BOX('New year trip'), { pad: 60 });
+  await step(p, sg, 4, G, BOX('New year trip'), { pad: 60 });
   const du = 'plan-due-soon';
   const addDue = `T.all('button').filter((b) => b.textContent.trim() === 'Add').at(-1)`;
-  await step(p, du, 1, ['/plan'], addDue);
+  await step(p, du, 1, D, addDue);
   await step(p, du, 2, `${addDue}.click(); await T.sleep(500);` + type('What', 'Renew passport'), B('A payment'), { pad: 220 });
   await step(p, du, 3, null, B('Save'));
-  await step(p, du, 4, ['/plan'], B('Mark done: Bike insurance'));
-  await step(p, 'plan-put-due-items-in-your-calendar', 1, ['/plan'], BOX('Calendar'));
+  await step(p, du, 4, D, B('Mark done: Bike insurance'));
+  await step(p, 'plan-put-due-items-in-your-calendar', 1, D, BOX('Calendar'));
   await step(p, 'plan-put-due-items-in-your-calendar', 2, null, F('Days before the due date'));
   await step(p, 'plan-put-due-items-in-your-calendar', 3, null, `T.all('button').find((b) => /to calendar$/.test(b.textContent.trim()))`);
 
@@ -313,7 +318,7 @@ async function asha(p: Page): Promise<void> {
 async function kiran(p: Page): Promise<void> {
   await signIn(p, 'kiran');
   const ai = 'plan-add-what-you-own-and-owe';
-  await step(p, ai, 1, ['/plan'], B('Add an item'));
+  await step(p, ai, 1, W, B('Add an item'));
   await step(p, ai, 2, tap('Add an item') + tap('I own it') + tap('Gold') + type('HDFC savings', 'Gold coins'), B('I own it'), { pad: 210 });
   await step(p, ai, 3, type('Value now', '30000'), F('Value now'));
   await step(p, ai, 4, null, B('Save item'));
@@ -326,7 +331,7 @@ async function kiran(p: Page): Promise<void> {
   await step(p, c, 6, null, F('Its line in net worth'));
   await step(p, c, 7, null, B('Save'));
   const s = 'plan-set-up-your-accounts';
-  await step(p, s, 1, ['/plan'], B('Set up accounts'));
+  await step(p, s, 1, W, B('Set up accounts'));
   await step(p, s, 2, tap('Set up accounts'), F('Money you receive'), { pad: 190 });
   await step(p, s, 3, null, F('What Savings account holds today'));
   await step(p, s, 4, null, B('Save and work it out'));

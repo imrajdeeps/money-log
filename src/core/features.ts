@@ -4,7 +4,7 @@
 // deleted and everything keeps syncing. Pure.
 import { FEATURES_ID } from './goals.ts';
 import type { FeatureSettings, Goals } from './goals.ts';
-import { FEATURES, isFeature } from './featureKinds.ts';
+import { FEATURES, ON_UNLESS_OFF, isFeature } from './featureKinds.ts';
 import { laterThan } from './logic.ts';
 import type { Feature } from './featureKinds.ts';
 import type { NoticeKind } from './noticeKinds.ts';
@@ -19,16 +19,21 @@ const settingsOf = (items: Goals): FeatureSettings | null => {
   return s?.k === 'f' && !s.x ? s : null;
 };
 
-/** The parts switched on as the person chose them (the defaults until they change one). */
+const offName = (f: string): string => `no-${f}`;
+const isOnUnlessOff = (f: string): boolean => (ON_UNLESS_OFF as readonly string[]).includes(f);
+
+/** The parts switched on as the person chose them (the defaults until they change one). Goals and the due list are on unless turned off. */
 export function chosenFeatures(items: Goals): Set<Feature> {
   const s = settingsOf(items);
-  return new Set(s ? s.on.filter(isFeature) : DEFAULT_ON);
+  const on = new Set<Feature>(s ? s.on.filter(isFeature).filter((f) => !isOnUnlessOff(f)) : DEFAULT_ON);
+  for (const f of ON_UNLESS_OFF) if (!s?.on.includes(offName(f))) on.add(f);
+  return on;
 }
 
 /** The parts that show: as chosen, except that Net worth lives inside Plan, so it shows only while Plan is on. */
 export function featuresOn(items: Goals): Set<Feature> {
   const on = chosenFeatures(items);
-  if (!on.has('plan')) on.delete('worth');
+  if (!on.has('plan')) for (const f of ['worth', ...ON_UNLESS_OFF] as const) on.delete(f);
   return on;
 }
 
@@ -37,9 +42,11 @@ export function setFeature(items: Goals, feature: Feature, on: boolean, nowIso: 
   const chosen = chosenFeatures(items);
   if (chosen.has(feature) === on && cur) return items;
   if (on) chosen.add(feature); else chosen.delete(feature);
-  const later = (cur?.on ?? []).filter((n) => !isFeature(n)); // parts a newer version added: kept as they are
+  const offs = ON_UNLESS_OFF.map(offName);
+  const later = (cur?.on ?? []).filter((n) => !isFeature(n) && !offs.includes(n)); // parts a newer version added: kept as they are
+  const names = [...FEATURES.filter((f) => chosen.has(f) && !isOnUnlessOff(f)), ...ON_UNLESS_OFF.filter((f) => !chosen.has(f)).map(offName)];
   const prev = items[FEATURES_ID]?.t;
-  return { ...items, [FEATURES_ID]: { id: FEATURES_ID, k: 'f', on: [...FEATURES.filter((f) => chosen.has(f)), ...later], x: 0, t: prev ? laterThan(prev, nowIso) : nowIso } };
+  return { ...items, [FEATURES_ID]: { id: FEATURES_ID, k: 'f', on: [...names, ...later], x: 0, t: prev ? laterThan(prev, nowIso) : nowIso } };
 }
 
 // 2.3: the day of the month the net worth check-in comes up, kept in the same item as the name "worth-day-N" (2.1 keeps names it does not
@@ -70,7 +77,7 @@ export const WORTH_LOCK = 'worth-2-5';
 export const worthLocked = (items: Goals): boolean => settingsOf(items)?.on.includes(WORTH_LOCK) === true;
 
 // The notes on the bell that belong to a part: they go when the part is off.
-const NOTICES_OF: Partial<Record<Feature, readonly NoticeKind[]>> = { plan: ['due', 'goal'], worth: ['networth'] };
+const NOTICES_OF: Partial<Record<Feature, readonly NoticeKind[]>> = { plan: ['due', 'goal'], worth: ['networth'], goals: ['goal'], due: ['due'] };
 
 /** The kinds of note to show: the ones switched on, without those of a part that is off. */
 export function noticeKindsShown(enabled: ReadonlySet<NoticeKind>, on: ReadonlySet<Feature>): Set<NoticeKind> {

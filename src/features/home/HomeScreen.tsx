@@ -7,6 +7,8 @@ import type { ReactNode } from 'react';
 import { SyncPill } from '../../ui/SyncPill.tsx';
 import { useApp } from '../../data/context.tsx';
 import { udhaarTotals } from '../../core/udhaar.ts';
+import { waitingCount, withShared } from '../../core/sharedUdhaar.ts';
+import { useSharedUdhaar } from '../udhaar/index.ts';
 import { safeToSpend } from '../../core/safeToSpend.ts';
 import { useWeekRecap, WeekRecapCard } from './WeekRecapCard.tsx';
 import type { WeekRecap } from '../../core/weekRecap.ts';
@@ -73,10 +75,13 @@ export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome,
   // Getting started (fewer than five payments logged): tiles that would only show an empty invitation stay out of the way. They come
   // by themselves once there is something to show, and every page is still one tap away in the menu.
   const starting = app.entries.length < GETTING_STARTED;
-  const udhaar = useMemo(() => udhaarTotals(app.goals), [app.goals]);
+  // 2.5: with what is shared with people in the Circle (it showed empty when there was only that)
+  const { shared: sharedUdhaar } = useSharedUdhaar({ circle: false, enabled: app.features.has('udhaar') });
+  const udhaar = useMemo(() => withShared(udhaarTotals(app.goals), sharedUdhaar), [app.goals, sharedUdhaar]);
+  const udhaarWaiting = waitingCount(sharedUdhaar);
   // what is safe to spend each day for the rest of the month, once there is a budget (after what is still to come this month)
   // (items on the due list count only while Plan, where they live, is on: a hidden list would be an unexplained number)
-  const planOn = app.features.has('plan');
+  const planOn = app.features.has('due'); // the due list (2.5: a tab of Plan that can be off by itself; off with Plan too)
   const safe = useMemo(
     () => (ov.budgeted ? safeToSpend(ov.budget, ov.spent, upcomingThisMonth(planOn ? app.dueItems : [], app.recurring, today, groupLookup(app.categories), (c) => isBillCategory(app.cards, c)), today) : null),
     [ov.budgeted, ov.budget, ov.spent, planOn, app.dueItems, app.recurring, app.categories, app.cards, today],
@@ -99,7 +104,7 @@ export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome,
   const monthTile = <MonthTile state={state} ov={ov} safe={safe} projected={projected} month={month} count={app.entries.length} onOpen={() => open('month')} openAdd={openAdd} openBudgets={() => openMonth()} />;
   const data: TileData = {
     monthTile, recap, hasRecurring, net, netHistory, tiles, ov, due: planOn ? due : null, bills, planOn, openCard, flow, upcoming, usual, projected, cats, couples, shared, goalTile, udhaar,
-    hasUdhaar: app.udhaar.length > 0, open, openMonth, openGroup, openAdd, openAddIncome, goSettings,
+    hasUdhaar: app.udhaar.length > 0 || sharedUdhaar.some((e) => e.state !== 'declined'), udhaarWaiting, open, openMonth, openGroup, openAdd, openAddIncome, goSettings,
   };
   // a tile of a part that is turned off (Settings, Features) is left out
   const specs = (state === 'full' ? fullTiles(data) : startTiles(data)).filter((s) => !s.needs || app.features.has(s.needs));
@@ -143,6 +148,7 @@ interface TileData {
   goalTile: ReturnType<typeof nearestGoal>;
   udhaar: ReturnType<typeof udhaarTotals>;
   hasUdhaar: boolean;
+  udhaarWaiting: number;
   open: Props['open'];
   openMonth: Props['openMonth'];
   openGroup: Props['openGroup'];
@@ -168,8 +174,8 @@ function fullTiles(d: TileData): TileSpec[] {
     { id: 'where', span: 6, node: <WhereItWentTile cats={d.cats} open={d.open} openAdd={d.openAdd} /> },
     ...d.couples.map((c) => ({ id: `couple-${c.id}`, span: 3, node: <CoupleTile c={c} openGroup={d.openGroup} /> })),
     { id: 'groups', span: 3, node: <GroupsTile shared={d.shared} open={d.open} goSettings={d.goSettings} half /> },
-    { id: 'goals', span: 3, needs: 'plan', node: <GoalsTile goal={d.goalTile} open={d.open} /> },
-    { id: 'udhaar', span: 3, needs: 'udhaar', node: <UdhaarTile totals={d.udhaar} hasEntries={d.hasUdhaar} open={d.open} /> },
+    { id: 'goals', span: 3, needs: 'goals', node: <GoalsTile goal={d.goalTile} open={d.open} /> },
+    { id: 'udhaar', span: 3, needs: 'udhaar', node: <UdhaarTile totals={d.udhaar} hasEntries={d.hasUdhaar} waiting={d.udhaarWaiting} open={d.open} /> },
   ];
 }
 

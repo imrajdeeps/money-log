@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { biometricAvailable } from '../../../data/biometric.ts';
 import { useApp } from '../../../data/context.tsx';
 import { LOCK_TIMEOUTS, PIN_LENGTH, validPin } from '../../../data/lock.ts';
 import * as ui from '../../../ui/styles.ts';
@@ -50,6 +51,47 @@ function LockPanel({ mode, timeoutSec, onDone, onCancel }: Readonly<{ mode: Excl
   );
 }
 
+// 2.5: "Unlock with fingerprint or face", while the PIN is on, on a phone that has it (and still shown when it is on, so it can be turned
+// off after the phone lost it). Turning it on asks for the PIN, then the phone asks once.
+function BiometricRow({ onMsg }: Readonly<{ onMsg: (m: Msg) => void }>) {
+  const app = useApp();
+  const [can, setCan] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [pin, setPin] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => { void biometricAvailable().then(setCan); }, []);
+  const on = Boolean(app.lock?.bio);
+  if (!can && !on) return null;
+  const save = async (next: boolean) => {
+    setBusy(true);
+    const problem = await app.setBiometric(next, pin);
+    setBusy(false);
+    if (problem && next) return setErr(problem);
+    setAsking(false); setPin(''); setErr('');
+    onMsg(problem ? { text: problem, bad: true } : { text: next ? tr('Fingerprint or face unlock is on.') : tr('Fingerprint or face unlock is off.'), bad: false });
+  };
+  return (
+    <>
+      <label className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center min-h-[72px] border-t border-line cursor-pointer">
+        <span className="flex flex-col"><span className="text-[16px] font-[650]">{tr('Unlock with fingerprint or face')}</span><span className="text-[13px] leading-[18px] text-muted">{tr('Whatever unlocks this phone opens Hisaab too: its fingerprints, face or screen lock. The PIN still works.')}</span></span>
+        <input type="checkbox" role="switch" className={ui.switchBox} aria-label={tr('Unlock with fingerprint or face')} checked={on || asking} disabled={busy}
+          onChange={(e) => { if (e.target.checked) { setAsking(true); onMsg(null); } else if (asking) { setAsking(false); setErr(''); } else void save(false); }} />
+      </label>
+      {asking && (
+        <div className="flex flex-col gap-3 py-3.5 border-t border-line">
+          <PinField label={tr('Current PIN')} value={pin} onChange={(v) => { setPin(v); setErr(''); }} auto="off" />
+          {err && <p className={ui.msg('bad')} role="alert">{err}</p>}
+          <div className="flex gap-2.5 [&>*]:flex-1">
+            <button type="button" className={ui.btn()} disabled={busy || !pin} onClick={() => { void save(true); }}>{tr('Turn on')}</button>
+            <button type="button" className={ui.btn('outline')} onClick={() => { setAsking(false); setPin(''); setErr(''); }}>{tr('Cancel')}</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 // App lock, as on the design: a switch for the PIN, how soon it locks, and Change PIN. It stops someone glancing at an unlocked
 // phone; it does not encrypt the data, so the phone's own lock is still what protects it.
 export function AppLockCard() {
@@ -81,6 +123,7 @@ export function AppLockCard() {
           </div>
         )}
         {mode === 'change' && <LockPanel mode="change" timeoutSec={timeoutSec} onDone={done} onCancel={() => setMode(null)} />}
+        {on && <BiometricRow onMsg={setMsg} />}
       </div>
       {msg && <p className={ui.msg(msg.bad ? 'bad' : 'good')} role="status">{msg.text}</p>}
       <p className={ps.small}>{tr('Opening or refreshing the app inside that time does not ask again. It does not encrypt the data on the device, so your phone\'s own lock is still what protects it. If you forget the PIN, the only way back in is to erase this device\'s copy and sign in again.')}</p>
