@@ -45,6 +45,7 @@ import type { GoalInput, Goals, WorthItem } from '../core/goals.ts';
 import { addIncomeCategory as addIncomeCategoryTo, incomeCategories, removeIncomeCategory as removeIncomeCategoryFrom } from '../core/income.ts';
 import type { IncomeCatResult } from '../core/income.ts';
 import { useCardActions } from './useCardActions.ts';
+import { useRenameCategory } from './useRenameCategory.ts';
 import { mergeCards, recurCard } from '../core/cards.ts';
 import type { Cards } from '../core/cards.ts';
 import { restoreLink, restoreLinks, setLink } from '../core/cardLinks.ts';
@@ -859,6 +860,8 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
 
   const own = useMemo(() => all.filter((e) => isMine(e, me)), [all, me]);
   const cardActions = useCardActions(engRef, afterChange);
+  const renameState = useMemo(() => ({ mine, cards, goals, recurring, entries: all, me }), [mine, cards, goals, recurring, all, me]);
+  const { previewRename, renameCategory } = useRenameCategory(engRef, renameState, afterChange);
   const today = isoDate();
   const cardView = useMemo(() => cardViewOf({ cards, links: cardLinks, entries: all, me, today }), [cards, cardLinks, all, me, today]);
   // what a friend added and the person paid by card is kept beside it, so leaving the group does not change what is owed
@@ -886,10 +889,10 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     toastMsg,
     toastAction,
     toast,
-    addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets,
+    addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, previewRename, renameCategory, saveBudgets,
     addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat,
     syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll,
-  }), [cards, cardLinks, cardView, cardActions, confirmAccounts, loaded, eng, all, own, me, receipts, lockCfg, locked, unlock, setPin, updateLock, setBiometric, unlockBiometric, addReceipts, removeReceipt, receiptBlob, fetchHistory, loadSessions, loadSignInLog, groups, members, invites, groupRepeats, settlements, joinCode, clearJoinCode, dueItems, mine, categories, recurring, addRecurring, editRecurring, removeRecurring, logRecurring, goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, startAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions, sync, toastMsg, toastAction, toast, addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets, addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat, syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll]);
+  }), [previewRename, renameCategory, cards, cardLinks, cardView, cardActions, confirmAccounts, loaded, eng, all, own, me, receipts, lockCfg, locked, unlock, setPin, updateLock, setBiometric, unlockBiometric, addReceipts, removeReceipt, receiptBlob, fetchHistory, loadSessions, loadSignInLog, groups, members, invites, groupRepeats, settlements, joinCode, clearJoinCode, dueItems, mine, categories, recurring, addRecurring, editRecurring, removeRecurring, logRecurring, goals, addWorthItem, editWorthItem, checkInWorth, removeWorthItem, setUpAccounts, setAccount, startAccount, checkInAccounts, setCheckInDay, recordNetWorth, udhaar, addUdhaar, editUdhaar, setUdhaarSettled, removeUdhaar, addGoal, editGoal, removeGoal, addTopUp, removeTopUp, addNetWorth, removeNetWorth, editNetWorth, restoreNetWorth, incomeCats, addIncomeCategory, removeIncomeCategory, dismissNotice, setNoticeKind, showDismissed, dismissed, noticeKinds, features, chosenFeatures, setFeature, sessions, sync, toastMsg, toastAction, toast, addEntry, updateEntry, removeEntry, undoEntry, addDue, editDue, toggleDone, removeDue, restoreBackup, addCategory, removeCategory, saveBudgets, addSettlement, removeSettlement, createGroup, joinGroup, resetInvite, leaveGroup, removeMember, makeAdmin, revokeAdmin, makePrimaryAdmin, claimPrimaryAdmin, circle, newCircleCode, joinCircle, removeFromCircle, sharedGoals, sharedUdhaar, circleCode, clearCircleCode, setDisplayName, setTripDates, setGroupClosed, setUsualSplit, setGroupSimplify, addGroupRepeat, logGroupRepeat, skipGroupRepeat, editGroupRepeat, stopGroupRepeat, syncNow, signUp, signInWithPassword, requestPasswordReset, recovering, authNotice, dismissAuthNotice, changePassword, signOutOthers, signOutEverywhere, signOut, eraseAll]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

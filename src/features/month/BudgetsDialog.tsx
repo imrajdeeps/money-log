@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { MAX_NAME } from '../../core/categories.ts';
+import { RenameCategory } from './RenameCategory.tsx';
+import { canRename } from '../../core/renameCategory.ts';
 import { GROUPS, fmtINR, parseAmount } from '../../core/logic.ts';
 import type { Group } from '../../core/logic.ts';
 import * as ui from '../../ui/styles.ts';
@@ -20,6 +22,7 @@ export function BudgetsDialog({ onClose, focus, lastMonth, lastBy }: Readonly<{ 
   const [error, setError] = useState('');
   const [addError, setAddError] = useState('');
   const [adding, setAdding] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null); // 2.5.2: one of the person's own categories
 
   useEffect(() => {
     const d = ref.current;
@@ -84,7 +87,7 @@ export function BudgetsDialog({ onClose, focus, lastMonth, lastBy }: Readonly<{ 
               <ul className="list-none m-0 p-0 px-4 bg-card border border-line rounded-card">
                 {items.map((c, i) => (
                   <li key={c.name} className={ui.cx('grid grid-cols-[minmax(0,1fr)_128px] gap-3 items-center min-h-[65px] py-2', i > 0 && 'border-t border-line')}>
-                    <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold">{c.name}</span>{lastMonth && <span className="text-[12px] text-muted">{tr('{0}: {1}', lastMonth, fmtINR(lastBy?.[c.name.toLowerCase()] ?? 0))}</span>}</span>
+                    <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold">{c.name}</span>{lastMonth && <span className="text-[12px] text-muted">{tr('{0}: {1}', lastMonth, fmtINR(lastBy?.[c.name.toLowerCase()] ?? 0))}</span>}{canRename(c.name, c.source) && <button type="button" className={RENAME} aria-label={tr('Rename {0}', c.name)} onClick={() => setRenaming(c.name)}>{tr('Rename')}</button>}</span>
                     <label className={ui.money}>
                       <span className="sr-only">{tr('Monthly budget for {0}, in rupees', c.name)}</span>
                       <span aria-hidden="true">₹</span>
@@ -137,6 +140,8 @@ export function BudgetsDialog({ onClose, focus, lastMonth, lastBy }: Readonly<{ 
         <p className="m-0 text-[14px] text-muted">{tr('Total each month, savings apart:')} <strong className="text-ink tabular-nums">{fmtINR(planned(app.categories.filter((c) => c.group !== 'Saving')))}</strong></p>
         <button type="submit" className={ui.btn('solid', 'none', 'min-h-14 text-[17px] font-bold')}>{tr('Save budgets')}</button>
       </form>
+      {renaming && <RenameCategory from={renaming} onClose={() => setRenaming(null)} onDone={(to) => setText((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== renaming && k !== to)))} />}
     </dialog>
   );
 }
+const RENAME = 'self-start min-h-8 border-0 bg-transparent p-0 text-brand text-[13px] font-[650] underline underline-offset-2 cursor-pointer [font-family:inherit]';
