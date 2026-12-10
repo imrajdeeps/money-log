@@ -2098,6 +2098,142 @@ begin
   reset role;
   raise notice 'PASS card rows: each account reads and writes only its own; the latest edit wins; capped; no deletes; nothing points at the payment';
 
+  -- =========================================================================
+  -- Backroom, phase 1: the admin dashboard's count
+  -- =========================================================================
+  declare
+    adm   constant text := 'adadadad-0000-4000-8000-000000000001';
+    fac   constant text := 'adadadad-0000-4000-8000-0000000000f1';
+    fac2  constant text := 'adadadad-0000-4000-8000-0000000000f2';
+    s_ok  constant text := 'adadadad-0000-4000-8000-0000000000a1';
+    s_l1  constant text := 'adadadad-0000-4000-8000-0000000000a2';
+    s_old constant text := 'adadadad-0000-4000-8000-0000000000a3';
+    s_app constant text := 'adadadad-0000-4000-8000-0000000000a4';
+    s_nof constant text := 'adadadad-0000-4000-8000-0000000000a5';
+    s_b   constant text := 'adadadad-0000-4000-8000-0000000000a6';
+    app   constant text := 'adadadad-0000-4000-8000-0000000000c1';
+    s_rl1 constant text := 'adadadad-0000-4000-8000-0000000000a7';
+    entry_points constant text[] := array['admin_overview()', 'admin_new_per_week()', 'admin_system()'];
+    inner_fns    constant text[] := array['admin_gate()', 'admin_counted_accounts()'];
+    fn text;
+    bad text;
+    r record;
+  begin
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    -- structure: the table is locked, the helpers are internal, the entry points are for signed-in callers only
+    if not (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.super_admins'::regclass) then
+      raise exception 'FAIL row-level security is not enabled and forced on super_admins'; end if;
+    if has_table_privilege('anon', 'public.super_admins', 'SELECT,INSERT,UPDATE,DELETE')
+       or has_table_privilege('authenticated', 'public.super_admins', 'SELECT,INSERT,UPDATE,DELETE') then
+      raise exception 'FAIL super_admins can be reached directly'; end if;
+    foreach fn in array entry_points || inner_fns loop
+      if has_function_privilege('anon', ('public.' || fn)::regprocedure, 'EXECUTE') or has_function_privilege('public', ('public.' || fn)::regprocedure, 'EXECUTE') then
+        raise exception 'FAIL anon or public can execute %', fn; end if;
+      if not (select prosecdef and exists (select 1 from unnest(proconfig) cfg where cfg = 'search_path=""') from pg_proc where oid = ('public.' || fn)::regprocedure) then
+        raise exception 'FAIL % must be security definer with an empty search_path', fn; end if;
+    end loop;
+    foreach fn in array entry_points loop
+      if not has_function_privilege('authenticated', ('public.' || fn)::regprocedure, 'EXECUTE') then raise exception 'FAIL authenticated cannot call %', fn; end if;
+      if (select provolatile from pg_proc where oid = ('public.' || fn)::regprocedure) <> 'v' then raise exception 'FAIL % must be volatile', fn; end if;
+    end loop;
+    foreach fn in array inner_fns loop
+      if has_function_privilege('authenticated', ('public.' || fn)::regprocedure, 'EXECUTE') then raise exception 'FAIL authenticated can call the internal %', fn; end if;
+    end loop;
+    select string_agg(p.proname, ', ') into bad from pg_proc p
+     where p.pronamespace = 'public'::regnamespace and p.proname like 'admin\_%'
+       and p.proname not in ('admin_overview', 'admin_new_per_week', 'admin_system', 'admin_gate', 'admin_counted_accounts');
+    if bad is not null then raise exception 'FAIL an admin function is not on this test''s list: % (add it here, with its refusals)', bad; end if;
+    select string_agg(p.proname || '.' || col, ', ') into bad from pg_proc p, unnest(p.proargnames) col
+     where p.pronamespace = 'public'::regnamespace and p.proname like 'admin\_%'
+       and col in ('owner_id', 'user_id', 'email', 'id', 'amount', 'note', 'category', 'session_id');
+    if bad is not null then raise exception 'FAIL an admin function returns an account, an email or money: %', bad; end if;
+    raise notice 'PASS admin: super_admins locked; the gate and helpers internal; three entry points, volatile, definer, empty search_path; nothing per person';
+
+    -- the live row, if any, is taken out for these tests; the rollback at the end puts it back
+    delete from public.super_admins;
+    insert into auth.users (id, created_at) values (adm::uuid, now() - interval '30 days');
+    insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values (fac::uuid, adm::uuid, 'totp', 'verified', now(), now());
+    insert into auth.sessions (id, user_id, created_at, updated_at, aal, factor_id, oauth_client_id) values
+      (s_ok::uuid,  adm::uuid, now(), now(), 'aal2', fac::uuid, null),
+      (s_l1::uuid,  adm::uuid, now(), now(), 'aal1', null, null),
+      (s_old::uuid, adm::uuid, now() - interval '3 hours', now(), 'aal2', fac::uuid, null),
+      (s_nof::uuid, adm::uuid, now(), now(), 'aal2', null, null),
+      (s_b::uuid,   b::uuid,   now(), now(), 'aal2', null, null),
+      (s_rl1::uuid, adm::uuid, now(), now(), 'aal1', fac::uuid, null);  -- the pinned authenticator on the row, but level 1
+    -- an OAuth app's session (the tables of OAuth apps differ between versions of Supabase: if one cannot be made here, say so)
+    begin
+      execute format('insert into auth.oauth_clients (id, registration_type, redirect_uris, grant_types, token_endpoint_auth_method) values (%L, %L, %L, %L, %L)',
+        app, (select e.enumlabel from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typnamespace = 'auth'::regnamespace and t.typname = 'oauth_registration_type' order by e.enumsortorder limit 1),
+        'https://example.test/callback', 'authorization_code', 'none');
+      execute format('insert into auth.sessions (id, user_id, created_at, updated_at, aal, factor_id, oauth_client_id) values (%L, %L, now(), now(), %L, %L, %L)', s_app, adm, 'aal2', fac, app);
+    exception when others then
+      raise notice 'NOTE an OAuth app''s session could not be made here (%); that case only checks a session that does not exist', sqlerrm;
+    end;
+    insert into public.super_admins (user_id, factor_id) values (adm::uuid, fac::uuid);
+
+    -- every entry point, as each caller; the same refusal for all but the one allowed case
+    for r in select * from (values
+        (adm, s_ok,  'aal2', false, 'the admin, level 2, fresh, pinned'),
+        (null, null, null,   true,  'anonymous'),
+        (b,   s_b,   'aal2', true,  'another account at level 2'),
+        (adm, s_l1,  'aal1', true,  'the admin at level 1'),
+        (adm, s_rl1, 'aal2', true,  'level 2 in the token, level 1 in the row'),
+        (adm, s_ok,  null,   true,  'no level in the token'),
+        (adm, null,  'aal2', true,  'no session in the token'),
+        (adm, 'x',   'aal2', true,  'a session id that is not an id'),
+        (adm, s_b,   'aal2', true,  'somebody else''s session'),
+        (adm, s_old, 'aal2', true,  'a session of 3 hours'),
+        (adm, s_app, 'aal2', true,  'an OAuth app''s session'),
+        (adm, s_nof, 'aal2', true,  'level 2 with no authenticator on the row'),
+        (adm, 'adadadad-0000-4000-8000-0000000000a9', 'aal2', true, 'a signed-out session')
+      ) as t(sub, sid, aal, refused, label) loop
+      if r.sub is null then
+        perform pg_temp.act_as(null);
+      else
+        perform set_config('request.jwt.claims', jsonb_strip_nulls(jsonb_build_object('sub', r.sub, 'role', 'authenticated', 'session_id', r.sid, 'aal', r.aal))::text, true);
+        set local role authenticated;
+      end if;
+      foreach fn in array entry_points loop
+        if r.refused and pg_temp.code('select * from public.' || fn) <> '42501' then raise exception 'FAIL % was not refused by %', r.label, fn; end if;
+        if not r.refused and pg_temp.code('select * from public.' || fn) <> '' then raise exception 'FAIL % was refused by %', r.label, fn; end if;
+      end loop;
+      reset role;
+    end loop;
+    -- what changes on the account itself
+    for r in select * from (values
+        ('insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values (''' || fac2 || ''', ''' || adm || ''', ''totp'', ''unverified'', now(), now())',
+         'delete from auth.mfa_factors where id = ''' || fac2 || '''', 'a second authenticator, not even verified'),
+        ('update auth.mfa_factors set status = ''unverified'' where id = ''' || fac || '''', 'update auth.mfa_factors set status = ''verified'' where id = ''' || fac || '''', 'the pinned authenticator no longer verified'),
+        ('update auth.users set banned_until = now() + interval ''1 day'' where id = ''' || adm || '''', 'update auth.users set banned_until = null where id = ''' || adm || '''', 'the admin banned'),
+        ('delete from public.super_admins', 'insert into public.super_admins (user_id, factor_id) values (''' || adm || ''', ''' || fac || ''')', 'the row taken out of super_admins')
+      ) as t(change, undo, label) loop
+      execute r.change;
+      perform set_config('request.jwt.claims', jsonb_build_object('sub', adm, 'role', 'authenticated', 'session_id', s_ok, 'aal', 'aal2')::text, true);
+      set local role authenticated;
+      if pg_temp.code('select * from public.admin_overview()') <> '42501' then raise exception 'FAIL % was not refused', r.label; end if;
+      reset role;
+      execute r.undo;
+    end loop;
+    raise notice 'PASS admin gate: only the admin at level 2, fresh, pinned, with one authenticator; 16 other cases refused with the same error';
+
+    -- the count itself: the admin and anonymous accounts are never in it; a payment is one yes per account
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', adm, 'role', 'authenticated', 'session_id', s_ok, 'aal', 'aal2')::text, true);
+    set local role authenticated;
+    select * into r from public.admin_overview();
+    reset role;
+    if r.accounts <> (select count(*) from auth.users u where u.deleted_at is null and not coalesce(u.is_anonymous, false) and u.id <> adm::uuid) then
+      raise exception 'FAIL the count of accounts (% ) includes the admin or anonymous accounts', r.accounts; end if;
+    if r.with_payment <> (select count(distinct e.owner_id) from public.entries e join auth.users u on u.id = e.owner_id where not coalesce(u.is_anonymous, false) and u.id <> adm::uuid) then
+      raise exception 'FAIL saved a first payment: %', r.with_payment; end if;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', adm, 'role', 'authenticated', 'session_id', s_ok, 'aal', 'aal2')::text, true);
+    set local role authenticated;
+    if (select count(*) from public.admin_new_per_week()) <> 12 then raise exception 'FAIL new per week has not 12 weeks'; end if;
+    if pg_temp.code('select 1 from public.super_admins') = '' then raise exception 'FAIL the admin can read super_admins directly'; end if;
+    reset role;
+    raise notice 'PASS admin count: the admin and anonymous accounts left out; 12 weeks; the table itself out of reach';
+  end;
+
   raise notice 'ALL ACCESS TESTS PASSED';
 end $$;
 
