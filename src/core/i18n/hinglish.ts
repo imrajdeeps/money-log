@@ -607,6 +607,7 @@ export const HINGLISH: Record<string, string> = {
   ' ({0} that can\'t be read will be skipped)': ' ({0} jo padhe nahi ja sakte unhein chhod diya jaayega)',
   'Backup': 'Backup',
   'Backup downloaded.': 'Backup download ho gaya.',
+  'Saving files is not in the Android app yet. Open Hisaab in the browser to save this.': 'Android app mein abhi file save nahi hoti. Ise save karne ke liye Hisaab browser mein kholein.',
   'Backup shared.': 'Backup share ho gaya.',
   'Download backup': 'Backup download karein',
   'Restore': 'Restore',

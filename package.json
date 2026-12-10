@@ -1,6 +1,6 @@
 {
   "name": "money-log",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "private": true,
   "type": "module",
   "description": "Money Log: log payments in seconds and see the month against your plan. Installable web app (PWA).",
@@ -14,18 +14,23 @@
     "e2e:build": "VITE_SUPABASE_URL=http://localhost:54380 VITE_SUPABASE_KEY=test-key vite build --outDir dist-e2e",
     "sop:build": "VITE_SUPABASE_URL=http://127.0.0.1:54390 VITE_SUPABASE_KEY=test-key vite build --outDir dist-sop",
     "sop:shots": "node tests/support/sop/shots.ts",
-    "e2e:serve": "node tests/support/serve-e2e.ts"
+    "e2e:serve": "node tests/support/serve-e2e.ts",
+    "android:sync": "npm run build && cap sync android",
+    "android:apk": "npm run android:sync && sh -c 'export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}; cd android && ./gradlew assembleDebug'"
   },
   "engines": {
     "node": ">=22.18"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-virtual": "3.14.26",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-plugin": "1.169.0",
     "@types/node": "^26.6.6",

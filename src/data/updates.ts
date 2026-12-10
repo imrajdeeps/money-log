@@ -2,6 +2,7 @@
 // running the old code. When that happens the person is told and chooses when to reload (a half-typed payment would be lost).
 // The first time a worker takes over (the very first visit) is not an update. An app left open for days is checked when it is
 // opened again, at most once an hour, because the browser only looks for a new version when the page loads.
+import { isNativeApp } from './native.ts';
 import { useSyncExternalStore } from 'react';
 
 const CHECK_EVERY_MS = 60 * 60 * 1000;
@@ -16,9 +17,12 @@ export function dismissUpdate(): void {
   listeners.forEach((f) => f());
 }
 
-/** Registers the worker (once the page has loaded) and watches for a newer version taking over. */
-export function startWorker(url: string): void {
-  if (!('serviceWorker' in navigator)) return;
+/**
+ * Registers the worker (once the page has loaded) and watches for a newer version taking over. Not inside the Android app (2.5.1): its files
+ * are already on the phone, and a worker there would only keep an old version after the app is updated.
+ */
+export function startWorker(url: string, native = isNativeApp()): void {
+  if (native || !('serviceWorker' in navigator)) return;
   let controlled = navigator.serviceWorker.controller !== null;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (controlled) { ready = true; listeners.forEach((f) => f()); }

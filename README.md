@@ -144,6 +144,24 @@ Only the current month is offered: a month the app was not opened in is not adde
 phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
 name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
 
+## Hisaab as an Android app (version 2.5.1)
+The same app as an APK, from this repository (`android/`, Capacitor 8.6.3). Plan and next steps: `docs/prd-android.md`. The website is unchanged.
+
+- **Building the APK** (Java 21 and the Android SDK; `JAVA_HOME` if Java is not Homebrew's `openjdk@21`): `npm run android:apk` builds the web app, copies it into `android/` (`npm run android:sync` does only that) and makes `android/app/build/outputs/apk/debug/app-debug.apk`. Copy it to the phone and open it (Android asks once to allow installing from that app). Android shows the app's own version (2.5.1 is version code 20501, from `package.json`).
+- **Two apps, never mixed.** `npm run android:apk` on the Mac and GitHub's test APK are debug builds: a separate app, *Hisaab test* (`io.github.imrajdeeps.hisaab.debug`), signed with a debug key and readable over USB debugging. It installs beside *Hisaab* and never replaces it. *Hisaab* itself is the signed release APK from GitHub (below): use that one for your real payments. Two builds signed with different keys can never update each other, and removing an app to install another erases what is only on the phone, so keep it synced (or a backup from the website).
+- **Built by GitHub** (`.github/workflows/android.yml`): each push to `main`, and *Run workflow* by hand under Actions, *Android APK* (the button is there once the file is on `main`), builds the APK and keeps it on the run's page under **Artifacts** for 30 days: a zip with `hisaab-<version>.apk`, or `hisaab-<version>-test.apk` without the release key. Keep the APK you install. A pull request that touches the Android app only checks that both builds compile.
+- **The release key, once, so GitHub's APKs update each other.** Without it the run makes a test APK, which never updates another build (the run's summary says so). Make the key on your Mac: it asks for a password (one password for the file and the key) and a name. Then copy `hisaab-release.jks` off the Mac, with its password, into your password manager or another safe place outside the repository: without both, no APK can update Hisaab again and the app would have to be removed and set up anew. Then give GitHub the three secrets (the personal GitHub account; `gh secret set` without `--body` asks for the value, so the password stays out of the shell history):
+  ```bash
+  /opt/homebrew/opt/openjdk@21/bin/keytool -genkeypair -keystore ~/hisaab-release.jks -alias hisaab -keyalg RSA -keysize 4096 -validity 10000
+  base64 -i ~/hisaab-release.jks | gh secret set ANDROID_KEYSTORE_BASE64 -R imrajdeeps/money-log
+  gh secret set ANDROID_KEYSTORE_PASSWORD -R imrajdeeps/money-log
+  gh secret set ANDROID_KEY_ALIAS -R imrajdeeps/money-log --body hisaab
+  ```
+  Then run *Android APK* once by hand and check that its summary says *Signed with the release key*.
+- **Inside the app** it runs offline from its own files, with no service worker, and syncs with the same Supabase project (`data/native.ts`). Links that leave the phone (group and Circle invitations, the password reset email, the reminder) point at the website (`VITE_SITE_URL`, default the owner's site), never at the app's own address. Android's Back closes an open dialog, then goes back a page, then leaves the app. Nothing of the app goes to Google's cloud backup or to a new phone through Android (`allowBackup="false"` and `data_extraction_rules.xml`): the payments and the sign-in stay on the phone, as in the browser.
+- **Not in the app yet:** saving a file (backup, calendar file, reminder) says so and saves nothing, so the backup reminder is not reset (`saveFile` answers `unavailable`); fingerprint or face is not offered (no passkeys in Android's in-app browser), the PIN works; email links open the website. Each is a later step in the plan.
+- **Checks:** `npm run check`, `npm test`, the APK in the Android emulator (opens, works offline, *Download backup* gives the message, Back closes a dialog, App lock offers the PIN only and asks for it after time away).
+
 ## Udhaar on the Overview and in the Circle, Plan in tabs, fingerprint or face (version 2.5.0)
 No SQL, no new package. From the owner's screenshots of 10 Dec.
 

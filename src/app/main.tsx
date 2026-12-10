@@ -7,6 +7,7 @@ import { startTheme } from '../features/settings/index.ts';
 import { initLang } from '../data/lang.ts';
 import { installCrashHandlers } from '../data/crashes.ts';
 import { startWorker } from '../data/updates.ts';
+import { installNativeApp } from '../data/native.ts';
 import { CrashBar } from '../ui/CrashBar.tsx';
 import { RootErrorBoundary } from '../ui/RootErrorBoundary.tsx';
 import { ConfirmHost } from '../ui/confirm.tsx';
@@ -31,6 +32,9 @@ if (root) {
     );
   });
 }
+
+// Inside the Android app: Android's Back closes an open dialog first.
+installNativeApp();
 
 // Offline support. The app works without it, just not without a connection. A newer version taking over is offered as a reload.
 if (import.meta.env.PROD) startWorker(`${import.meta.env.BASE_URL}sw.js`);

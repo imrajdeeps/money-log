@@ -4,7 +4,7 @@ import type { ChangeEvent } from 'react';
 import { useApp } from '../../../data/context.tsx';
 import { saveLastBackup } from '../../../data/backupSeen.ts';
 import { makeBackup, parseBackup } from '../../../data/backup.ts';
-import { readTextFile, saveFile } from '../../../ui/files.ts';
+import { notInApp, readTextFile, saveFile } from '../../../ui/files.ts';
 import { shortDate, stamp } from '../../../core/format.ts';
 import { isoDate } from '../../../core/logic.ts';
 import { useLastBackup } from '../../../data/useLastBackup.ts';
@@ -26,6 +26,7 @@ export function BackupCard() {
     const body = JSON.stringify(makeBackup(app.allEntries, new Date().toISOString(), { categories: app.mine, recurring: app.recurring, goals: app.goals, cards: app.cards, cardLinks: app.cardLinks }), null, 2);
     const r = await saveFile(`money-log-backup-${stamp()}.json`, body, 'application/json');
     if (r === 'cancelled') return;
+    if (r === 'unavailable') { app.toast(notInApp()); return; }
     saveLastBackup(Date.now());
     app.toast(r === 'shared' ? tr('Backup shared.') : tr('Backup downloaded.'));
   }
