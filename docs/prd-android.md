@@ -28,7 +28,7 @@ The same app, installable from an APK file, in the same repository. No new featu
 - **Fingerprint or face unlock** (passkeys) is not offered in the app: Android's in-app browser has no passkeys. The PIN works. A native plugin replaces it later.
 - **Email links** (password reset, sign-in code links) open the website, not the app. Signing in with the password works in the app.
 - **Updates:** a new version means a new APK; the app does not update itself like the website.
-- **Two apps:** a debug build (the Mac, or GitHub without the release key) is the separate app *Hisaab test* (`.debug`), so it never clashes with *Hisaab*, the signed release APK. Builds signed with different keys never update each other; removing an app erases what is only on the phone. A debug build is readable over USB debugging.
+- **Two apps:** a debug build (the Mac, or GitHub without the release key) is a separate app (`.debug`; named *Hisaab* too since the owner asked on 10 Dec, its version ends in `-debug`), so it never clashes with *Hisaab*, the signed release APK. Builds signed with different keys never update each other; removing an app erases what is only on the phone. A debug build is readable over USB debugging.
 - **Not trimmed:** the APK carries the website's service worker file, its manifest and the guide's pictures (about 3 MB); the guide's install and update sections are about the website. The file-sharing paths (`file_paths.xml`) are Capacitor's broad default, narrowed when saving files lands.
 - **The Play Store:** the release key also signs a Play Store bundle later; the listing and a Play Console account ($25 once) come when the owner wants them.
 
