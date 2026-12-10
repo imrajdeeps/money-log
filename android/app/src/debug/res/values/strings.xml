@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- A debug build (npm run android:apk, or GitHub's test APK) is its own app, "Hisaab test", beside the real one: it never replaces it. -->
+<resources>
+    <string name="app_name">Hisaab test</string>
+    <string name="title_activity_main">Hisaab test</string>
+</resources>

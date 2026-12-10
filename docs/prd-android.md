@@ -12,7 +12,7 @@ The same app, installable from an APK file, in the same repository. No new featu
 - **Capacitor 8.6.3** (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`): at least two weeks old (9.x came out 30 Nov), and past a critical Android advisory (GHSA-rvm3-566m-v7fv, fixed from 8.4.3). It puts the built web app (`dist`) inside an Android project in `android/`, served from `https://localhost` inside the app.
 - **App id** `io.github.imrajdeeps.hisaab`, name *Hisaab*, the app's own icon.
 - **Building:** `npm run android:apk` builds the web app, copies it into `android/` (`npm run android:sync`) and makes a debug APK with Gradle, at `android/app/build/outputs/apk/debug/app-debug.apk`. Java 21 and the Android SDK 36 are already on the owner's Mac. The Android version comes from `package.json` (2.5.1 is version code 20501).
-- **Not in CI yet:** GitHub Actions keeps checking and deploying the website only.
+- **Built by GitHub Actions** (`android.yml`, the owner's words of 10 Dec: "add a yml file that will auto create a apk for the andriod"): each push to `main` and a run by hand build the APK and keep it as the run's artifact (30 days); a pull request touching the Android app checks that it builds. Signed with the owner's release key from three repository secrets (the key file never in the repository; `*.jks` and `*.keystore` are ignored); without them a test APK, which says it does not update another install. The release build is not debuggable.
 
 ## What changes in the app
 - **No service worker inside the Android app:** its files are already on the phone, and a service worker there would only keep an old version after an update. The website keeps it.
@@ -28,9 +28,9 @@ The same app, installable from an APK file, in the same repository. No new featu
 - **Fingerprint or face unlock** (passkeys) is not offered in the app: Android's in-app browser has no passkeys. The PIN works. A native plugin replaces it later.
 - **Email links** (password reset, sign-in code links) open the website, not the app. Signing in with the password works in the app.
 - **Updates:** a new version means a new APK; the app does not update itself like the website.
-- **The debug key:** a newer APK installs over the old one only from the same Mac's debug key; another Mac or the release key needs the app removed first, which erases what is only on the phone. A debug build is readable over USB debugging. The release key is the fix, and the owner's call.
+- **Two apps:** a debug build (the Mac, or GitHub without the release key) is the separate app *Hisaab test* (`.debug`), so it never clashes with *Hisaab*, the signed release APK. Builds signed with different keys never update each other; removing an app erases what is only on the phone. A debug build is readable over USB debugging.
 - **Not trimmed:** the APK carries the website's service worker file, its manifest and the guide's pictures (about 3 MB); the guide's install and update sections are about the website. The file-sharing paths (`file_paths.xml`) are Capacitor's broad default, narrowed when saving files lands.
-- **Release signing and the Play Store:** a debug APK is installed by hand. A release key (kept by the owner, never in the repository) and a Play Console account ($25 once) come when the owner wants the Play Store.
+- **The Play Store:** the release key also signs a Play Store bundle later; the listing and a Play Console account ($25 once) come when the owner wants them.
 
 ## Next steps, one at a time, after the owner tries it
 1. Saving files: backup, calendar, spreadsheet copy (Filesystem + Share plugins).

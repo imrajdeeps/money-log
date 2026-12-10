@@ -15,3 +15,7 @@ dist-e2e
 money-log-backup-*.json
 .tanstack
 dist-sop/
+
+# Android signing keys stay with the owner, never in this repository.
+*.jks
+*.keystore

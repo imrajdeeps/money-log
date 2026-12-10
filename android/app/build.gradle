@@ -19,10 +19,30 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The release key comes from the environment (GitHub Actions secrets, see .github/workflows/android.yml), never from this repository.
+    // Without it a release build is left unsigned; `npm run android:apk` makes a debug build instead.
+    def releaseKey = System.getenv('HISAAB_KEYSTORE')
+    signingConfigs {
+        if (releaseKey) {
+            release {
+                storeFile file(releaseKey)
+                storePassword System.getenv('HISAAB_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('HISAAB_KEY_ALIAS')
+                keyPassword System.getenv('HISAAB_KEYSTORE_PASSWORD') // one password for the file and the key (PKCS12, as keytool makes it)
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (releaseKey) signingConfig signingConfigs.release
+        }
+        // A debug build is a separate app ("Hisaab test", io.github.imrajdeeps.hisaab.debug), so it installs beside the signed one instead
+        // of clashing with it: two different keys can never update each other, and removing one app to install the other erases its data.
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
         }
     }
 }
