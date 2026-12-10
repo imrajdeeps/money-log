@@ -150,6 +150,13 @@ name is in `supabase/schema.sql`: run the whole file, never an older list of nam
 ## The test APK is named Hisaab too (version 2.5.2)
 The owner asked for *Hisaab* instead of *Hisaab test*. A debug build keeps its own app id (`.debug`) and a `-debug` version, so it still installs beside the signed app and never replaces it. The website is unchanged. The plan for Android-only features (A1 to A5) is in `docs/prd-android.md`.
 
+## Backroom, the admin dashboard: phase 1 SQL (no app change)
+A separate private site (its own repository, its own address) shows how many use Hisaab, as counts only. This repository holds only its SQL, because access must not depend on secrecy: the section *Backroom, phase 1* at the end of `supabase/schema.sql`, tested by its section in `supabase/rls_tests.sql`.
+- **What it can read:** accounts, new ones per week, how many have saved at least one payment (one count, never per person), roughly how many were seen lately, and the space used. No payment, amount, note, group, receipt, card, email or row per account, through any of its functions.
+- **Who can read it:** only the one account in `super_admins`, signed in with its password **and** its authenticator code (level 2 in the token and in its session row), in a session younger than 2 hours, raised with the one authenticator it was given access with. Every other caller, signed in or not, gets the same refusal.
+- **Seeding** is by hand, in this order, and is written at the top of that section: Add user in the dashboard, add the authenticator, check there is exactly one, then one `insert` into `super_admins`. Nothing in the app or the site can grant it.
+- **Nothing changes in the app.** Run the whole `schema.sql` and then `rls_tests.sql` (it must end with `ALL ACCESS TESTS PASSED`; it takes the admin row out inside its transaction and the rollback puts it back).
+
 ## Hisaab as an Android app (version 2.5.1)
 The same app as an APK, from this repository (`android/`, Capacitor 8.6.3). Plan and next steps: `docs/prd-android.md`. The website is unchanged.
 
