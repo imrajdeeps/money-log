@@ -38,7 +38,7 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (releaseKey) signingConfig signingConfigs.release
         }
-        // A debug build is a separate app ("Hisaab test", io.github.imrajdeeps.hisaab.debug), so it installs beside the signed one instead
+        // A debug build is a separate app (io.github.imrajdeeps.hisaab.debug, also named "Hisaab"), so it installs beside the signed one instead
         // of clashing with it: two different keys can never update each other, and removing one app to install the other erases its data.
         debug {
             applicationIdSuffix '.debug'

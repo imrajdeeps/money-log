@@ -1,6 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
-<!-- A debug build (npm run android:apk, or GitHub's test APK) is its own app, "Hisaab test", beside the real one: it never replaces it. -->
+<!-- A debug build (npm run android:apk, or GitHub's test APK) is its own app (io.github.imrajdeeps.hisaab.debug, version x.y.z-debug), beside
+     the signed one, never replacing it. Named Hisaab too, as the owner asked (10 Dec 2026): with both installed there are two "Hisaab" icons;
+     the test one says -debug in Android's app info. -->
 <resources>
-    <string name="app_name">Hisaab test</string>
-    <string name="title_activity_main">Hisaab test</string>
+    <string name="app_name">Hisaab</string>
+    <string name="title_activity_main">Hisaab</string>
 </resources>

@@ -3,7 +3,7 @@ name: Android APK
 # Builds Hisaab's Android app (android/, Capacitor; see docs/prd-android.md) and keeps the APK on the run's page, under Artifacts.
 # - A push to main (each release) and "Run workflow" by hand (Actions -> Android APK; the button is there once this file is on main): the APK
 #   to install. It is signed with the owner's release key when the three ANDROID_* secrets below are set; a newer one then installs over the
-#   last and the app's data stays. Without them it is a test APK: the separate "Hisaab test" app, signed with a key made for that run only,
+#   last and the app's data stays. Without them it is a test APK: a separate app (also named Hisaab, version x.y.z-debug), signed with a key made for that run only,
 #   so it does not update any other build (the run's summary says so).
 # - A pull request that touches the Android app: only checks that both builds still compile (the release one unsigned).
 # One-time setup (README.md, "Hisaab as an Android app"), Settings -> Secrets and variables -> Actions -> Secrets:
@@ -96,7 +96,7 @@ jobs:
             note="Signed with the release key: it installs over the last Hisaab APK signed with the same key, and the app's data stays."
           else
             cp android/app/build/outputs/apk/debug/app-debug.apk "out/hisaab-$version-test.apk"
-            note="**A test APK:** the separate app *Hisaab test*, signed with a key made for this run only, and debuggable over USB. It installs beside Hisaab and never updates it or another test APK (a newer one means removing the test app first, which erases what is only in it). Set the three ANDROID_* secrets (README) for APKs that update."
+            note="**A test APK:** a separate app (named Hisaab too; version $version-debug in Android's app info), signed with a key made for this run only, and debuggable over USB. It installs beside Hisaab and never updates it or another test APK (a newer one means removing the test app first, which erases what is only in it). Set the three ANDROID_* secrets (README) for APKs that update."
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           { echo "### Hisaab $version for Android"; echo; echo "$note"; echo; echo "Download it under **Artifacts** below (a zip with the APK; kept 30 days, so keep the one you install), then open the APK on the phone."; } >> "$GITHUB_STEP_SUMMARY"
