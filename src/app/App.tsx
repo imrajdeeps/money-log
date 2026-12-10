@@ -32,6 +32,7 @@ import type { OpenTarget } from '../core/notifications.ts';
 import type { TourPage } from '../core/tour.ts';
 import { VERSION } from '../core/version.ts';
 import { useLang } from '../data/useLang.ts';
+import { useNativeEntry } from './useNativeEntry.ts';
 import * as ui from '../ui/styles.ts';
 import * as sh from './shellStyles.ts';
 import { tr } from '../core/i18n.ts';
@@ -105,6 +106,7 @@ function Shell() {
   const addBill = useMemo(() => (addSearch?.card ? { card: addSearch.card, amount: addSearch.amount ?? '' } : undefined), [addSearch?.card, addSearch?.amount]); // or to pay a card's bill
   // a bank message handed over in the address (#sms=...) by a phone shortcut: Add expense reads it once
   const [sms, setSms] = useState<string | null>(() => smsFromHash(window.location.hash));
+  const [picture, setPicture] = useState<Blob | null>(null); // a picture shared into the Android app: Add expense takes it as a receipt photo
   // The start screen stays for at least a moment (not at all with reduced motion), then fades while the app appears under it.
   const [held, setHeld] = useState(false);
   const [splashGone, setSplashGone] = useState(false);
@@ -186,6 +188,8 @@ function Shell() {
   // A join link was opened: show where it can be used, once the PIN screen (if any) is out of the way.
   useEffect(() => { if (app.ready && app.joinCode && !app.locked) goPage('groups'); }, [app.ready, app.joinCode, app.locked, goPage]);
   useEffect(() => { if (sms && app.ready && !app.locked) goAdd(); }, [sms, app.ready, app.locked, goAdd]);
+  useNativeEntry({ ready: app.ready, locked: app.locked, goAdd, goAddIncome, goMonth, setSms, setPicture, toast: app.toast });
+  const clearPicture = useCallback(() => setPicture(null), []);
   useEffect(() => { if (app.ready && app.circleCode && !app.locked) goPage('circle'); }, [app.ready, app.circleCode, app.locked, goPage]);
   // The PIN screen must not sit under an open dialog (they are drawn above the page): close them all before it is painted
   // and before it puts the focus in its PIN field.
@@ -247,7 +251,7 @@ function Shell() {
           <SettingsScreen section={section} onSection={(s) => (s === 'notifications' ? goPage('notifications') : goSettings(s))} />
         </div>
         <div hidden={page !== 'add'} className="animate-page-in">
-          <PageBody title={tr('Add expense')} back onBack={goHome} wide><QuickLog amountRef={amountRef} onSaved={goHome} category={addCategory} kind={addKind} group={addGroup} bill={addBill} sms={sms} onSms={clearSms} onSeeAll={() => goPage('payments')} /></PageBody>
+          <PageBody title={tr('Add expense')} back onBack={goHome} wide><QuickLog amountRef={amountRef} onSaved={goHome} category={addCategory} kind={addKind} group={addGroup} bill={addBill} sms={sms} onSms={clearSms} picture={picture} onPicture={clearPicture} onSeeAll={() => goPage('payments')} /></PageBody>
         </div>
         {page === 'month' && <div className="animate-page-in"><MonthScreen group={group} month={month} onGroup={pickGroup} onMonth={pickMonth} onAddExpense={goAddFor} onInsights={() => goPage('analytics')} onCashFlow={() => goPage('cashflow')} onGroupSettings={(id) => goGroup(id, true)} /></div>}
         {(page === 'plan' || page === 'goals') && <div className="animate-page-in"><FeatureGate feature="plan" heading={TITLES.plan} onOpen={openFeatures}><PlanScreen onUdhaar={() => goPage('udhaar')} onFeatures={openFeatures} onNetWorth={() => goPage('networth')} /></FeatureGate></div>}

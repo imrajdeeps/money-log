@@ -20,16 +20,15 @@ The same app, installable from an APK file, in the same repository. No new featu
 - **Links that leave the phone point at the website** (`publicAppUrl`: invitations, the password reset email, the calendar reminder), never at `https://localhost`.
 - **Android's Back** closes an open dialog first (`backInApp`, asked by `MainActivity.java`), then goes back a page, then leaves the app.
 - A crash report from the app says *installed app*.
-- **Saving a file says it is not in the app yet** and saves nothing (`saveFile` answers `unavailable`), so a backup is not recorded as made and a calendar file's events are not marked as sent.
+- **Saving a file** (from 2.5.3, step A1 below) goes through Android's own screens; until then it said it was not in the app and saved nothing.
 - Nothing else in the code changes. `./` paths, the Content-Security-Policy (the app's own origin is `https://localhost`) and Supabase (any origin is allowed) work as they are.
 
 ## Known limits of this first step (each a later step, with its own plan)
-- **Saving a file** (Backup, the calendar file, the daily reminder) needs the browser's download or share, which Android's in-app browser does not have: in the app these say so until the next step adds Capacitor's file and share plugins. Back up from the website meanwhile.
 - **Fingerprint or face unlock** (passkeys) is not offered in the app: Android's in-app browser has no passkeys. The PIN works. A native plugin replaces it later.
 - **Email links** (password reset, sign-in code links) open the website, not the app. Signing in with the password works in the app.
 - **Updates:** a new version means a new APK; the app does not update itself like the website.
 - **Two apps:** a debug build (the Mac, or GitHub without the release key) is a separate app (`.debug`; named *Hisaab* too since the owner asked on 10 Dec, its version ends in `-debug`), so it never clashes with *Hisaab*, the signed release APK. Builds signed with different keys never update each other; removing an app erases what is only on the phone. A debug build is readable over USB debugging.
-- **Not trimmed:** the APK carries the website's service worker file, its manifest and the guide's pictures (about 3 MB); the guide's install and update sections are about the website. The file-sharing paths (`file_paths.xml`) are Capacitor's broad default, narrowed when saving files lands.
+- **Not trimmed:** the APK carries the website's service worker file, its manifest and the guide's pictures (about 3 MB); the guide's install and update sections are about the website. The file-sharing paths (`file_paths.xml`) were narrowed in 2.5.3 to the shared calendar file and the receipt camera's folder.
 - **The Play Store:** the release key also signs a Play Store bundle later; the listing and a Play Console account ($25 once) come when the owner wants them.
 
 ## Native features: the plan (owner's choices of 10 Dec 2026)
@@ -41,10 +40,12 @@ The owner: "now with the help of the capacitor we have the apk of the andriod; n
 
 **Ground rules for every step.** Each is its own version (numbered when it starts; the investments plan holds 2.6 to 2.8), its own branch and pull request, drawn first where there is a screen, the website unchanged unless said. A new package is named and asked for before it is installed, at least two weeks old and audited; native code that touches messages is our own small plugin in `android/`, not a third-party one. Everything new is off until the owner turns it on and stays on the phone. **Every way into the app (a share, a shortcut, a notification, a link) lands behind the PIN when it is on.** Checked in the emulator (it can receive a made-up SMS: `adb emu sms send`), then on the owner's phone. Made-up messages only in tests and pictures, never the owner's.
 
-### A1. Files, share-in, shortcuts (first: small, closes the gaps)
-- **Saving files works.** A backup goes through Android's *Save to* picker (the create-document screen: the owner picks the folder, so it is really saved); the calendar file and the spreadsheet copy go to the share sheet (Calendar, Drive, WhatsApp). Packages: `@capacitor/filesystem`, `@capacitor/share` (the picker may need a few lines of our own). `file_paths.xml` narrowed to the cache folder. Restore checked in the app's file chooser.
-- **Share into Hisaab:** from Messages, a bank app or the gallery, *Share*, *Hisaab*. Text (at most 2,000 characters, as `smsFromHash`) is read with `parseMessage` into *Add expense*; a picture opens *Add expense* with it as the receipt photo, copied into the app at once (Android's permission to read it is short-lived). `MainActivity` keeps what was shared until the page asks for it (the app may be starting or already open), so nothing is lost or handed over twice.
-- **Long-press the icon:** *Add expense*, *Add income*, *This month*.
+### A1. Files, share-in, shortcuts (first: small, closes the gaps) — version 2.5.3
+The owner chose (11 Dec 2026): **our own small plugin, no new packages** (`@capacitor/filesystem` would bring `@capacitor/synapse`, a global hook into every plugin, and share-in and shortcuts need our own Java anyway); **ships in 2.5.3**. One plugin, `HisaabNative` (`android/app/src/main/java/.../HisaabNativePlugin.java`), with the page's side in `src/data/nativeBridge.ts`.
+- **Saving files works.** A backup goes through Android's *Save to* picker (the create-document screen: the owner picks the folder, so it is really saved; *Backup saved.*). The two calendar files (Plan's and the daily reminder) go to the share sheet (Calendar, Drive, WhatsApp): written to the app's cache (`cache/shared/`), handed over read-only through the FileProvider. A calendar file counts as sent only when an app was picked in the sheet (Android tells the app which one); closing the sheet saves nothing, as in the browser. `file_paths.xml` narrowed to that cache folder and the camera's own folder (the receipt camera writes there). Restore uses the app's file chooser, as before.
+- **Share into Hisaab:** from Messages, a bank app or the gallery, *Share*, *Hisaab*. Text (at most 2,000 characters, as `smsFromHash`) is read with `parseMessage` into *Add expense*; a picture (at most 20 MB) opens *Add expense* with it as a receipt photo, copied into the app's cache at once (Android's permission to read it is short-lived) and shrunk as any receipt photo. Receipt photos need sign-in with sync on: without it the picture is not kept and *Add expense* says so. `MainActivity` keeps what was shared until the page asks for it (the app may be starting or already open), so nothing is lost or handed over twice; reopening the app from Recents, or the screen turning, does not hand it over again.
+- **Long-press the icon:** *Add expense*, *Add income*, *This month*, in the app's language (the page sets them once it has started, so they appear after the first start).
+- Every way in waits behind the PIN, as the `#sms=` address already does.
 - No new permission. This is also the manual path for bank messages if A2 cannot be installed.
 
 ### A2a. A test before A2: does Play Protect allow it?
@@ -81,7 +82,7 @@ In India, Google's fraud protection can block installing an APK from a browser, 
 ### Order and what each needs from the owner
 | Step | Packages to approve | Android permission | From the owner |
 |---|---|---|---|
-| A1 | `@capacitor/filesystem`, `@capacitor/share` | none | try saving and sharing on the phone |
+| A1 | none (our own plugin) | none | try saving and sharing on the phone |
 | A2a | none | read SMS (declared only) | install the test APK the usual way, say what the phone shows |
 | A2 | none (our own plugin) | read SMS | the formats of their banks' messages, as made-up copies; the day to start from |
 | A3 | `@capacitor/local-notifications` | show notifications | which reminders, at what times |
@@ -89,5 +90,5 @@ In India, Google's fraud protection can block installing an APK from a browser, 
 | A5 | none | none | yes to public releases; the second repository |
 
 ## Checks
-- `npm run check`, `npm test`, and tests that inside the Android app the service worker is not registered and saving a file answers `unavailable`.
+- `npm run check`, `npm test`, and tests that inside the Android app the service worker is not registered, a file that cannot be saved answers `failed`, and only the plugin's own shapes of a share are used.
 - The APK builds and runs in the Android emulator (read-only, so the emulator keeps nothing): it opens offline, *Download backup* gives the message and records nothing, Back closes a dialog, App lock offers the PIN only and asks for it again after time away, no Content-Security-Policy errors. Not checked: signing in and syncing (the live account is not used for checks), a real phone.

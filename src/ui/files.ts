@@ -2,6 +2,7 @@
 
 import { tr } from '../core/i18n.ts';
 import { isNativeApp } from '../data/native.ts';
+import { HisaabNative } from '../data/nativeBridge.ts';
 
 export async function copyText(text: string): Promise<boolean> {
   try {
@@ -23,15 +24,19 @@ export async function copyText(text: string): Promise<boolean> {
   return ok;
 }
 
-/** What a caller tells the person when saveFile answers 'unavailable'. */
-export const notInApp = (): string => tr('Saving files is not in the Android app yet. Open Hisaab in the browser to save this.');
+/** What a caller tells the person when saveFile answers 'failed' (only inside the Android app). */
+export const notSaved = (): string => tr('The file could not be saved. Try again.');
+
+export type SaveResult = 'shared' | 'downloaded' | 'saved' | 'cancelled' | 'failed';
 
 /**
  * Opens the phone's share sheet with the file (Save to Files, AirDrop, ...), or downloads it where that is not possible. Inside the Android
- * app (2.5.1) neither works yet, so it answers 'unavailable' and saves nothing: the caller must not record the file as saved.
+ * app (2.5.3) a file to keep (a backup) goes through Android's Save to screen, where the person picks the folder ('saved'); any other
+ * goes to the share sheet, and counts as 'shared' only when an app was picked there. 'cancelled' and 'failed': nothing was saved, so the
+ * caller must not record it as saved.
  */
-export async function saveFile(name: string, text: string, type: string, native = isNativeApp()): Promise<'shared' | 'downloaded' | 'cancelled' | 'unavailable'> {
-  if (native) return 'unavailable';
+export async function saveFile(name: string, text: string, type: string, { keep = false, native = isNativeApp() }: { keep?: boolean; native?: boolean } = {}): Promise<SaveResult> {
+  if (native) return saveInApp(name, text, type, keep);
   const file = new File([text], name, { type });
   const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
   if (nav.canShare && navigator.share && nav.canShare({ files: [file] })) {
@@ -51,6 +56,15 @@ export async function saveFile(name: string, text: string, type: string, native 
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return 'downloaded';
+}
+
+async function saveInApp(name: string, text: string, type: string, keep: boolean): Promise<SaveResult> {
+  try {
+    if (keep) return (await HisaabNative.saveDocument({ name, mime: type, text })).saved ? 'saved' : 'cancelled';
+    return (await HisaabNative.shareFile({ name, mime: type, text, title: name })).shared ? 'shared' : 'cancelled';
+  } catch {
+    return 'failed';
+  }
 }
 
 export async function readTextFile(file: File, maxBytes = 2_000_000): Promise<string> {

@@ -1,5 +1,5 @@
-// 2.5.1, the Android app: no service worker inside it, saving a file says it is not there yet, links that leave the phone point at the
-// website, and Android's Back closes an open dialog first.
+// 2.5.1, the Android app: no service worker inside it, links that leave the phone point at the website, and Android's Back closes an open
+// dialog first. 2.5.3 (A1): saving a file goes through the app's own plugin, and what other apps share in is checked before it is used.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -10,6 +10,8 @@ Object.defineProperty(globalThis.navigator, 'serviceWorker', { configurable: tru
 const { startWorker } = await import('../../src/data/updates.ts');
 const { saveFile } = await import('../../src/ui/files.ts');
 const { SITE_URL, publicAppUrl, backInApp } = await import('../../src/data/native.ts');
+const { readIncoming } = await import('../../src/data/nativeBridge.ts');
+const { cleanShared } = await import('../../src/features/payments/smsParse.ts');
 const paths = await import('../../src/core/paths.ts');
 
 test('the Android app registers no service worker; a browser does', () => {
@@ -21,8 +23,24 @@ test('the Android app registers no service worker; a browser does', () => {
   assert.deepEqual(registered, ['./sw.js']);
 });
 
-test('inside the Android app saveFile saves nothing and says so, so a backup is not recorded as made', async () => {
-  assert.equal(await saveFile('a.json', '{}', 'application/json', true), 'unavailable');
+test('inside the Android app a file that cannot be saved answers failed, so a backup is not recorded as made', async () => {
+  // no Android underneath here: the plugin call fails, as a write that fails on the phone would
+  assert.equal(await saveFile('a.json', '{}', 'application/json', { keep: true, native: true }), 'failed');
+  assert.equal(await saveFile('a.ics', 'x', 'text/calendar', { native: true }), 'failed');
+});
+
+test('what another app shares in is used only in the shapes the plugin sends', () => {
+  assert.deepEqual(readIncoming({ text: 'Rs 250 debited' }), { kind: 'text', text: 'Rs 250 debited' });
+  assert.deepEqual(readIncoming({ image: '/data/user/0/app/cache/incoming/shared-1' }), { kind: 'image', path: '/data/user/0/app/cache/incoming/shared-1' });
+  assert.deepEqual(readIncoming({ open: 'income' }), { kind: 'open', to: 'income' });
+  assert.deepEqual(readIncoming({ error: 'too-large' }), { kind: 'error', why: 'too-large' });
+  for (const bad of [null, undefined, 'text', {}, { open: 'settings' }, { image: 'https://elsewhere/x.jpg' }, { error: 'other' }, { text: 5 }]) assert.equal(readIncoming(bad), null);
+});
+
+test('a shared message is trimmed to 2,000 characters, as one in the address', () => {
+  assert.equal(cleanShared('   '), null);
+  assert.equal(cleanShared('  Rs 99 spent  '), 'Rs 99 spent');
+  assert.equal(cleanShared('x'.repeat(5000))?.length, 2000);
 });
 
 test('links made in the app point at the website, never at the app\'s own https://localhost', () => {
