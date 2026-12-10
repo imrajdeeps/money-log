@@ -5,7 +5,7 @@ import { shortDate } from '../../core/format.ts';
 import { formatCode, inviteLink } from '../../core/groups.ts';
 import type { Group, Member } from '../../core/groups.ts';
 import { hasRoom, kindLabel, kindMax } from '../../core/groupKinds.ts';
-import { BASEPATH, appRootUrl } from '../../core/paths.ts';
+import { publicAppUrl } from '../../data/native.ts';
 import { useAction } from './useAction.ts';
 import { WhatsAppButton } from '../../ui/WhatsAppButton.tsx';
 import * as ui from '../../ui/styles.ts';
@@ -25,7 +25,7 @@ export function InviteCard({ group, people }: Readonly<{ group: Group; people: M
   }
 
   const live = invite && Date.parse(invite.expires_at) > Date.now() ? invite : null;
-  const link = live ? inviteLink(appRootUrl(window.location.href, BASEPATH), live.code) : '';
+  const link = live ? inviteLink(publicAppUrl(), live.code) : '';
   return (
     <section className={st.section}>
       <h3 className={st.title}>{tr('Invite people')}</h3>

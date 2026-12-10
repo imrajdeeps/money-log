@@ -1,5 +1,6 @@
 // What went wrong in this session, kept in memory only (nothing is stored or sent). The app's own screens, errors nobody caught and
 // promises nobody waited for all land here; the banner and the error screen read it, and "Copy report" turns it into text.
+import { isNativeApp } from './native.ts';
 import { useSyncExternalStore } from 'react';
 import { addCrash, buildReport, describeError, isIgnorable } from '../core/crashReport.ts';
 import type { Crash, CrashWhere } from '../core/crashReport.ts';
@@ -48,7 +49,7 @@ export const useCrashScreenShown = (): boolean => useSyncExternalStore(subscribe
 
 /** The report as text, with the facts about this phone's browser as they are now. */
 export function crashReportText(): string {
-  const standalone = window.matchMedia?.('(display-mode: standalone)').matches === true || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const standalone = isNativeApp() || window.matchMedia?.('(display-mode: standalone)').matches === true || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   return buildReport(list, { version: VERSION, now: new Date().toISOString(), href: window.location.href, userAgent: navigator.userAgent, lang: currentLang(), online: navigator.onLine, standalone });
 }
 

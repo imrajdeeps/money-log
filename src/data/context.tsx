@@ -37,7 +37,7 @@ import { editEntry, fmtINR, isMine, isoDate, makeEntry, monthOf, parseTs, restor
 import type { Entry, Group as Cat, NewEntryInput, Shares } from '../core/logic.ts';
 import type { GroupRepeat, NewGroupRepeat } from '../core/groupRepeats.ts';
 import { openStore } from './store.ts';
-import { BASEPATH, appRootUrl } from '../core/paths.ts';
+import { publicAppUrl } from './native.ts';
 import { addRecurring as addRecurringTo, editRecurring as editRecurringIn, markHandled, mergeRecurring, removeRecurring as removeRecurringFrom, scheduledDate } from '../core/recurring.ts';
 import type { RecurInput, Recurring } from '../core/recurring.ts';
 import { addGoal as addGoalTo, addNetUpdate as addNetUpdateTo, addTopUp as addTopUpTo, editGoal as editGoalIn, mergeGoals, purgeRemoved, removeGoal as removeGoalFrom, removeNetUpdate as removeNetUpdateFrom, removeTopUp as removeTopUpFrom, editNetUpdate as editNetUpdateIn, restoreNetUpdate as restoreNetUpdateIn } from '../core/goals.ts';
@@ -841,7 +841,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     await engine().signInWithPassword(email, password);
     void engRef.current?.sync.sync();
   }, []);
-  const requestPasswordReset = useCallback((email: string) => engine().requestPasswordReset(email, appRootUrl(window.location.href, BASEPATH)), []);
+  const requestPasswordReset = useCallback((email: string) => engine().requestPasswordReset(email, publicAppUrl()), []);
   const dismissAuthNotice = useCallback(() => setAuthNotice(null), []);
   const changePassword = useCallback(async (password: string) => { await engine().changePassword(password); setRecovering(false); }, []);
   const signOutOthers = useCallback(() => engine().signOutOthers(), []);

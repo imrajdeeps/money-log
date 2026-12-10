@@ -5,7 +5,7 @@ import { copyText } from '../../ui/files.ts';
 import { circleCodeLooksValid, circleHow, circleLink, circleName, sortCircle } from '../../core/circle.ts';
 import type { CircleMember } from '../../core/circle.ts';
 import { formatCode } from '../../core/groups.ts';
-import { BASEPATH, appRootUrl } from '../../core/paths.ts';
+import { publicAppUrl } from '../../data/native.ts';
 import { useAction } from '../groups/index.ts';
 import { WhatsAppButton } from '../../ui/WhatsAppButton.tsx';
 import { personLetters } from '../../core/profile.ts';
@@ -92,7 +92,7 @@ export function CircleScreen() {
   if (!app.syncEnabled) return <div className={ui.card('notice')}><p><strong>{tr('The Circle needs cloud sync.')}</strong>{' '}{tr('It is not set up in this build.')}</p></div>;
   if (app.sync.mode === 'signedout' || !app.me) return <div className={ui.card('notice')}><p><strong>{tr('Sign in first.')}</strong>{' '}{tr('Your Circle lives in your cloud account, so it needs you to be signed in.')}</p></div>;
 
-  const link = code ? circleLink(appRootUrl(window.location.href, BASEPATH), code) : '';
+  const link = code ? circleLink(publicAppUrl(), code) : '';
   return (
     <section aria-label={tr('Your Circle')} className="flex flex-col gap-4 lg:max-w-[640px]">
       {problem && <p className={ui.msg('bad')} role="alert">{problem}</p>}

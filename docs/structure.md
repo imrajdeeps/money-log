@@ -7,7 +7,7 @@ ones after. `tests/app/structure.test.ts` checks these rules on every test run.
 src/
   core/       shared plain TypeScript: the data models and rules (entries, groups, categories and budgets,
               recurring, goals with net worth updates and the due list (`goals.ts`, `dueItems.ts`), net worth items, check-ins, loan estimates, runway (`worth.ts`), crash reports (`crashReport.ts`), what a shared expense means for one person (`groupHistory.ts`), shared udhaar entries from the server (`sharedUdhaar.ts`), when the chime may ring (`sound.ts`), reading a UPI QR code's text (`upi.ts`), receipts, history, kinds, couple), money and date helpers, paths. No React, no storage.
-  data/       keeping and syncing: the on-phone store, cloud sync, backup, sign-in helpers, PIN lock, the app state
+  data/       keeping and syncing: the on-phone store, cloud sync, backup, sign-in helpers, PIN lock, the app state; native.ts: what differs in the Android app
               (context.tsx) that every screen reads; `crashes.ts` keeps what went wrong this session (and installs the global error handlers) and `updates.ts` registers the service worker and notices a newer version. `legacy.ts` brings what older versions imported from the spreadsheet into the app's own data, once.
   ui/         small pieces several features share: icons, tiles (Bento), the budget line, the category picker,
               the sync pill, the ह mark and start screen (`Logo.tsx`, `Splash.tsx`), the soft tick and chime (`sound.ts`, silent when Sound is off), reading a QR code from a photo (`qr.ts`), file helpers, and the safety nets: `RootErrorBoundary.tsx`, `CrashScreen.tsx` (what replaces a blank page), `CrashBar.tsx` (the banner and *Copy report*) and `UpdateBar.tsx` (a new version is ready).

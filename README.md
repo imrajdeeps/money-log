@@ -144,6 +144,15 @@ Only the current month is offered: a month the app was not opened in is not adde
 phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
 name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
 
+## Hisaab as an Android app (version 2.5.1)
+The same app as an APK, from this repository (`android/`, Capacitor 8.6.3). Plan and next steps: `docs/prd-android.md`. The website is unchanged.
+
+- **Building the APK** (Java 21 and the Android SDK; `JAVA_HOME` if Java is not Homebrew's `openjdk@21`): `npm run android:apk` builds the web app, copies it into `android/` (`npm run android:sync` does only that) and makes `android/app/build/outputs/apk/debug/app-debug.apk`. Copy it to the phone and open it (Android asks once to allow installing from that app). Android shows the app's own version (2.5.1 is version code 20501, from `package.json`).
+- **A debug APK, for now.** It is signed with this Mac's debug key (`~/.android/debug.keystore`): a newer APK from the same Mac installs over it and the data stays, but an APK from another Mac, or the release key that comes later, needs the app removed first, which erases what is only on the phone. Sync with your account (or keep a backup from the website) before that. A debug build can also be read over USB by someone with the phone unlocked and USB debugging on.
+- **Inside the app** it runs offline from its own files, with no service worker, and syncs with the same Supabase project (`data/native.ts`). Links that leave the phone (group and Circle invitations, the password reset email, the reminder) point at the website (`VITE_SITE_URL`, default the owner's site), never at the app's own address. Android's Back closes an open dialog, then goes back a page, then leaves the app. Nothing of the app goes to Google's cloud backup or to a new phone through Android (`allowBackup="false"` and `data_extraction_rules.xml`): the payments and the sign-in stay on the phone, as in the browser.
+- **Not in the app yet:** saving a file (backup, calendar file, reminder) says so and saves nothing, so the backup reminder is not reset (`saveFile` answers `unavailable`); fingerprint or face is not offered (no passkeys in Android's in-app browser), the PIN works; email links open the website. Each is a later step in the plan.
+- **Checks:** `npm run check`, `npm test`, the APK in the Android emulator (opens, works offline, *Download backup* gives the message, Back closes a dialog, App lock offers the PIN only and asks for it after time away).
+
 ## Udhaar on the Overview and in the Circle, Plan in tabs, fingerprint or face (version 2.5.0)
 No SQL, no new package. From the owner's screenshots of 10 Dec.
 
