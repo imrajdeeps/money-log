@@ -9,6 +9,7 @@ import type { Feature } from '../core/featureKinds.ts';
 import type { SessionInfo, SignInEvent } from '../core/signins.ts';
 import type { BackupParse } from './backup.ts';
 import type { AddResult, CategoryInfo, Mine } from '../core/categories.ts';
+import type { RenamePlan, RenameReady } from '../core/renameCategory.ts';
 import type { HistoryRow } from '../core/history.ts';
 import type { LockConfig } from './lock.ts';
 import type { Receipt } from '../core/receipts.ts';
@@ -160,6 +161,8 @@ export interface AppApi {
   removeDue: (id: string) => Promise<void>; // take an item off the due list (swipe to delete)
   addCategory: (name: string, group: Cat) => Promise<AddResult>;
   removeCategory: (name: string) => Promise<void>;
+  previewRename: (from: string, to: string) => RenamePlan; // 2.5.2: what renaming one of the person's own categories would move
+  renameCategory: (from: string, to: string, agreed: RenameReady) => Promise<RenamePlan>; // agreed: what the person was shown
   saveBudgets: (budgets: { name: string; amount: number }[]) => Promise<void>;
   addSettlement: (input: NewSettlementInput) => Promise<void>;
   removeSettlement: (id: string) => Promise<void>;

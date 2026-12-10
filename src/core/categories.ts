@@ -167,6 +167,45 @@ export function setBudget(mine: Mine, info: CategoryInfo, amount: number, nowIso
   return put(mine, info.name, prev?.g ?? info.group, b, prev?.x ?? 0, nowIso);
 }
 
+// ---------------------------------------------------------------- renaming one of the person's own categories (2.5.2)
+const MAX_BUDGET = round2(MAX_AMOUNT - 0.01); // the most a budget can be and still be kept (cleanMineItem)
+
+export type RenameKind = 'rename' | 'merge' | 'spelling';
+export type RenameCheck =
+  | { ok: true; kind: RenameKind; from: string; fromGroup: Group; to: string; toGroup: Group; budget: number }
+  | { ok: false; error: string };
+
+/**
+ * Whether `from` (one of the person's own categories, shown in the pickers) can be called `rawTo`, and what that means: a new name
+ * (`rename`), another category that is already there (`merge`: its budget is the two added, capped), or the same name in other
+ * letters (`spelling`). A removed built-in's name brings that built-in back under its own spelling and group.
+ */
+export function checkRename(mine: Mine, from: string, rawTo: string): RenameCheck {
+  const key = catKey(from);
+  const m = own(mine, key);
+  if (!m || m.x || builtinOf(key)) return { ok: false, error: tr('Only a category you added can be renamed.') };
+  const bad = checkName(rawTo);
+  if (bad) return { ok: false, error: bad };
+  const to = normName(rawTo);
+  const tk = catKey(to);
+  const base = { from: m.n, fromGroup: m.g };
+  if (tk === key) return to === m.n ? { ok: false, error: tr('That is already its name.') } : { ok: true, kind: 'spelling', ...base, to, toGroup: m.g, budget: m.b };
+  if (!own(mine, tk) && Object.keys(mine).length >= MAX_ITEMS) return { ok: false, error: tr('Too many categories.') }; // a merge into a built-in with no item too
+  const target = categoryList(mine).find((c) => catKey(c.name) === tk);
+  if (target) return { ok: true, kind: 'merge', ...base, to: target.name, toGroup: target.group, budget: Math.min(MAX_BUDGET, round2(m.b + target.budget)) };
+  const b = builtinOf(tk);
+  return { ok: true, kind: 'rename', ...base, to: b ? b.c : to, toGroup: b ? b.g : m.g, budget: m.b };
+}
+
+/** The categories after a checked rename: the new name with the budget, the old one removed with no budget (so it is never counted twice). */
+export function renameInMine(mine: Mine, c: Extract<RenameCheck, { ok: true }>, nowIso: string): Mine {
+  const key = catKey(c.from);
+  const m = own(mine, key);
+  if (!m) return mine;
+  if (c.kind === 'spelling') return { ...mine, [key]: { ...m, n: c.to, t: laterThan(m.t, nowIso) } };
+  return put(put(mine, c.to, c.toGroup, c.budget, 0, nowIso), m.n, m.g, 0, 1, nowIso);
+}
+
 // ---------------------------------------------------------------- sync and backup
 export function mergeMine(local: Mine, remote: Mine): Mine {
   const out: Mine = { ...remote };

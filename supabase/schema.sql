@@ -2528,3 +2528,147 @@ create policy card_links_insert on public.card_links for insert to authenticated
 create policy card_links_update on public.card_links for update to authenticated
   using (owner_id = (select auth.uid()))
   with check (owner_id = (select auth.uid()));
+
+-- =================================================================================
+-- Backroom, phase 1: the admin dashboard's count (a separate private site; nothing of it is in this app)
+-- =================================================================================
+-- One admin account, seeded by hand from the SQL editor (never by email, never by a function), reads COUNTS through the
+-- functions below and nothing else: no payment, amount, note, group, receipt, card, email or row per account. Every function
+-- starts with one gate: the caller is the account in super_admins, signed in at level 2 (password and authenticator code) in
+-- the token AND in its session row, in a session that still exists, began less than 2 hours ago, belongs to no OAuth app and
+-- was raised with the pinned authenticator, which must be the account's only one. Anything else gets the same error, 42501.
+-- Access does not depend on secrecy, which is why this is in the public repository. Seeding, in this order (the owner types
+-- every password and code): run this file; Authentication, Add user; add the authenticator on the setup page on localhost;
+-- check in the SQL editor that the account has exactly one row in auth.mfa_factors; then, and only then:
+--   insert into public.super_admins (user_id, factor_id) values ('<the account id>', '<its authenticator id>');
+-- Turning it off: delete from public.super_admins;
+create table if not exists public.super_admins (
+  one        boolean primary key default true check (one),   -- at most one row
+  user_id    uuid not null unique references auth.users (id) on delete cascade,
+  factor_id  uuid not null unique,
+  granted_at timestamptz not null default now()
+);
+alter table public.super_admins enable row level security;
+alter table public.super_admins force row level security;
+revoke all on public.super_admins from public, anon, authenticated;
+
+-- The gate: one positive question, so a value that is missing refuses too. It raises; it never returns a yes or no that a
+-- caller could ignore.
+create or replace function public.admin_gate()
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1
+      from public.super_admins a
+      join auth.users u       on u.id = a.user_id
+      join auth.sessions s    on s.user_id = a.user_id
+      join auth.mfa_factors f on f.id = a.factor_id and f.user_id = a.user_id
+     where a.user_id::text = (select auth.jwt() ->> 'sub')
+       and s.id::text      = (select auth.jwt() ->> 'session_id')
+       and (select auth.jwt() ->> 'aal') = 'aal2'
+       and s.aal::text = 'aal2'
+       and s.factor_id = a.factor_id
+       and s.oauth_client_id is null
+       and s.created_at > now() - interval '2 hours'
+       and f.status::text = 'verified'
+       and u.deleted_at is null
+       and (u.banned_until is null or u.banned_until <= now())
+       and not exists (select 1 from auth.mfa_factors o where o.user_id = a.user_id and o.id <> a.factor_id)
+  ) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- The accounts a figure counts: not deleted, not anonymous, not the admin.
+create or replace function public.admin_counted_accounts()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.id from auth.users u
+   where u.deleted_at is null
+     and not coalesce(u.is_anonymous, false)
+     and not exists (select 1 from public.super_admins a where a.user_id = u.id);
+$$;
+
+-- How many: accounts, new in 7 days, how many have saved at least one payment (one count, never per person), and roughly how
+-- many were seen lately: accounts with a live session by the later of when it was made, renewed or changed. "Seen lately"
+-- counts everybody and is taken away by the SQL of phase 2, which asks people first.
+create or replace function public.admin_overview()
+returns table (accounts bigint, new_7d bigint, with_payment bigint, seen_1d bigint, seen_7d bigint, seen_30d bigint)
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.admin_gate();
+  return query
+  with acc as (select c.id from public.admin_counted_accounts() as c(id)),
+       seen as (
+         select s.user_id,
+                max(greatest(s.created_at, coalesce(s.refreshed_at::timestamp at time zone 'UTC', s.updated_at, s.created_at))) as last
+           from auth.sessions s join acc on acc.id = s.user_id
+          group by s.user_id)
+  select (select count(*) from acc),
+         (select count(*) from auth.users u join acc on acc.id = u.id where u.created_at > now() - interval '7 days'),
+         (select count(*) from acc where exists (select 1 from public.entries e where e.owner_id = acc.id)),
+         (select count(*) from seen where seen.last > now() - interval '1 day'),
+         (select count(*) from seen where seen.last > now() - interval '7 days'),
+         (select count(*) from seen where seen.last > now() - interval '30 days');
+end;
+$$;
+
+-- New accounts per week (Monday, India time), the last 12 weeks, oldest first; a week with none is there with 0.
+create or replace function public.admin_new_per_week()
+returns table (week date, n bigint)
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  this_week date := date_trunc('week', (now() at time zone 'Asia/Kolkata'))::date;
+begin
+  perform public.admin_gate();
+  return query
+  select w.week::date,
+         (select count(*) from auth.users u join public.admin_counted_accounts() c(id) on c.id = u.id
+           where date_trunc('week', (u.created_at at time zone 'Asia/Kolkata'))::date = w.week::date)
+    from generate_series(this_week - 77, this_week, interval '7 days') as w(week)
+   order by 1;
+end;
+$$;
+
+-- Space used against the free plan: the database, and the stored files (a size only: no file, name or owner).
+create or replace function public.admin_system()
+returns table (db_bytes bigint, file_bytes bigint)
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.admin_gate();
+  return query
+  select pg_database_size(current_database()),
+         coalesce((select sum((o.metadata ->> 'size')::bigint) from storage.objects o), 0)::bigint;
+end;
+$$;
+
+revoke all on function public.admin_gate()             from public, anon, authenticated;
+revoke all on function public.admin_counted_accounts() from public, anon, authenticated;
+revoke all on function public.admin_overview()         from public, anon, authenticated;
+revoke all on function public.admin_new_per_week()     from public, anon, authenticated;
+revoke all on function public.admin_system()           from public, anon, authenticated;
+grant execute on function public.admin_overview()     to authenticated;  -- any signed-in person may call it and is refused by the gate
+grant execute on function public.admin_new_per_week() to authenticated;
+grant execute on function public.admin_system()       to authenticated;
