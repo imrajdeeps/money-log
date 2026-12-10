@@ -144,6 +144,9 @@ Only the current month is offered: a month the app was not opened in is not adde
 phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
 name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
 
+## Rename a category you added (version 2.5.2)
+*Rename* sits in the menu beside a category on *Month* and under its name in *Categories and budgets*, for your own categories only (built-in ones keep their names). It asks first, showing how many payments and repeats will move. Your payments outside groups, repeats, budget, cards' bill categories, goals and net worth accounts all take the new name; group expenses keep the old one, since the group sees them. If you pick a name you already have, the two merge (the budgets add up) and the app says this cannot be undone. A merge that would turn spending into a card bill or a transfer into an account is refused. No SQL, no new package. Plan: `docs/prd-rename-category.md`.
+
 ## The test APK is named Hisaab too (version 2.5.2)
 The owner asked for *Hisaab* instead of *Hisaab test*. A debug build keeps its own app id (`.debug`) and a `-debug` version, so it still installs beside the signed app and never replaces it. The website is unchanged. The plan for Android-only features (A1 to A5) is in `docs/prd-android.md`.
 

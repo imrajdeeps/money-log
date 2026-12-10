@@ -11,11 +11,13 @@ import { StaleSharesCard } from '../payments/index.ts';
 import { LeftOutCard } from './LeftOutCard.tsx';
 import { BudgetsDialog } from './BudgetsDialog.tsx';
 import { CategoryActions } from './CategoryActions.tsx';
+import { RenameCategory } from './RenameCategory.tsx';
+import { canRename } from '../../core/renameCategory.ts';
 import { planForMonth } from '../../core/categories.ts';
 import { addressMonth } from '../../core/monthAddress.ts';
 import { splitColumns } from '../../core/columns.ts';
 import type { Group } from '../../core/logic.ts';
-import { GROUPS, budgetEntries, fmtINR, isoDate, lastMonthWith, monthOf, shiftMonth, summarizeMonth } from '../../core/logic.ts';
+import { GROUPS, budgetEntries, catKey, fmtINR, isoDate, lastMonthWith, monthOf, shiftMonth, summarizeMonth } from '../../core/logic.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
@@ -102,6 +104,7 @@ export function MonthScreen({ group, month: chosen, onGroup, onMonth, onAddExpen
   const [editing, setEditing] = useState(false);
   const [focusCat, setFocusCat] = useState<string | undefined>(undefined); // the budgets dialog opens on this category
   const [picked, setPicked] = useState<string | null>(null); // the category whose button was tapped
+  const [renaming, setRenaming] = useState<string | null>(null); // 2.5.2: one of the person's own categories being renamed
   // Shared expenses count at this account's own share; other people's expenses never count. The budgets are the ones set in the app.
   const spend = useSpendEntries(); // your own payments, plus your share of friends' group expenses where that counts
   const s = useMemo(
@@ -121,6 +124,7 @@ export function MonthScreen({ group, month: chosen, onGroup, onMonth, onAddExpen
   const shown = s.rows.filter((r) => (r.planned > 0 || r.spent > 0) && (!group || r.group === group));
 
   const pickedRow = picked ? s.rows.find((r) => r.category === picked) : undefined;
+  const pickedOwn = picked ? app.categories.find((c) => canRename(c.name, c.source) && catKey(c.name) === catKey(picked)) : undefined; // only those can be renamed
   const pickedLine = pickedRow ? [pickedRow.planned > 0 ? tr('{0} of {1}', fmtINR(pickedRow.spent), fmtINR(pickedRow.planned)) : fmtINR(pickedRow.spent), pickedRow.planned > 0 ? budgetText(pickedRow.group === 'Saving', pickedRow.spent, pickedRow.planned, pickedRow.group === 'EMI') : ''].filter(Boolean).join(' · ') : undefined;
   const sections = GROUPS.filter((g) => !group || g === group).map((g) => ({ g, rows: shown.filter((r) => r.group === g) })).filter((x) => x.rows.length > 0);
   const last = useMemo(() => summarizeMonth(budgetEntries(spend, app.me), planForMonth(app.mine, prevMonth), prevMonth), [spend, app.me, app.mine, prevMonth]);
@@ -191,9 +195,11 @@ export function MonthScreen({ group, month: chosen, onGroup, onMonth, onAddExpen
           line={pickedLine}
           onBudget={() => { setFocusCat(picked); setEditing(true); }}
           onAddExpense={() => onAddExpense(picked)}
+          onRename={pickedOwn ? () => setRenaming(pickedOwn.name) : undefined}
           onClose={() => setPicked(null)}
         />
       )}
+      {renaming && <RenameCategory from={renaming} onClose={() => setRenaming(null)} />}
       {editing && <BudgetsDialog focus={focusCat} lastMonth={monthLabel(prevMonth).split(' ')[0]} lastBy={lastBy} onClose={() => { setEditing(false); setFocusCat(undefined); }} />}
     </section>
   );
