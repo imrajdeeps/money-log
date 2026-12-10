@@ -1,6 +1,6 @@
 # PRD: Hisaab as an Android app (APK), version 2.5.1
 
-**Status:** first step built (2.5.1) and checked in the Android emulator; native features come one at a time after it.
+**Status:** first step live (2.5.1: the APK, built by GitHub). Native features planned below (A1 to A5), built one at a time; none started.
 
 ## The owner's words (10 December 2026)
 "can we create a mobile andriod version that can run on the android apk with the help of electorn in the same repo ?", then, after the answer (Electron makes desktop apps only; Capacitor wraps this web app as an Android app), "Plan it and do it".
@@ -32,12 +32,61 @@ The same app, installable from an APK file, in the same repository. No new featu
 - **Not trimmed:** the APK carries the website's service worker file, its manifest and the guide's pictures (about 3 MB); the guide's install and update sections are about the website. The file-sharing paths (`file_paths.xml`) are Capacitor's broad default, narrowed when saving files lands.
 - **The Play Store:** the release key also signs a Play Store bundle later; the listing and a Play Console account ($25 once) come when the owner wants them.
 
-## Next steps, one at a time, after the owner tries it
-1. Saving files: backup, calendar, spreadsheet copy (Filesystem + Share plugins).
-2. Reading bank SMS by itself (asks for the SMS permission; only messages from banks; nothing leaves the phone).
-3. Reminders that arrive while the app is closed (local notifications: card bills, due items, the check-in).
-4. Fingerprint or face through Android (a biometric plugin), replacing passkeys in the app.
-5. Release signing, the Play Store listing, email links opening the app.
+## Native features: the plan (owner's choices of 10 Dec 2026)
+The owner: "now with the help of the capacitor we have the apk of the andriod; now we need to plan more things that can only be done natively". Chosen: **the APK from GitHub, not the Play Store**; files and share-in, payments from bank messages, reminders, fingerprint and privacy; a bank message becomes **a draft to confirm**, never a saved payment by itself. After an independent flaw-hunt the owner also chose (same day): **read the inbox when Hisaab opens** (no background listener); drafts for **money spent, money received, transfers between own accounts and autopay notices**; **no move of the sign-in to the Keystore, the widget later**; and **decide after a test** if Play Protect blocks the install.
+
+**Why not the Play Store.** Google Play lets only default SMS, phone or assistant apps read SMS; its "SMS-based money management" exception is for APKs published before 1 January 2019 (Play Console help, *Use of SMS or Call Log permission groups*, read 10 Dec 2026). A new Hisaab cannot get it. If a Play build is ever wanted, the SMS part is left out of it (a separate build flavour); reading UPI apps' notifications is the usual substitute (Google's rules for that not yet checked).
+
+**Before any of it, outside the code:** the owner makes the release key and its three secrets (README), so the APK on the phone is the signed one, which updates.
+
+**Ground rules for every step.** Each is its own version (numbered when it starts; the investments plan holds 2.6 to 2.8), its own branch and pull request, drawn first where there is a screen, the website unchanged unless said. A new package is named and asked for before it is installed, at least two weeks old and audited; native code that touches messages is our own small plugin in `android/`, not a third-party one. Everything new is off until the owner turns it on and stays on the phone. **Every way into the app (a share, a shortcut, a notification, a link) lands behind the PIN when it is on.** Checked in the emulator (it can receive a made-up SMS: `adb emu sms send`), then on the owner's phone. Made-up messages only in tests and pictures, never the owner's.
+
+### A1. Files, share-in, shortcuts (first: small, closes the gaps)
+- **Saving files works.** A backup goes through Android's *Save to* picker (the create-document screen: the owner picks the folder, so it is really saved); the calendar file and the spreadsheet copy go to the share sheet (Calendar, Drive, WhatsApp). Packages: `@capacitor/filesystem`, `@capacitor/share` (the picker may need a few lines of our own). `file_paths.xml` narrowed to the cache folder. Restore checked in the app's file chooser.
+- **Share into Hisaab:** from Messages, a bank app or the gallery, *Share*, *Hisaab*. Text (at most 2,000 characters, as `smsFromHash`) is read with `parseMessage` into *Add expense*; a picture opens *Add expense* with it as the receipt photo, copied into the app at once (Android's permission to read it is short-lived). `MainActivity` keeps what was shared until the page asks for it (the app may be starting or already open), so nothing is lost or handed over twice.
+- **Long-press the icon:** *Add expense*, *Add income*, *This month*.
+- No new permission. This is also the manual path for bank messages if A2 cannot be installed.
+
+### A2a. A test before A2: does Play Protect allow it?
+In India, Google's fraud protection can block installing an APK from a browser, chat or file manager when it asks for SMS permissions, and Android 13 on puts some permissions of downloaded apps behind *Allow restricted settings*. Before building A2: the signed APK with the SMS permission declared and one screen that asks for it, put on the owner's phone the usual way (download from GitHub). Its result is written here; then the owner decides: install by USB from the Mac (adb), share-in only (A1), or go ahead as planned.
+
+### A2. Payments that log themselves (the main one)
+- **What the owner sees:** Settings, *Read bank messages*, off to start with. Turning it on says exactly what is read (every message in the inbox since the chosen day, read on the phone; only payment messages are kept, as drafts) and asks Android's permission (`READ_SMS`). Each time Hisaab opens or comes back, it reads the messages that arrived since last time and puts each payment in **Waiting to add** (a tile on the Overview and a notice on the bell): amount, place, the date the message arrived, the guessed category (`suggestCategory`) and card or account. **Add** saves it as written; **Change** opens *Add expense* filled in; **Not a payment** drops it and it is not offered again. Several at once go through the batch review pasting already uses. The first time, it offers the messages since a chosen day.
+- **The four kinds of draft:**
+  - **Money spent** and **money received** (salary, refund, cashback, as income), as today's parser reads them.
+  - **A transfer between own accounts:** a debit and a credit of the same amount close together pair up into one draft, *Between your accounts*, which does not count as spending or income (how it shows on the accounts in net worth is designed in this step's drawing).
+  - **An autopay notice** ("Rs 499 will be debited on …"): a draft marked *Coming on 15 Dec*, not counted; when the charge's own message arrives it takes the notice's place, so one charge is one payment.
+- **What is not a payment, and is never a draft:** a failed or declined payment, a UPI collect request, a card statement (its "due" amounts), a promotion ("get Rs 500 cashback"), a one-time password. A test set of made-up messages for each, plus the four kinds above, before the switch is offered.
+- **The parser, for reading without a person:** the date falls back to when the message arrived, not today; a message is remembered by the phone's message id (and a hash of its text), so a message without a bank reference is not offered twice; *Not a payment* is remembered at least 30 days. Senders are recognised by the six-letter part of the header (`AX-HDFCBK-S` is `HDFCBK`), and promotional headers (`-P`) are skipped.
+- **The plugin:** our own, small: it returns the messages after a saved point (id and time) and the app parses them with the same `parseMessage` as pasting; no message text is stored by the app, only the drafts it makes and the ids it has seen. No background receiver: nothing is missed when the phone's battery saver stops the app, long messages come whole, and the filter stays in TypeScript, tested with the rest.
+- **Stays on the phone:** drafts and the seen ids are never synced, put in a backup or sent (tested); only a payment the owner adds syncs, as today. Turning the switch off deletes the drafts. Not on the Play Store, ever, with this part in it.
+- **Open questions for the step:** the formats of the owner's banks and UPI apps (as made-up copies, never the real messages); how a transfer shows on accounts.
+
+### A3. Reminders that arrive while the app is closed
+- Notifications the phone shows by itself, with no server: **the daily nudge** at the owner's time (one repeating alarm, replacing the calendar file in the app), **a card bill** some days before it is due, **due items** (`DUE_LEAD_DAYS`), and **payments waiting** (A2's drafts, when the app last found some). Tapping one opens its page behind the PIN.
+- Package `@capacitor/local-notifications`; Android 13 on asks permission to notify. Inexact times, so no exact-alarm permission: in deep sleep a reminder can come hours late, and the setting says so.
+- Bills and due items are scheduled about a week ahead, worked out again whenever the data changes or the app opens; one last reminder, *Open Hisaab to keep reminders coming*, is set after them. So a bill paid on the website stops being reminded once this phone syncs, and a phone not opened for weeks says why the reminders stopped. Checked after a restart and after an update of the app (Android may remove a permission from an app unused for months: the setting says how to give it back).
+- **On the lock screen** amounts are hidden by default; a switch shows them. Settings, Notifications, a part *On this phone* with a switch for each kind.
+
+### A4. Fingerprint and privacy
+- **Fingerprint or face through Android** (`androidx.biometric`, our own plugin; the phone's screen lock as the fallback where Android allows it), in the same App lock row as on the website; the PIN still works. Its setting is a field of its own in the lock settings, with `cleanLock` taught to keep it.
+- **Hide in Recents** (a switch, off to start with): on Android 13 on, the app's picture in Recents is blank but screenshots still work, since the owner shares them; a second switch blocks screenshots too (Android's secure flag) for those who want it.
+- **Not doing:** moving the sign-in to the Keystore (it already sits in the app's private storage with backup off; another app cannot read it, and it would risk signing the owner out). **Later:** the home-screen widget, once the rest works.
+
+### A5. Updates and links (after A1 to A4, or when sharing the app with others)
+- **The app says when a newer APK exists:** the website publishes a small `version.json` (version, version code, the APK's address and its SHA-256); the app reads it at most once a day (allowed in the app's Content-Security-Policy only) and shows *Hisaab 2.x.y is ready: Download*, which opens the browser. The APK itself is attached to a public GitHub Release by the workflow (it needs permission to write releases); Android refuses an update not signed with the same key. Whether a public SMS-reading APK is fine to publish is asked first.
+- **Invite and reset links open the app** (Android App Links): `assetlinks.json` at `https://imrajdeeps.github.io/.well-known/` in a second repository, `imrajdeeps.github.io` (made by the owner or with their yes), with a `.nojekyll` file so GitHub Pages serves the folder, listing both keys and only the invite and reset paths.
+- **Not planned:** the Play Store; push notifications when someone else adds an expense (a server and Firebase).
+
+### Order and what each needs from the owner
+| Step | Packages to approve | Android permission | From the owner |
+|---|---|---|---|
+| A1 | `@capacitor/filesystem`, `@capacitor/share` | none | try saving and sharing on the phone |
+| A2a | none | read SMS (declared only) | install the test APK the usual way, say what the phone shows |
+| A2 | none (our own plugin) | read SMS | the formats of their banks' messages, as made-up copies; the day to start from |
+| A3 | `@capacitor/local-notifications` | show notifications | which reminders, at what times |
+| A4 | `androidx.biometric` (Google's Android library) | none | — |
+| A5 | none | none | yes to public releases; the second repository |
 
 ## Checks
 - `npm run check`, `npm test`, and tests that inside the Android app the service worker is not registered and saving a file answers `unavailable`.
