@@ -8,7 +8,7 @@ import { DEFAULT_ALERT, buildIcs, classifyDue, cleanAlert, dueRelative } from '.
 import type { AlertPrefs, DueItem, DueView, SentEvent } from '../../core/blocks.ts';
 import { afterExport, toCancel } from '../../core/calendar.ts';
 import { loadSent, saveSent } from '../../data/calendar.ts';
-import { saveFile } from '../../ui/files.ts';
+import { notInApp, saveFile } from '../../ui/files.ts';
 import { SwipeRow } from '../../ui/SwipeRow.tsx';
 import { shortDate, stamp } from '../../core/format.ts';
 import { fmtINR, isoDate } from '../../core/logic.ts';
@@ -59,6 +59,7 @@ function DueSection() {
   async function calendar(list: DueView[], name: string, cancels: readonly SentEvent[] = []) {
     const r = await saveFile(`money-log-${name}-${stamp()}.ics`, buildIcs(list, alert, new Date().toISOString(), cancels), 'text/calendar');
     if (r === 'cancelled') return;
+    if (r === 'unavailable') { app.toast(notInApp()); return; }
     const next = afterExport(sent, list, cancels);
     setSent(next);
     saveSent(next);

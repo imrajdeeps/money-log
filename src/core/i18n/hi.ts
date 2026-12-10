@@ -607,6 +607,7 @@ export const HI: Record<string, string> = {
   ' ({0} that can\'t be read will be skipped)': ' ({0} जो पढ़े नहीं जा सकते उन्हें छोड़ दिया जाएगा)',
   'Backup': 'बैकअप',
   'Backup downloaded.': 'बैकअप डाउनलोड हो गया।',
+  'Saving files is not in the Android app yet. Open Hisaab in the browser to save this.': 'Android ऐप में अभी फ़ाइल सेव नहीं होती। इसे सेव करने के लिए Hisaab ब्राउज़र में खोलें।',
   'Backup shared.': 'बैकअप साझा हो गया।',
   'Download backup': 'बैकअप डाउनलोड करें',
   'Restore': 'बहाल करें',

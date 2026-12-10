@@ -1,6 +1,7 @@
 // Clipboard, share-sheet and file helpers.
 
 import { tr } from '../core/i18n.ts';
+import { isNativeApp } from '../data/native.ts';
 
 export async function copyText(text: string): Promise<boolean> {
   try {
@@ -22,8 +23,15 @@ export async function copyText(text: string): Promise<boolean> {
   return ok;
 }
 
-// Opens the phone's share sheet with the file (Save to Files, AirDrop, ...), or downloads it where that is not possible.
-export async function saveFile(name: string, text: string, type: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+/** What a caller tells the person when saveFile answers 'unavailable'. */
+export const notInApp = (): string => tr('Saving files is not in the Android app yet. Open Hisaab in the browser to save this.');
+
+/**
+ * Opens the phone's share sheet with the file (Save to Files, AirDrop, ...), or downloads it where that is not possible. Inside the Android
+ * app (2.5.1) neither works yet, so it answers 'unavailable' and saves nothing: the caller must not record the file as saved.
+ */
+export async function saveFile(name: string, text: string, type: string, native = isNativeApp()): Promise<'shared' | 'downloaded' | 'cancelled' | 'unavailable'> {
+  if (native) return 'unavailable';
   const file = new File([text], name, { type });
   const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
   if (nav.canShare && navigator.share && nav.canShare({ files: [file] })) {
