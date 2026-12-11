@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { worthKept } from '../../data/phonePrefs.ts';
 import { netUpdates, parseNetAmount } from '../../core/goals.ts';
@@ -117,7 +117,7 @@ function EditUpdate({ u, before, onDone }: Readonly<{ u: NetUpdate; before: NetU
   const parsed = parseNetAmount(amount);
   const check = parsed === null || parsed === u.a || !before ? null : typedCheck(parsed, before.a);
   const askNow = check !== null && asked === amount;
-  async function save(ev: FormEvent) {
+  async function save(ev: SubmitEvent) {
     ev.preventDefault();
     const n = parseNetAmount(amount);
     if (n === null) return setError(tr('Enter your net worth as a number, with at most two decimals. It can be negative.'));

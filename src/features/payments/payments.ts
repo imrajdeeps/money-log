@@ -3,6 +3,7 @@ import { isIncome, myShare } from '../../core/logic.ts';
 import type { Entry } from '../../core/logic.ts';
 import { DEFAULT_SORT, comparePayments } from '../../core/paymentSort.ts';
 import type { SortKey } from '../../core/paymentSort.ts';
+import { byCodeUnit } from '../../core/textOrder.ts';
 
 // '' means "any" for month, category and method; group is '' (any), 'private' (your own payments) or a group's id.
 export interface PaymentFilter { q: string; month: string; category: string; method: string; group?: string }
@@ -46,7 +47,7 @@ export function paymentDays(rows: readonly Entry[], me: string | null, spending:
 }
 
 export const paymentMonths = (entries: Entry[]): string[] =>
-  [...new Set(entries.map((e) => e.entry_date.slice(0, 7)))].sort().reverse();
+  [...new Set(entries.map((e) => e.entry_date.slice(0, 7)))].sort((a, b) => byCodeUnit(b, a));
 
 export function paymentCategories(entries: Entry[]): string[] {
   const seen = new Map<string, string>();

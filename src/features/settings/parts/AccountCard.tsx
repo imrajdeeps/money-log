@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { SubmitEvent, ReactNode } from 'react';
 import { useApp } from '../../../data/context.tsx';
 import { clockLabel } from '../../../core/format.ts';
 import { MIN_PASSWORD } from '../../../data/password.ts';
@@ -32,7 +32,7 @@ function useSignInForm() {
     setHow(next); setMsg(null); setPassword2('');
   }
 
-  async function signIn(ev: FormEvent) {
+  async function signIn(ev: SubmitEvent) {
     ev.preventDefault();
     setBusy(true); setMsg(null);
     try {
@@ -42,7 +42,7 @@ function useSignInForm() {
     } catch (e) { setMsg({ text: errText(e), bad: true }); } finally { setBusy(false); }
   }
 
-  async function signUp(ev: FormEvent) {
+  async function signUp(ev: SubmitEvent) {
     ev.preventDefault();
     if (password !== password2) { setMsg({ text: tr('The two passwords are not the same.'), bad: true }); return; }
     setBusy(true); setMsg(null);

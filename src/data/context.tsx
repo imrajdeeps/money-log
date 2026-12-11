@@ -515,7 +515,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     const e = engRef.current;
     const cfg = lockRef.current;
     if (!e || !cfg) return tr('Turn on the PIN first.');
-    if (!on) { const { bio: _gone, ...rest } = cfg; await e.store.setMeta('lock', rest); await reload(); return null; }
+    if (!on) { const rest = { ...cfg }; delete rest.bio; await e.store.setMeta('lock', rest); await reload(); return null; }
     const bad = await checkCurrent(pin);
     if (bad) return bad;
     const id = await enrolBiometric();

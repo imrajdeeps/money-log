@@ -4,6 +4,7 @@
 import { GROUPS, catKey, laterThan, normName, parseTs, round2 } from './logic.ts';
 import type { Group, PlanData } from './logic.ts';
 import { tr } from './i18n.ts';
+import { isPositive } from './numberChecks.ts';
 
 const MAX_AMOUNT = 1e9;
 export const MAX_NAME = 60; // entries.category allows 80; this leaves room and keeps the pickers readable
@@ -105,7 +106,7 @@ function migratedItem(r: PlanData['rows'][number], out: Mine, near: number, t: s
   if (checkName(name) !== null || own(out, key)) return null;
   const amount = round2(r.p[near] ?? 0);
   const b = builtinOf(key);
-  if (b && !(amount > 0)) return null;
+  if (b && !isPositive(amount)) return null;
   return { key, item: { n: b ? b.c : name, g: b ? b.g : r.g, b: amount, x: 0, t }, builtin: b !== undefined };
 }
 

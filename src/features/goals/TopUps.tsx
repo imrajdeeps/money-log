@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { SwipeRow } from '../../ui/SwipeRow.tsx';
 import type { Goal, TopUp } from '../../core/goals.ts';
@@ -18,7 +18,7 @@ export function TopUps({ goal, topUps }: Readonly<{ goal: Goal; topUps: TopUp[] 
   const [date, setDate] = useState(today);
   const [error, setError] = useState('');
 
-  async function add(ev: FormEvent) {
+  async function add(ev: SubmitEvent) {
     ev.preventDefault();
     const a = parseAmount(amount);
     if (a === null) return setError(tr('Enter an amount above zero, with at most two decimals.'));

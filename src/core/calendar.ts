@@ -31,7 +31,9 @@ export function afterExport(sent: SentMap, exported: readonly DueView[], cancell
   }
   // keep the nearest dates if it ever grows beyond what is sensible
   const all = Object.values(out);
-  return all.length <= MAX_SENT ? out : Object.fromEntries(all.sort((a, b) => b.due.localeCompare(a.due)).slice(0, MAX_SENT).map((e) => [e.uid, e]));
+  if (all.length <= MAX_SENT) return out;
+  all.sort((a, b) => b.due.localeCompare(a.due));
+  return Object.fromEntries(all.slice(0, MAX_SENT).map((e) => [e.uid, e]));
 }
 
 // One remembered event from outside: the event, or null when anything about it is wrong.

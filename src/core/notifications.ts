@@ -15,6 +15,7 @@ import type { SessionInfo } from './signins.ts';
 import type { MonthRow } from './logic.ts';
 import type { RecurDue } from './recurring.ts';
 import type { DueBill } from './cardView.ts';
+import { isPositive } from './numberChecks.ts';
 
 export type Tone = 'attention' | 'soon' | 'reminder';
 export type OpenTarget =
@@ -111,7 +112,7 @@ function recurringNotices(i: NoticeInput): Notice[] {
 function budgetNotices(i: NoticeInput): Notice[] {
   const out: Notice[] = [];
   for (const r of i.budgetRows) {
-    if (r.group === 'Saving' || !r.budgeted || !(r.planned > 0)) continue;
+    if (r.group === 'Saving' || !r.budgeted || !isPositive(r.planned)) continue;
     const over = r.spent > r.planned;
     if (!over && !nearBudget(r.spent, r.planned)) continue;
     const key = `bud:${catKey(r.category)}:${month(i)}:${over ? 'over' : 'near'}`;
@@ -229,7 +230,8 @@ export function dismissNotice(items: Goals, key: string, nowIso: string): Goals 
   const out: Goals = { ...items, [id]: { id, k: 'k', key, x: 0, t: nowIso } };
   const all = Object.values(out).filter((x): x is DismissEntry => x.k === 'k');
   if (all.length <= KEEP_DISMISSALS) return out;
-  const oldest = all.sort((a, b) => parseTs(a.t) - parseTs(b.t)).slice(0, all.length - KEEP_DISMISSALS);
+  all.sort((a, b) => parseTs(a.t) - parseTs(b.t));
+  const oldest = all.slice(0, all.length - KEEP_DISMISSALS);
   for (const d of oldest) delete out[d.id];
   return out;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent, RefObject } from 'react';
+import type { SubmitEvent, RefObject } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { CategoryChips } from './CategoryChips.tsx';
 import { DateChips } from './DateChips.tsx';
@@ -303,7 +303,7 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
   // one save at a time: a quick second tap must not save the payment twice
   const saving = useRef(false);
   const [busy, setBusy] = useState(false); // shown while a save waits on the server (a shared expense set to repeat)
-  async function save(ev?: FormEvent, stay = false) {
+  async function save(ev?: SubmitEvent, stay = false) {
     ev?.preventDefault();
     if (saving.current) return;
     saving.current = true;

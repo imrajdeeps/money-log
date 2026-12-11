@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { useProfile } from '../../data/useProfile.ts';
 import { isoDate } from '../../core/logic.ts';
@@ -55,7 +55,7 @@ export function UdhaarForm({ item, circle, onDone, onShared }: Readonly<{ item?:
   const names = [...new Set(app.udhaar.map((u) => u.n))];
   const sharing = !item && picked !== null && share;
 
-  async function submit(ev: FormEvent) {
+  async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     setBusy(true);
     setError('');

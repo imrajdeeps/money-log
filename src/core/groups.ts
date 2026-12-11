@@ -7,6 +7,8 @@ import type { Entry, Shares } from './logic.ts';
 import { isGroupKind } from './groupKinds.ts';
 import type { GroupKind } from './groupKinds.ts';
 import { tr } from './i18n.ts';
+import { byCodeUnit } from './textOrder.ts';
+import { isPositive } from './numberChecks.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_AMOUNT = 1e9;
@@ -136,7 +138,7 @@ export function cleanSettlement(s: any): Settlement | null {
 // Equal split: whole paise are shared out so the shares add up exactly; the leftover paise go to the people whose ids sort
 // first, which every phone works out the same way.
 export function equalShares(total: number, ids: string[]): Shares {
-  const sorted = [...new Set(ids)].sort();
+  const sorted = [...new Set(ids)].sort(byCodeUnit);
   const out: Shares = {};
   if (!sorted.length) return out;
   const t = toPaise(total);
@@ -205,7 +207,7 @@ function splitByAmount(total: number, nums: Typed): SplitResult {
 
 // What the split editor shows: shares from the chosen mode, or the one thing that is wrong with the input.
 export function computeShares(mode: SplitMode, total: number, ids: string[], included: Set<string>, values: Record<string, string>): SplitResult {
-  if (!(total > 0)) return wrong(tr('Enter the amount first.'));
+  if (!isPositive(total)) return wrong(tr('Enter the amount first.'));
   if (mode === 'equal') return splitEqually(total, ids, included);
   const nums = typedNumbers(ids, values);
   if (!nums) return wrong(tr('Use numbers with at most 2 decimals.'));

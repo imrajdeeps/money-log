@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { memberName } from '../../core/groups.ts';
 import type { Group } from '../../core/groups.ts';
@@ -35,7 +35,7 @@ export function ExpenseDialog({ entry, group, onClose }: Readonly<{ entry: Entry
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
   const who = (uid: string | null) => (uid === app.me ? tr('You') : memberName(app.members, group.id, uid));
 
-  async function save(ev: FormEvent) {
+  async function save(ev: SubmitEvent) {
     ev.preventDefault();
     if (!category) return setError(tr('Pick a category.'));
     const badDay = dayProblem(date, isoDate()); // a friend's expense can be for a later day, and so can your share of it

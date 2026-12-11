@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import type { Goal } from '../../core/goals.ts';
 import { monthsLeft } from '../../core/goals.ts';
@@ -31,7 +31,7 @@ export function GoalForm({ goal, onDone }: Readonly<{ goal?: Goal; onDone: () =>
     return goal?.c && !names.includes(goal.c) ? [goal.c, ...names] : names;
   }, [app.categories, goal]);
 
-  async function submit(ev: FormEvent) {
+  async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     const t = parseAmount(target);
     if (t === null) return setError(tr('Enter a target above zero, with at most two decimals.'));

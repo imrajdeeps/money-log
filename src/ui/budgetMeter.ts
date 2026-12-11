@@ -3,12 +3,13 @@ import { fmtINR, nearBudget } from '../core/logic.ts';
 import type { BudgetState } from '../core/logic.ts';
 import type { MeterTone } from './styles.ts';
 import { tr } from '../core/i18n.ts';
+import { isPositive } from '../core/numberChecks.ts';
 
 // The words under the meter: what is left, how much is over, or for savings how far they are from the plan.
 export function budgetText(saving: boolean, spent: number, planned: number, emi = false): string {
   const diff = planned - spent;
   if (saving) {
-    if (!(planned > 0)) return '';
+    if (!isPositive(planned)) return '';
     return spent >= planned ? tr('on track') : tr('{0} to go', fmtINR(Math.max(0, diff)));
   }
   if (diff === 0 && planned > 0) return emi ? tr('All paid · {0} left', fmtINR(0)) : tr('{0} left{1}', fmtINR(0), ''); // an EMI paid in full is as planned

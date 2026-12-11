@@ -5,6 +5,7 @@
 import type { Entry } from './logic.ts';
 import type { Debt, Settlement } from './groups.ts';
 import { fromPaise, simplifyDebts, toPaise } from './groups.ts';
+import { byCodeUnit } from './textOrder.ts';
 
 /** One thing a pair's payment is made of: a shared expense (its name), or money already paid back between them (what = null). */
 export interface Part { what: string | null; paise: number }
@@ -80,7 +81,7 @@ function cancelLoops(edges: Edge[]): void {
     const list = out.get(e.from);
     if (list) list.push(e); else out.set(e.from, [e]);
   }
-  for (const start of [...out.keys()].sort()) {
+  for (const start of [...out.keys()].sort(byCodeUnit)) {
     for (let loop = pathBack(start, start, out, new Set([start])); loop; loop = pathBack(start, start, out, new Set([start]))) {
       const least = Math.min(...loop.map((e) => e.paise));
       for (const e of loop) { e.paise -= least; e.loop += least; }
@@ -113,6 +114,6 @@ export function myWhy(me: string, simplified: readonly Debt[], pairs: readonly D
   const mine = (d: Debt) => d.from === me || d.to === me;
   const myPairs = pairs.filter(mine);
   const mySimple = simplified.filter(mine);
-  const sig = (list: readonly Debt[]) => list.map((d) => `${d.from}>${d.to}:${d.amount}`).sort().join(',');
+  const sig = (list: readonly Debt[]) => list.map((d) => `${d.from}>${d.to}:${d.amount}`).sort(byCodeUnit).join(',');
   return { pairs: myPairs, simplified: mySimple, changed: sig(myPairs) !== sig(mySimple) };
 }

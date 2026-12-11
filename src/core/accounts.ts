@@ -15,6 +15,7 @@ import { afterSetUp, allCards } from './cards.ts';
 import type { Card, Cards } from './cards.ts';
 import type { CardView } from './cardView.ts';
 import { tr } from './i18n.ts';
+import { byCodeUnit } from './textOrder.ts';
 
 export interface AccountSettings {
   pay: Method[]; // the ways of paying that take money from it (a credit card: 'Card'); each way pays from one account only
@@ -80,7 +81,8 @@ export function setSettings(items: Goals, id: string, s: AccountSettings | null,
       if (pay.length !== os.pay.length || inc !== os.inc) out[other.id] = { ...other, w: settingsField({ ...os, pay, inc }), t: laterThan(other.t, nowIso) };
     }
   }
-  const { w: _old, ...rest } = cur;
+  const rest: WorthItem = { ...cur };
+  delete rest.w;
   const w = settingsField(s);
   out[id] = { ...rest, ...(w ? { w } : {}), t: laterThan(cur.t, nowIso) };
   return out;
@@ -527,7 +529,7 @@ export function startFrom(items: Goals, id: string, day: string, opening: number
 
 /** The day the check-in was last done in full: the earliest of the days its figures were last given (null before the first). */
 export function lastCheckIn(items: Goals, worked: Readonly<Record<string, Worked>>, todayIso: string): string | null {
-  const days = checkInAsks(items, worked, todayIso).map((a) => checkedOn(items[a.id] as WorthItem)).sort();
+  const days = checkInAsks(items, worked, todayIso).map((a) => checkedOn(items[a.id] as WorthItem)).sort(byCodeUnit);
   return days[0] ?? null;
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { MAX_NAME } from '../../core/categories.ts';
 import type { RenameReady } from '../../core/renameCategory.ts';
@@ -61,7 +61,7 @@ export function RenameCategory({ from, onClose, onDone }: Readonly<{ from: strin
     close();
   }
 
-  function check(ev: FormEvent) {
+  function check(ev: SubmitEvent) {
     ev.preventDefault();
     const p = app.previewRename(from, name);
     if (!p.ok) { setError(p.error); return; }

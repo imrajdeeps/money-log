@@ -13,6 +13,7 @@ import { GROUPS, budgetEntries, catKey, daysInMonth, fmtINR, monthOf, normName, 
 import type { Entry, Group, MonthSummary, PlanData } from '../../core/logic.ts';
 import type { SafeToSpend } from '../../core/safeToSpend.ts';
 import { tr } from '../../core/i18n.ts';
+import { isPositive } from '../../core/numberChecks.ts';
 
 // Which of the four groups get a tile on the Overview: once any group has a budget, only those; with none set, all four. While the
 // person is getting started and has set no budget, only the groups that have any spending (a new person has no use for "EMI ₹0").
@@ -182,6 +183,6 @@ export function monthStatus(ov: Pick<MonthOverview, 'budgeted' | 'budget' | 'spe
 
 /** "About ₹N a day is safe to spend ...": said only while there is something left to spend, otherwise null. */
 export function safeLine(safe: SafeToSpend | null): string | null {
-  if (!safe || !(safe.left > 0)) return null;
+  if (!safe || !isPositive(safe.left)) return null;
   return tr('About {0} a day is safe to spend for the {1} days left{2}', fmtINR(safe.perDay), safe.daysLeft, safe.upcoming > 0 ? tr(' (after {0} still to come this month)', fmtINR(safe.upcoming)) : '');
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { moveNote } from '../../core/groupRepeats.ts';
 import { activeMembers, computeShares } from '../../core/groups.ts';
@@ -71,7 +71,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     setError('');
   }
 
-  async function save(ev: FormEvent) {
+  async function save(ev: SubmitEvent) {
     ev.preventDefault();
     const amt = parseAmount(amount);
     if (amt === null) return setError(tr('Amount must be a positive number with at most 2 decimals.'));

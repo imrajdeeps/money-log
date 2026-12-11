@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { fmtINR, isoDate } from '../../core/logic.ts';
 import { netNow, parseNetAmount } from '../../core/goals.ts';
@@ -19,7 +19,7 @@ export function WorthCheckIn({ auto, onDone }: Readonly<{ auto: readonly AutoLin
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function submit(ev: FormEvent) {
+  async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     const values: Record<string, number> = {};
     for (const [id, text] of Object.entries(typed)) {

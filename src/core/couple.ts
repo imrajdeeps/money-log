@@ -3,6 +3,7 @@
 import { fmtINR } from './logic.ts';
 import { equalShares, fromPaise } from './groups.ts';
 import { tr } from './i18n.ts';
+import { isPositive } from './numberChecks.ts';
 
 // me or the partner paid; and the cost is shared 50/50 or is all the other person's.
 export type CoupleChoice = 'meHalf' | 'meAll' | 'themHalf' | 'themAll';
@@ -37,7 +38,7 @@ export function coupleLine(myPaise: number, partner: string): { text: string; to
 
 // What the choice means for this amount, in words: "Priya owes you ₹250".
 export function coupleSummary(c: CoupleChoice, total: number, me: string, partner: string, partnerName: string): string {
-  if (!(total > 0)) return '';
+  if (!isPositive(total)) return '';
   const { paidBy, included } = coupleSetting(c, me, partner);
   const shares = equalShares(total, included);
   return paidBy === me

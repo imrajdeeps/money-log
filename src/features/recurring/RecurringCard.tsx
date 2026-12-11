@@ -1,6 +1,6 @@
 import { billOnCardText } from '../payments/index.ts';
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { CategorySelect } from '../../ui/CategorySelect.tsx';
 import { cardOf, isBillCategory, recurCard, usableCards } from '../../core/cards.ts';
@@ -36,7 +36,7 @@ export function RecurringCard() {
     setError(''); setRemoving(null);
   }
 
-  async function save(ev: FormEvent) {
+  async function save(ev: SubmitEvent) {
     ev.preventDefault();
     if (!draft) return;
     const amount = parseAmount(draft.amount);

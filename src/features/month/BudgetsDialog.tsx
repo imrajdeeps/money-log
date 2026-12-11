@@ -1,7 +1,7 @@
 import { isBillCategory } from '../../core/cards.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { MAX_NAME } from '../../core/categories.ts';
 import { RenameCategory } from './RenameCategory.tsx';
@@ -38,7 +38,7 @@ export function BudgetsDialog({ onClose, focus, lastMonth, lastBy }: Readonly<{ 
 
   const shown = (n: string, budget: number) => text[n] ?? (budget > 0 ? budget.toLocaleString('en-IN') : '');
 
-  async function save(ev: FormEvent) {
+  async function save(ev: SubmitEvent) {
     ev.preventDefault();
     const changes: { name: string; amount: number }[] = [];
     for (const c of app.categories) {

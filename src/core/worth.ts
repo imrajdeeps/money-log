@@ -11,6 +11,7 @@ import { laterThan, newId, normName, round2, shiftMonth, untilDay } from './logi
 import type { Entry } from './logic.ts';
 import type { Worked } from './accounts.ts';
 import { tr } from './i18n.ts';
+import { isZeroOrMore } from './numberChecks.ts';
 
 export type { WorthItem, WorthSide };
 
@@ -138,7 +139,7 @@ export function checkInWorth(items: Goals, values: Readonly<Record<string, numbe
   const out: Goals = { ...items };
   for (const [id, amount] of Object.entries(values)) {
     const cur = items[id];
-    if (cur?.k !== 'w' || cur.x || !(amount >= 0) || round2(amount) !== amount || amount >= 1e12) continue;
+    if (cur?.k !== 'w' || cur.x || !isZeroOrMore(amount) || round2(amount) !== amount || amount >= 1e12) continue;
     out[id] = setValue(cur, amount, todayIso, nowIso);
   }
   return out;

@@ -1,7 +1,7 @@
 import { Icon } from '../../ui/Icon.tsx';
 import { ask } from '../../ui/confirm.tsx';
 import { useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { EditDialog, ExpenseDialog, dayProblem, latestDay } from '../payments/index.ts';
 import { shortDate } from '../../core/format.ts';
@@ -160,7 +160,7 @@ export function GroupDetail({ group, onBack, onSettings, onAdd }: Readonly<{ gro
     ...app.settlements.filter((s) => s.group_id === group.id && !s.deleted_at).map((s): LedgerItem => ({ kind: 'settle', date: s.settle_date, at: s.created_at, s })),
   ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.at < b.at ? 1 : -1)), [app.groupEntries, app.settlements, group.id]);
 
-  async function record(ev: FormEvent) {
+  async function record(ev: SubmitEvent) {
     ev.preventDefault();
     if (!settle) return;
     const amt = parseAmount(settle.amount);

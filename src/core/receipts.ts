@@ -1,6 +1,7 @@
 // Pure helpers for receipt photos (Release 3): the record that describes a photo, limits, quota and image sizing. The
 // photo itself is a file in a private Supabase Storage bucket; nothing here touches the DOM, storage or the network.
 import { laterThan, newId, parseTs } from './logic.ts';
+import { isPositive } from './numberChecks.ts';
 
 export const MAX_PHOTOS = 3; // per payment
 export const MAX_ACCOUNT_PHOTOS = 300; // per account, whose file may still be stored (the database enforces the same)
@@ -98,7 +99,7 @@ export function sizeText(bytes: number): string {
 // The size an image is drawn at: shrunk so its longest side is at most `max`, never enlarged, never zero.
 export function fitWithin(width: number, height: number, max = MAX_SIDE): { width: number; height: number } {
   const longest = Math.max(width, height);
-  if (!(longest > 0)) return { width: 1, height: 1 };
+  if (!isPositive(longest)) return { width: 1, height: 1 };
   const k = longest > max ? max / longest : 1;
   return { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) };
 }

@@ -14,6 +14,7 @@ import type { CoupleTile as Couple, GoalTile, MonthOverview, dueOverview, groups
 import type { Section } from './HomeScreen.tsx';
 import * as hs from '../../ui/tileStyles.ts';
 import { tr } from '../../core/i18n.ts';
+import { isPositive } from '../../core/numberChecks.ts';
 
 const whole = (f: number): string => `${Math.round(f * 100)}%`;
 type Open = (s: Section, anchor?: string) => void;
@@ -160,7 +161,7 @@ type Cats = ReturnType<typeof topCategories>;
 export function InsightsTile({ usual, projected, ov, open }: Readonly<{ usual: number; projected: number | null; ov: MonthOverview; open: Open }>) {
   const toDate = ov.daily.at(-1) ?? 0;
   const likely = projected !== null && ov.day < ov.days ? Math.round(projected) : null;
-  if (!(usual > 0)) return <FirstMonthInsights toDate={toDate} likely={likely} cats={topCategories(ov.soFar)} open={open} />;
+  if (!isPositive(usual)) return <FirstMonthInsights toDate={toDate} likely={likely} cats={topCategories(ov.soFar)} open={open} />;
   const vs = likely === null ? 0 : likely - usual;
   return (
     <BentoCard title={tr('Insights')} span={3} chevron onOpen={() => open('analytics')} openLabel={tr('Open insights')}>

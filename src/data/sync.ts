@@ -31,6 +31,7 @@ import { cleanLink, markSent, mergeLinks, rekeyLinks } from '../core/cardLinks.t
 import type { CardLink, CardLinks } from '../core/cardLinks.ts';
 import { isRefusal, pushable, toLinkRow, toReceiptRow, toRow, toSettlementRow } from './syncRows.ts';
 import { tr } from '../core/i18n.ts';
+import { byCodeUnit } from '../core/textOrder.ts';
 
 // Everything other files used to import from here still comes from here.
 export type { SyncConfig, SyncMode, SyncOptions, SyncState } from './syncTypes.ts';
@@ -561,7 +562,7 @@ export function createSync(opts: SyncOptions) {
     await store.setMeta('groupRepeats', repeats);
     await store.setMeta('members', members);
     await store.setMeta('invites', invites);
-    const key = groups.map((g) => g.id).sort().join(',');
+    const key = groups.map((g) => g.id).sort(byCodeUnit).join(',');
     if ((await store.getMeta<string>('groupsKey')) !== key) {
       await store.delMeta('pullCursor');
       await store.delMeta('settleCursor');
