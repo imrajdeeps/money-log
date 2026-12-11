@@ -1,6 +1,6 @@
 # PRD: Hisaab (money-log)
 
-**Status:** 11 December 2026. **Live: 2.5.2** (website on GitHub Pages; Android APK built by GitHub). **In progress: 2.5.3** (Android A1: saving files, Share into Hisaab, long-press shortcuts). This document describes the whole product as it stands, the rules it keeps, and what comes next. The per-version detail lives in `README.md` and the other `docs/prd-*.md` files; the build list is `docs/todo.md`. Edit this file to its new state with each release.
+**Status:** 11 December 2026. **Live: 2.5.3** (website on GitHub Pages; Android APK built by GitHub, a test APK until the release key is set). This document describes the whole product as it stands, the rules it keeps, and what comes next. The per-version detail lives in `README.md` and the other `docs/prd-*.md` files; the build list is `docs/todo.md`. Edit this file to its new state with each release.
 
 Repository: `imrajdeeps/money-log` (public, code only). Website: `https://imrajdeeps.github.io/money-log/`.
 
@@ -34,7 +34,7 @@ A personal and shared money log for India, on the phone first. Log a payment in 
 - Moving money (no payments, no bank connection, no UPI collect). Hisaab only opens a UPI app with the details filled in.
 - Investment or tax advice.
 - Push messages from a server (the free plan has no server; reminders use the calendar, and, from Android A3, local notifications).
-- Reading bank SMS on the website (impossible in a browser; planned for the Android app as A2, as drafts to confirm).
+- Reading bank SMS by itself. A browser cannot, and on Android Google Play Protect refuses to install a downloaded app that asks for SMS access (tested on the owner's phone, A2a, 11 Dec 2026). Messages come in by *Paste a payment message* or, in the Android app, *Share, Hisaab*.
 - Analytics or tracking of people. (The admin dashboard, Backroom, shows counts only; see its own PRD.)
 
 ---
@@ -180,8 +180,9 @@ Worked out on the device, offline, no server: due items, recurring payments due,
 
 ### 5.13 The Android app
 - **2.5.1:** the same app as an APK, offline from its own files, same Supabase project; links that leave the phone point at the website; Back closes a dialog first; nothing to Android's cloud backup.
-- **2.5.3 (A1, in progress):** our own small plugin, no new packages. Backup through Android's *Save to* screen; calendar files through the share sheet (counted as sent only when an app is picked); **Share into Hisaab** from Messages, a bank app or the gallery (text read into Add expense; a picture becomes a receipt photo); **long-press shortcuts** *Add expense, Add income, This month* in the app's language. Every way in waits behind the PIN.
-- **Planned:** A2a a Play Protect install test; **A2** bank messages read from the inbox when the app opens, as drafts to confirm (spent, received, own transfers, autopay notices); **A3** reminders while the app is closed (local notifications); **A4** fingerprint unlock and hiding in Recents (a widget later); **A5** update notice and app links. Distributed as an APK from GitHub, not the Play Store (Play does not allow reading SMS for a new money app).
+- **2.5.3 (A1):** our own small plugin, no new packages. Backup through Android's *Save to* screen; calendar files through the share sheet (counted as sent only when an app is picked); **Share into Hisaab** from Messages, a bank app or the gallery (text read into Add expense; a picture becomes a receipt photo); **long-press shortcuts** *Add expense, Add income, This month* in the app's language. Every way in waits behind the PIN.
+- **A2a, done:** a test build that asked for SMS access was blocked by Play Protect on the owner's phone (*App blocked to protect your device*). The owner chose share-in only, so **A2 (reading bank messages) is not built.**
+- **Planned:** **A3** reminders while the app is closed (local notifications); **A4** fingerprint unlock and hiding in Recents (a widget later); **A5** update notice and app links. Distributed as an APK from GitHub.
 
 ---
 
@@ -254,11 +255,11 @@ The JSON backup is the user's safety copy: the free plan has no automatic databa
 
 | Version | What | State |
 |---|---|---|
-| **2.5.3** | Android A1 (files, share-in, shortcuts), the rename sync refactor (#174) | building |
+| **2.5.3** | Android A1 (files, share-in, shortcuts), the rename sync refactor | released 11 Dec 2026 |
 | **2.6.0** | Backroom phase 2: the daily count, on by default with a switch (see the Backroom PRD) | planned |
 | **2.7.0** | Backroom phase 3: Report an issue and Send feedback (one-way) | planned |
 | 2.5–2.8 | **Accounts and investments:** *Into* on each payment, *Invested* beside the value, selling and closing, interest worked out in steps, cash in hand | plan and drawings done; waits for the owner's answers |
-| later | Android A2 to A5 | planned in `docs/prd-android.md` |
+| later | Android A3 to A5 (A2 not built: Play Protect blocks SMS access) | planned in `docs/prd-android.md` |
 
 ### Open bugs and small items (from `docs/todo.md`)
 - Erase on this device leaves the group switches behind.
@@ -283,7 +284,7 @@ The JSON backup is the user's safety copy: the free plan has no automatic databa
 1. **Version numbers:** the investments plan held 2.6 to 2.8, and Backroom phase 2 and 3 are now 2.6.0 and 2.7.0. Which comes first?
 2. **Data protection:** counting on by default (2.6.0) has not been checked against India's DPDP Act, 2023.
 3. **Email:** set up a custom SMTP provider, or keep password resets owner-only?
-4. **Play Store:** stay APK-only, or later make a Play build without SMS reading?
+4. **Play Store:** Hisaab now asks for no SMS access, so a Play listing is possible (a Play Console account, $25 once). Stay APK-only?
 
 ---
 
@@ -307,6 +308,7 @@ The JSON backup is the user's safety copy: the free plan has no automatic databa
 | 2.5.0 | Udhaar on the Overview and Circle, Plan in tabs, fingerprint or face |
 | 2.5.1 | Android APK |
 | 2.5.2 | Rename or merge a category; the debug APK named Hisaab; Backroom phase 1 SQL |
+| 2.5.3 | Android: saving files, Share into Hisaab, long-press shortcuts |
 
 ## Appendix B: glossary
 - **Block:** a JSON document per account in `plan_blocks`, merged item by item.
