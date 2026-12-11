@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { moveNote } from '../../core/groupRepeats.ts';
 import { activeMembers, computeShares } from '../../core/groups.ts';
@@ -71,7 +71,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     setError('');
   }
 
-  async function save(ev: FormEvent) {
+  async function save(ev: SubmitEvent) {
     ev.preventDefault();
     const amt = parseAmount(amount);
     if (amt === null) return setError(tr('Amount must be a positive number with at most 2 decimals.'));
@@ -108,13 +108,14 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     close();
   }
 
+  const deleteWords = shared ? tr('Delete shared expense') : tr('Delete payment');
   return (
     <dialog
       ref={ref}
       className="sheet"
       // a photo viewer inside this dialog also closes: React passes that close event up, so only our own counts
       onClose={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      onClick={(e) => { if (e.target === ref.current) close(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) close(); }}
       aria-labelledby="edit-title"
     >
       <form onSubmit={save} noValidate className="flex flex-col gap-3.5">
@@ -157,7 +158,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
         <button type="submit" className={ui.btn('solid', 'none', 'min-h-[52px] text-[16px] font-bold')} disabled={readOnly}>{tr('Save changes')}</button>
         {!readOnly && !frozen && (
           <button type="button" className={ui.btn('dangerOutline', 'md')} onClick={remove}>
-            {confirmDelete ? tr('Tap again to delete') : shared ? tr('Delete shared expense') : tr('Delete payment')}
+            {confirmDelete ? tr('Tap again to delete') : deleteWords}
           </button>
         )}
       </form>

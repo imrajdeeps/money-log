@@ -15,6 +15,7 @@ import { afterSetUp, allCards } from './cards.ts';
 import type { Card, Cards } from './cards.ts';
 import type { CardView } from './cardView.ts';
 import { tr } from './i18n.ts';
+import { byCodeUnit } from './textOrder.ts';
 
 export interface AccountSettings {
   pay: Method[]; // the ways of paying that take money from it (a credit card: 'Card'); each way pays from one account only
@@ -80,7 +81,8 @@ export function setSettings(items: Goals, id: string, s: AccountSettings | null,
       if (pay.length !== os.pay.length || inc !== os.inc) out[other.id] = { ...other, w: settingsField({ ...os, pay, inc }), t: laterThan(other.t, nowIso) };
     }
   }
-  const { w: _old, ...rest } = cur;
+  const rest: WorthItem = { ...cur };
+  delete rest.w;
   const w = settingsField(s);
   out[id] = { ...rest, ...(w ? { w } : {}), t: laterThan(cur.t, nowIso) };
   return out;
@@ -233,7 +235,8 @@ function cardWorked(id: string, card: Card, view: CardView): Worked {
   const w: Worked = { id, value: l?.owed ?? card.o, base: card.o, since: card.f, at: card.at, inflow: 0, outflow: 0, interest: 0, flows: [], card: card.id };
   for (const row of l?.rows ?? []) {
     if (row.opening) continue;
-    const amount = row.kind === 'buy' ? row.amount : -row.amount + (view.counted.get(row.id) !== undefined ? overPaid(l!.overs, row.id) : 0);
+    const over = row.kind !== 'buy' && view.counted.get(row.id) !== undefined ? overPaid(l!.overs, row.id) : 0;
+    const amount = row.kind === 'buy' ? row.amount : -row.amount + over;
     w.flows.push({ entry: row.id, date: row.date, label: row.label, kind: row.kind === 'buy' ? 'spent' : 'moved-in', amount, with: null });
     if (amount >= 0) w.inflow = round2(w.inflow + amount); else w.outflow = round2(w.outflow - amount);
   }
@@ -284,7 +287,7 @@ export function workAccounts(items: Goals, entries: readonly Entry[], me: string
     const s = settingsOf(it)!;
     w.interest = s.ir > 0 && !s.mk ? interestOn(it.a, s.ir, it.d, todayIso) : 0;
     w.value = round2(it.a + w.inflow - w.outflow + w.interest);
-    w.flows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.label.localeCompare(b.label)));
+    w.flows.sort((a, b) => byCodeUnit(b.date, a.date) || a.label.localeCompare(b.label));
   }
   return { ...out, ...cardsWorked(items, r) };
 }
@@ -527,7 +530,7 @@ export function startFrom(items: Goals, id: string, day: string, opening: number
 
 /** The day the check-in was last done in full: the earliest of the days its figures were last given (null before the first). */
 export function lastCheckIn(items: Goals, worked: Readonly<Record<string, Worked>>, todayIso: string): string | null {
-  const days = checkInAsks(items, worked, todayIso).map((a) => checkedOn(items[a.id] as WorthItem)).sort();
+  const days = checkInAsks(items, worked, todayIso).map((a) => checkedOn(items[a.id] as WorthItem)).sort(byCodeUnit);
   return days[0] ?? null;
 }
 

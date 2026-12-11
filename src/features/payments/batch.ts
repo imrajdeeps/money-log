@@ -19,7 +19,7 @@ const looksLikePayment = (s: string): boolean => /(?:₹|\brs\.?|\binr)\s*\d/i.t
 
 /** The messages in a paste: separated by a blank line, or else one per line when every non-empty line is a payment. */
 export function splitMessages(text: string): string[] {
-  const blocks = text.split(/\n\s*\n/).map((b) => b.trim().replace(/\s*\n\s*/g, ' ')).filter(Boolean);
+  const blocks = text.split(/\n\s*\n/).map((b) => b.split('\n').map((l) => l.trim()).filter(Boolean).join(' ')).filter(Boolean);
   if (blocks.length > 1) return blocks.slice(0, MAX_BATCH);
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
   return lines.length > 1 && lines.every(looksLikePayment) ? lines.slice(0, MAX_BATCH) : blocks.slice(0, MAX_BATCH);

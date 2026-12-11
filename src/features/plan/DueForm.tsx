@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import type { DueItem } from '../../core/blocks.ts';
 import type { DueEntryKind } from '../../core/goals.ts';
@@ -31,7 +31,7 @@ export function DueForm({ item, onDone }: Readonly<{ item?: DueItem; onDone: () 
   // the words that differ between making a due item and changing one
   const words = item ? { head: tr('Change due item'), done: tr('Saved'), go: tr('Save') } : { head: tr('Add to Due soon'), done: tr('Added to the due list'), go: tr('Save') };
 
-  async function submit(ev: FormEvent) {
+  async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     const a = dueAmount(kind, amount);
     if (!a.ok) return setError(a.error);

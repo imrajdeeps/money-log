@@ -55,7 +55,8 @@ export function DebtRow({ debt, group, me, myName, nameOf, onRecord, sub, why }:
   const iOwe = debt.from === me;
   const involved = iOwe || debt.to === me;
   // whole sentences, so each language can put the words in its own order
-  const who = iOwe ? tr('You pay {0}', nameOf(debt.to)) : debt.to === me ? tr('{0} pays you', nameOf(debt.from)) : tr('{0} pays {1}', nameOf(debt.from), nameOf(debt.to));
+  const theyPay = debt.to === me ? tr('{0} pays you', nameOf(debt.from)) : tr('{0} pays {1}', nameOf(debt.from), nameOf(debt.to));
+  const who = iOwe ? tr('You pay {0}', nameOf(debt.to)) : theyPay;
 
   return (
     <li className="flex flex-col gap-3 py-3.5">

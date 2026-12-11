@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent, ReactNode, RefObject } from 'react';
 import { Icon } from './Icon.tsx';
+import { cx } from './styles.ts';
 import { tr } from '../core/i18n.ts';
 
 const WIDTH = 92; // how far the row slides to show Delete
@@ -67,7 +68,7 @@ export function SwipeRow({ children, onDelete, label, className, as = 'li' }: Re
         <Icon name="trash" size={26} />
       </button>
       <div
-        className={`relative bg-card [touch-action:pan-y]${dragging ? '' : ' transition-transform duration-200 ease-[ease]'}${className ? ` ${className}` : ''}`}
+        className={cx('relative bg-card [touch-action:pan-y]', !dragging && 'transition-transform duration-200 ease-[ease]', className)}
         style={{ transform: `translateX(${shift}px)` }}
         onPointerDown={down}
         onPointerMove={move}

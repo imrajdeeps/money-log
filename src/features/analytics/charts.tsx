@@ -10,7 +10,7 @@ export interface Bar { key: string; label: string; value: number; partial?: bool
 export function BarChart({ items, label, values = true, height = 132 }: Readonly<{ items: Bar[]; label: string; values?: boolean; height?: number }>) {
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
-    <div role="img" aria-label={`${label}: ${items.map((i) => `${i.label} ${fmtINR(i.value)}`).join(', ')}`}>
+    <div role="img" aria-label={label + ': ' + items.map((i) => `${i.label} ${fmtINR(i.value)}`).join(', ')}>
       <div className="flex items-stretch gap-1.5" style={{ height }} aria-hidden="true">
         {items.map((i) => (
           <div key={i.key} className="flex-1 min-w-0 flex flex-col">
@@ -50,7 +50,7 @@ export function FlowBars({ items, label, inLabel, outLabel, height = 132 }: Read
   const max = Math.max(1, ...items.flatMap((i) => [i.income, i.out]));
   const h = (v: number) => `${Math.max(v > 0 ? 3 : 0, (v / max) * 100)}%`;
   return (
-    <div role="img" aria-label={`${label}: ${items.map((i) => `${i.label} ${inLabel} ${fmtINR(i.income)}, ${outLabel} ${fmtINR(i.out)}`).join('; ')}`}>
+    <div role="img" aria-label={label + ': ' + items.map((i) => `${i.label} ${inLabel} ${fmtINR(i.income)}, ${outLabel} ${fmtINR(i.out)}`).join('; ')}>
       <div className="flex items-stretch gap-2" style={{ height }} aria-hidden="true">
         {items.map((i) => (
           <div key={i.key} className={`flex-1 min-w-0 flex items-end gap-0.5 ${i.partial ? 'opacity-60' : ''}`}>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../../data/context.tsx';
 import { MIN_PASSWORD } from '../../../data/password.ts';
 import { errText } from './shared.ts';
@@ -18,7 +18,7 @@ export function PasswordCard() {
   const [msg, setMsg] = useState<Note | null>(null);
   if (!app.syncEnabled || app.sync.mode === 'signedout' || app.sync.mode === 'local') return null;
 
-  async function save(ev: FormEvent) {
+  async function save(ev: SubmitEvent) {
     ev.preventDefault();
     if (password !== password2) { setMsg({ text: tr('The two passwords are not the same.'), bad: true }); return; }
     setBusy(true); setMsg(null);

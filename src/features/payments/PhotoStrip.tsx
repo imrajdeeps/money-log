@@ -52,7 +52,7 @@ function Viewer({ r, mine, onClose }: Readonly<{ r: Receipt; mine: boolean; onCl
   const [confirm, setConfirm] = useState(false);
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
   return (
-    <dialog ref={ref} className={ui.viewer} onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }} aria-label={tr('Receipt photo')}>
+    <dialog ref={ref} className={ui.viewer} onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) ref.current?.close(); }} aria-label={tr('Receipt photo')}>
       {url ? <img src={url} alt={tr('Receipt')} /> : <p className="text-muted">{error || 'Loading…'}</p>}
       <div className={ui.btnRow}>
         {mine && (

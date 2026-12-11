@@ -44,7 +44,8 @@ export function seenKeys(entries: readonly Entry[], settlements: readonly Settle
   for (const r of repeats) if (r.group_id === groupId) rows.push({ key: repeatKey(r), at: parseTs(r.changed_at) });
   for (const e of entries) if (e.group_id === groupId) rows.push({ key: entryKey(e), at: parseTs(e.updated_at) });
   for (const s of settlements) if (s.group_id === groupId) rows.push({ key: settlementKey(s), at: parseTs(s.updated_at) });
-  return rows.sort((a, b) => b.at - a.at).slice(0, MAX_SEEN).map((r) => r.key);
+  rows.sort((a, b) => b.at - a.at);
+  return rows.slice(0, MAX_SEEN).map((r) => r.key);
 }
 
 /** An admin other than you changed Simplify repayments since you last looked. */

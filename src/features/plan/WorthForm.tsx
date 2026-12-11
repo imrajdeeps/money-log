@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ask } from '../../ui/confirm.tsx';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { formFigure, settingsOf } from '../../core/accounts.ts';
 import { shortDate } from '../../core/format.ts';
@@ -33,7 +33,7 @@ export function WorthForm({ item, auto, onDone, onWorkOut }: Readonly<{ item?: W
 
   function pickSide(next: WorthSide) { setSide(next); setCls(next === 'a' ? 'liquid' : 'loan'); setError(''); }
 
-  async function submit(ev: FormEvent) {
+  async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     setBusy(true);
     setError('');

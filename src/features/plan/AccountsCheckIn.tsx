@@ -20,14 +20,18 @@ const readAmount = (text: string): number | null => (text.trim() === '0' ? 0 : p
 type BankAnswer = { same: boolean | null; text: string; gap: 'add' | 'leave' | null };
 const EMPTY_BANK: BankAnswer = { same: null, text: '', gap: null };
 
+/** An answer checked: what it gives, or what is missing (shown to the person). */
+type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
+const missing = (error: string): { ok: false; error: string } => ({ ok: false, error });
+
 /** A bank's answer, checked: the figure it holds and what went out unlogged to add to Other (0 for none), or what is missing. */
-function readBank(a: Ask, b: BankAnswer): { value: number; addGap: number } | string {
-  if (b.same === null) return tr('Say whether {0} holds about that.', a.name);
+function readBank(a: Ask, b: BankAnswer): Checked<{ figure: number; addGap: number }> {
+  if (b.same === null) return missing(tr('Say whether {0} holds about that.', a.name));
   const n = b.same ? a.expected : readAmount(b.text);
-  if (n === null) return tr('Enter what {0} holds today, with at most two decimals.', a.name);
+  if (n === null) return missing(tr('Enter what {0} holds today, with at most two decimals.', a.name));
   const gap = Math.round((a.expected - n) * 100) / 100;
-  if (gap > 0 && b.gap === null) return tr('Choose whether to add what went out from {0} to Other.', a.name);
-  return { value: n, addGap: gap > 0 && b.gap === 'add' ? gap : 0 };
+  if (gap > 0 && b.gap === null) return missing(tr('Choose whether to add what went out from {0} to Other.', a.name));
+  return { ok: true, value: { figure: n, addGap: gap > 0 && b.gap === 'add' ? gap : 0 } };
 }
 
 function MarketAsk({ a, item, text, onText }: Readonly<{ a: Ask; item: WorthItem; text: string; onText: (t: string) => void }>) {
@@ -99,27 +103,28 @@ export function AccountsCheckIn({ view, onDone }: Readonly<{ view: WorthView; on
   const [busy, setBusy] = useState(false);
   const itemOf = (id: string) => app.goals[id] as WorthItem;
 
-  const collect = (): { answers: Record<string, number>; gaps: { id: string; amount: number }[] } | string => {
+  const collect = (): Checked<{ answers: Record<string, number>; gaps: { id: string; amount: number }[] }> => {
     const answers: Record<string, number> = {};
     const gaps: { id: string; amount: number }[] = [];
     for (const a of asks) {
       if (a.kind === 'bank') {
         const r = readBank(a, banks[a.id] ?? EMPTY_BANK);
-        if (typeof r === 'string') return r;
-        if (r.addGap > 0) gaps.push({ id: a.id, amount: r.addGap });
-        answers[a.id] = r.value;
+        if (!r.ok) return r;
+        if (r.value.addGap > 0) gaps.push({ id: a.id, amount: r.value.addGap });
+        answers[a.id] = r.value.figure;
         continue;
       }
       const n = readAmount(texts[a.id] ?? '');
-      if (n === null) return tr('Enter a figure for {0}, with at most two decimals.', a.name);
+      if (n === null) return missing(tr('Enter a figure for {0}, with at most two decimals.', a.name));
       answers[a.id] = n;
     }
-    return { answers, gaps };
+    return { ok: true, value: { answers, gaps } };
   };
 
   const save = async () => {
-    const c = collect();
-    if (typeof c === 'string') return setError(c);
+    const checked = collect();
+    if (!checked.ok) return setError(checked.error);
+    const c = checked.value;
     setBusy(true);
     const date = gapDate(isoDate());
     for (const g of c.gaps) {

@@ -7,6 +7,8 @@ import type { Entry, Shares } from './logic.ts';
 import { isGroupKind } from './groupKinds.ts';
 import type { GroupKind } from './groupKinds.ts';
 import { tr } from './i18n.ts';
+import { byCodeUnit } from './textOrder.ts';
+import { isPositive } from './numberChecks.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_AMOUNT = 1e9;
@@ -136,7 +138,7 @@ export function cleanSettlement(s: any): Settlement | null {
 // Equal split: whole paise are shared out so the shares add up exactly; the leftover paise go to the people whose ids sort
 // first, which every phone works out the same way.
 export function equalShares(total: number, ids: string[]): Shares {
-  const sorted = [...new Set(ids)].sort();
+  const sorted = [...new Set(ids)].sort(byCodeUnit);
   const out: Shares = {};
   if (!sorted.length) return out;
   const t = toPaise(total);
@@ -153,7 +155,11 @@ export function percentShares(total: number, parts: { id: string; pct: number }[
   const t = toPaise(total);
   const rows = parts.map((p) => { const raw = (t * p.pct) / 100; return { id: p.id, paise: Math.floor(raw + 1e-9), rem: raw - Math.floor(raw + 1e-9) }; });
   let left = t - rows.reduce((a, r) => a + r.paise, 0);
-  for (const r of [...rows].sort((a, b) => b.rem - a.rem || (a.id < b.id ? -1 : 1))) { if (left <= 0) break; r.paise++; left--; }
+  for (const r of [...rows].sort((a, b) => b.rem - a.rem || (a.id < b.id ? -1 : 1))) {
+    if (left <= 0) break;
+    r.paise++;
+    left--;
+  }
   const out: Shares = {};
   for (const r of rows) if (r.paise > 0) out[r.id] = fromPaise(r.paise);
   return out;
@@ -205,7 +211,7 @@ function splitByAmount(total: number, nums: Typed): SplitResult {
 
 // What the split editor shows: shares from the chosen mode, or the one thing that is wrong with the input.
 export function computeShares(mode: SplitMode, total: number, ids: string[], included: Set<string>, values: Record<string, string>): SplitResult {
-  if (!(total > 0)) return wrong(tr('Enter the amount first.'));
+  if (!isPositive(total)) return wrong(tr('Enter the amount first.'));
   if (mode === 'equal') return splitEqually(total, ids, included);
   const nums = typedNumbers(ids, values);
   if (!nums) return wrong(tr('Use numbers with at most 2 decimals.'));
@@ -262,7 +268,7 @@ export const activeMembers = (members: Member[], gid: string): Member[] =>
 // A shared expense's live copies for one group, newest date first.
 export const ledger = (entries: Entry[], gid: string): Entry[] =>
   entries.filter((e) => e.group_id === gid && !e.deleted_at)
-    .sort((a, b) => (a.entry_date < b.entry_date ? 1 : a.entry_date > b.entry_date ? -1 : parseTs(b.created_at) - parseTs(a.created_at)));
+    .sort((a, b) => byCodeUnit(b.entry_date, a.entry_date) || parseTs(b.created_at) - parseTs(a.created_at));
 
 // ---------------------------------------------------------------- settlements
 export interface NewSettlementInput { group_id: string; from_user: string; to_user: string; amount: number; settle_date: string }

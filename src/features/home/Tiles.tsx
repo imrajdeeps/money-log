@@ -6,14 +6,16 @@ import { RecentList } from '../payments/index.ts';
 import { monthLabel, shortDate } from '../../core/format.ts';
 import { fmtINR } from '../../core/logic.ts';
 import type { Group } from '../../core/logic.ts';
-import type { netNow } from '../../core/goals.ts';
+import type { GoalLine, netNow } from '../../core/goals.ts';
 import type { cashFlow } from '../../core/income.ts';
 import type { udhaarTotals } from '../../core/udhaar.ts';
 import { topCategories } from './dashboard.ts';
 import type { CoupleTile as Couple, GoalTile, MonthOverview, dueOverview, groupsOverview } from './dashboard.ts';
 import type { Section } from './HomeScreen.tsx';
 import * as hs from '../../ui/tileStyles.ts';
+import { TONE_INK } from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
+import { isPositive } from '../../core/numberChecks.ts';
 
 const whole = (f: number): string => `${Math.round(f * 100)}%`;
 type Open = (s: Section, anchor?: string) => void;
@@ -157,19 +159,24 @@ export function CashFlowTile({ flow, notYet, open, openAddIncome }: Readonly<{ f
 
 type Cats = ReturnType<typeof topCategories>;
 
+// Under a usual month: what is spent so far, or what the month will likely come to against a usual one.
+function likelyWords(likely: number | null, toDate: number, vs: number): string {
+  if (likely === null) return tr('{0} so far this month.', fmtINR(toDate));
+  if (vs > 0) return tr('Likely {0} by the end of the month, {1} more than usual.', fmtINR(likely), fmtINR(vs));
+  if (vs < 0) return tr('Likely {0} by the end of the month, {1} less than usual.', fmtINR(likely), fmtINR(-vs));
+  return tr('Likely {0} by the end of the month, the same as usual.', fmtINR(likely));
+}
+
 export function InsightsTile({ usual, projected, ov, open }: Readonly<{ usual: number; projected: number | null; ov: MonthOverview; open: Open }>) {
   const toDate = ov.daily.at(-1) ?? 0;
   const likely = projected !== null && ov.day < ov.days ? Math.round(projected) : null;
-  if (!(usual > 0)) return <FirstMonthInsights toDate={toDate} likely={likely} cats={topCategories(ov.soFar)} open={open} />;
+  if (!isPositive(usual)) return <FirstMonthInsights toDate={toDate} likely={likely} cats={topCategories(ov.soFar)} open={open} />;
   const vs = likely === null ? 0 : likely - usual;
   return (
     <BentoCard title={tr('Insights')} span={3} chevron onOpen={() => open('analytics')} openLabel={tr('Open insights')}>
       <p className={hs.statNum}>{fmtINR(usual)} <span className={hs.statUnit}>{tr('a usual month')}</span></p>
       <p className={hs.line14}>
-        {likely === null ? tr('{0} so far this month.', fmtINR(toDate))
-          : vs > 0 ? tr('Likely {0} by the end of the month, {1} more than usual.', fmtINR(likely), fmtINR(vs))
-            : vs < 0 ? tr('Likely {0} by the end of the month, {1} less than usual.', fmtINR(likely), fmtINR(-vs))
-              : tr('Likely {0} by the end of the month, the same as usual.', fmtINR(likely))}
+        {likelyWords(likely, toDate, vs)}
       </p>
     </BentoCard>
   );
@@ -214,11 +221,14 @@ export function WhereItWentTile({ cats, open, openAdd }: Readonly<{ cats: Return
   );
 }
 
+// The couple tile's colour: green when owed to you, red when you are late paying back, else muted.
+const COUPLE_TONE = { owed: 'good', late: 'bad', muted: '' } as const;
+
 export function CoupleTile({ c, openGroup }: Readonly<{ c: Couple; openGroup: (id: string) => void }>) {
-  const tone = c.tone === 'owed' ? 'good' : c.tone === 'late' ? 'bad' : '';
+  const tone = COUPLE_TONE[c.tone];
   return (
     <BentoCard title={tr('You and {0}', c.partner)} span={3} half pad="tight" onOpen={() => openGroup(c.id)} openLabel={`Open your couple group with ${c.partner}`}>
-      <p className={`${hs.statNum} ${tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : 'text-muted'}`}>{c.amount > 0 ? fmtINR(c.amount) : tr('Settled')}</p>
+      <p className={`${hs.statNum} ${tone ? TONE_INK[tone] : 'text-muted'}`}>{c.amount > 0 ? fmtINR(c.amount) : tr('Settled')}</p>
       {c.amount > 0 && <p className={hs.toneLine(tone)}>{c.tone === 'owed' ? tr('owed to you') : tr('you owe')}</p>}
     </BentoCard>
   );
@@ -250,6 +260,14 @@ export function GroupsTile({ shared, open, goSettings, half }: Readonly<{ shared
   );
 }
 
+// The nearest goal's bar and last line: reached, past its date, or what to set aside each month.
+const GOAL_FILL = { reached: '!bg-good', passed: '!bg-bad', needs: '' } as const;
+function goalWords(line: GoalLine): string {
+  if (line.state === 'reached') return tr('Reached');
+  if (line.state === 'passed') return tr('The date has passed');
+  return tr('Needs {0} a month', fmtINR(line.monthly));
+}
+
 export function GoalsTile({ goal, open }: Readonly<{ goal: GoalTile | null; open: Open }>) {
   if (!goal) {
     return (
@@ -264,8 +282,8 @@ export function GoalsTile({ goal, open }: Readonly<{ goal: GoalTile | null; open
     <BentoCard title={tr('Goals')} span={3} half pad="tight" onOpen={() => open('plan', 'goals')} openLabel={tr('Open your goals and the plan')}>
       <p className={hs.note}>{goal.goal.n} · {month}</p>
       <p className="m-0 text-[18px] leading-6 font-bold">{fmtINR(goal.progress.saved)} <span className="text-[13px] font-medium text-muted">{tr('of {0}', fmtINR(goal.goal.a))}</span></p>
-      <span className={`${hs.bar} h-2 mt-0`} aria-hidden="true"><i className={state === 'reached' ? '!bg-good' : state === 'passed' ? '!bg-bad' : ''} style={{ width: `${Math.round(goal.progress.fraction * 100)}%` }} /></span>
-      <p className={hs.note}>{state === 'reached' ? tr('Reached') : state === 'passed' ? tr('The date has passed') : tr('Needs {0} a month', fmtINR(goal.line.monthly))}</p>
+      <span className={`${hs.bar} h-2 mt-0`} aria-hidden="true"><i className={GOAL_FILL[state]} style={{ width: `${Math.round(goal.progress.fraction * 100)}%` }} /></span>
+      <p className={hs.note}>{goalWords(goal.line)}</p>
     </BentoCard>
   );
 }

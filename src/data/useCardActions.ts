@@ -117,10 +117,11 @@ export function useCardActions(engRef: RefObject<Engine | null>, afterChange: ()
   return useMemo<CardActions>(() => ({
     add: async (i, withItem) => {
       const r = await run((cards, nowIso) => C.addCard(cards, i, isoDate(), nowIso, newId()));
-      if (!r.ok || i.kind !== 'c') return r;
-      await withBillCategory();
-      if (withItem && i.account === null) await giveItem(r.id, true);
-      await afterChange();
+      if (r.ok && i.kind === 'c') {
+        await withBillCategory();
+        if (withItem && i.account === null) await giveItem(r.id, true);
+        await afterChange();
+      }
       return r;
     },
     newItem: async (id) => { await giveItem(id, true); await afterChange(); },

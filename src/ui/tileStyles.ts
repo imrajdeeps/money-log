@@ -1,6 +1,6 @@
 // The classes inside the Overview's tiles (shared with the Recurring tile), as drawn on the design canvas. The tile frame is in
 // Bento.tsx, the shared pieces in styles.ts.
-import { cx } from './styles.ts';
+import { TONE_INK, TONE_TINT, cx } from './styles.ts';
 
 /** a line of small muted text in a tile */
 export const note = 'm-0 text-[13px] leading-[18px] text-muted';
@@ -17,9 +17,9 @@ export const statUnit = 'text-[14px] font-medium text-muted';
 /** a small tinted tag under a figure: 13px, 6px corners */
 export const tag = (tone: 'good' | 'bad' | 'warn' | 'muted') =>
   cx('self-start m-0 px-2 py-0.5 rounded-md text-[13px] leading-[17px] font-[650]',
-    tone === 'good' ? 'text-good bg-good-bg' : tone === 'bad' ? 'text-bad bg-bad-bg' : tone === 'warn' ? 'text-warn bg-warn-bg' : 'text-muted bg-press');
+    tone === 'muted' ? 'text-muted bg-press' : TONE_TINT[tone]);
 /** a 13px line in a colour, semibold */
-export const toneLine = (tone: 'good' | 'bad' | 'warn' | '') => cx('m-0 text-[13px] leading-[18px] font-semibold', tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : tone === 'warn' ? 'text-warn' : 'text-muted');
+export const toneLine = (tone: 'good' | 'bad' | 'warn' | '') => cx('m-0 text-[13px] leading-[18px] font-semibold', tone ? TONE_INK[tone] : 'text-muted');
 /** the 11px caps line at the foot of a tile ("AS OF 25 NOV") */
 export const micro = 'm-0 text-[11px] leading-[14px] font-semibold tracking-[0.06em] uppercase text-muted';
 
@@ -29,8 +29,9 @@ export const heroNum = 'block text-[42px] @min-[900px]:text-[52px] leading-[1.05
 export const heroSub = 'block text-[13px] leading-[18px] text-muted';
 export const heroPill = (tone: 'good' | 'bad') =>
   cx('px-2.5 py-[5px] rounded-full text-[13px] font-bold whitespace-nowrap', tone === 'good' ? 'bg-[rgba(201,233,106,0.16)] text-[#c9e96a]' : 'bg-[rgba(255,180,186,0.18)] text-[#ffc2c7]');
+const HERO_STATUS = { bad: 'text-[#ffc2c7]', warn: 'text-[#ffd27a]' } as const;
 export const heroStatus = (tone: '' | 'bad' | 'warn') =>
-  cx('m-0 text-[17px] leading-[23px] font-bold', tone === 'bad' ? 'text-[#ffc2c7]' : tone === 'warn' ? 'text-[#ffd27a]' : 'text-[#fff]');
+  cx('m-0 text-[17px] leading-[23px] font-bold', tone ? HERO_STATUS[tone] : 'text-[#fff]');
 export const heroSafe = 'm-0 text-[14px] leading-5 text-muted';
 export const paceAxis = 'flex justify-between text-[11px] text-muted';
 export const legend = 'list-none m-0 p-0 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12px] leading-4 text-muted [&>li]:flex [&>li]:items-center [&>li]:gap-1.5';

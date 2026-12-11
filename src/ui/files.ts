@@ -19,7 +19,7 @@ export async function copyText(text: string): Promise<boolean> {
   ta.select();
   ta.setSelectionRange(0, text.length);
   let ok = false;
-  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  try { ok = document.execCommand('copy'); } catch { ok = false; } // NOSONAR: the deprecated way, kept only for browsers without the Clipboard API
   ta.remove();
   return ok;
 }

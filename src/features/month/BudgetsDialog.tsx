@@ -1,7 +1,7 @@
 import { isBillCategory } from '../../core/cards.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { MAX_NAME } from '../../core/categories.ts';
 import { RenameCategory } from './RenameCategory.tsx';
@@ -38,12 +38,15 @@ export function BudgetsDialog({ onClose, focus, lastMonth, lastBy }: Readonly<{ 
 
   const shown = (n: string, budget: number) => text[n] ?? (budget > 0 ? budget.toLocaleString('en-IN') : '');
 
-  async function save(ev: FormEvent) {
+  async function save(ev: SubmitEvent) {
     ev.preventDefault();
     const changes: { name: string; amount: number }[] = [];
     for (const c of app.categories) {
       const t = shown(c.name, c.budget).replace(/[₹,\s]/g, '');
-      if (t === '') { if (c.budget !== 0) changes.push({ name: c.name, amount: 0 }); continue; }
+      if (t === '') {
+        if (c.budget !== 0) changes.push({ name: c.name, amount: 0 });
+        continue;
+      }
       const amt = parseAmount(t);
       if (amt === null) return setError(tr('The budget for {0} must be a positive number with at most 2 decimals (or empty for none).', c.name));
       if (amt !== c.budget) changes.push({ name: c.name, amount: amt });

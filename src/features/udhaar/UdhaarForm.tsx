@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { useProfile } from '../../data/useProfile.ts';
 import { isoDate } from '../../core/logic.ts';
@@ -26,6 +26,12 @@ function ShareTick({ name, on, onChange }: Readonly<{ name: string; on: boolean;
   );
 }
 
+// Why sharing failed, in words; being offline gets its own advice.
+function shareError(e: unknown): string {
+  if (e instanceof Error && e.message === 'No connection') return tr('You are offline. Sharing needs a connection; untick Share to keep the entry private.');
+  return e instanceof Error ? e.message : String(e);
+}
+
 // Sends an entry to someone in the Circle: checked here first with the same rules as a private one, then kept by the server.
 async function shareEntry(app: ReturnType<typeof useApp>, who: CircleMember, input: UdhaarInput, myName: string): Promise<string | null> {
   const c = checkUdhaar(input, isoDate());
@@ -34,7 +40,7 @@ async function shareEntry(app: ReturnType<typeof useApp>, who: CircleMember, inp
     await app.sharedUdhaar.share({ other: who.user_id, way: c.way, amount: c.amount, date: c.date, note: c.note, myName, theirName: c.name });
     return null;
   } catch (e) {
-    return e instanceof Error && e.message === 'No connection' ? tr('You are offline. Sharing needs a connection; untick Share to keep the entry private.') : (e instanceof Error ? e.message : String(e));
+    return shareError(e);
   }
 }
 
@@ -55,7 +61,7 @@ export function UdhaarForm({ item, circle, onDone, onShared }: Readonly<{ item?:
   const names = [...new Set(app.udhaar.map((u) => u.n))];
   const sharing = !item && picked !== null && share;
 
-  async function submit(ev: FormEvent) {
+  async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     setBusy(true);
     setError('');
@@ -65,7 +71,8 @@ export function UdhaarForm({ item, circle, onDone, onShared }: Readonly<{ item?:
     else problem = item ? await app.editUdhaar(item.id, input) : await app.addUdhaar(input);
     setBusy(false);
     if (problem) return setError(problem);
-    app.toast(sharing ? tr('Sent to {0}', name.trim()) : item ? tr('Saved') : tr('Added'));
+    const saved = item ? tr('Saved') : tr('Added');
+    app.toast(sharing ? tr('Sent to {0}', name.trim()) : saved);
     if (sharing) onShared();
     onDone();
   }

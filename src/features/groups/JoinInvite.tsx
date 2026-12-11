@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { MIN_PASSWORD } from '../../data/password.ts';
 import * as ui from '../../ui/styles.ts';
@@ -18,7 +18,7 @@ export function JoinInvite() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
 
-  async function submit(ev: FormEvent) {
+  async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     if (how === 'signup' && password !== again) { setMsg({ text: tr('The two passwords are not the same.'), bad: true }); return; }
     setBusy(true);

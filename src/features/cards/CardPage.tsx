@@ -62,7 +62,11 @@ function PaidByOther({ card, most, onDone }: Readonly<{ card: Card; most: number
   const [text, setText] = useState(String(most));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false); // a second tap must not lower what is owed twice
-  const save = async () => { if (busy) return; setBusy(true); try { await doSave(); } finally { setBusy(false); } };
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await doSave(); } finally { setBusy(false); }
+  };
   const doSave = async () => {
     const amount = parseAmount(text);
     if (amount === null) return setError(tr('Enter an amount above zero, with at most two decimals.'));
@@ -105,7 +109,11 @@ function OverBox({ card, over }: Readonly<{ card: Card; over: Over }>) {
   const [category, setCategory] = useState('');
   const [busy, setBusy] = useState(false); // a second tap must not log the purchases twice
   // the purchases never logged, as one expense on the card that day: then the payment only pays the bill
-  const give = async () => { if (busy) return; setBusy(true); try { await doGive(); } finally { setBusy(false); } };
+  const give = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await doGive(); } finally { setBusy(false); }
+  };
   const doGive = async () => {
     if (!category || isBillCategory(app.cards, category)) return;
     await app.addEntry({ amount: over.over, category, method: 'Card', note: tr('{0}: on the bill, not logged', card.n), date: over.date }, undefined, { card: card.id });

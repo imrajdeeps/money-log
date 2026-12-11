@@ -83,9 +83,10 @@ function CategoryList({ rows, over, onPick, first }: Readonly<{ rows: Summary['r
 
 // One group's part of the page: its name, what was spent of what was planned, and its categories.
 function GroupSection({ g, rows, total, over, onPick, first }: Readonly<{ g: Group; rows: Summary['rows']; total: Summary['groups'][Group]; over: boolean; onPick: (c: string) => void; first: boolean }>) {
+  const spentWords = g === 'Saving' ? tr('{0} put by', fmtINR(total.spent)) : tr('{0} spent', fmtINR(total.spent));
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex justify-between items-baseline"><h3 className="m-0 text-[16px] leading-[22px] font-[650] text-ink">{tr(g)}</h3><span className="text-[13px] text-muted">{total.budgeted ? tr('{0} of {1}', fmtINR(total.spent), fmtINR(total.planned)) : g === 'Saving' ? tr('{0} put by', fmtINR(total.spent)) : tr('{0} spent', fmtINR(total.spent))}</span></div>
+      <div className="flex justify-between items-baseline"><h3 className="m-0 text-[16px] leading-[22px] font-[650] text-ink">{tr(g)}</h3><span className="text-[13px] text-muted">{total.budgeted ? tr('{0} of {1}', fmtINR(total.spent), fmtINR(total.planned)) : spentWords}</span></div>
       <CategoryList rows={rows} over={over} onPick={onPick} first={first} />
     </section>
   );

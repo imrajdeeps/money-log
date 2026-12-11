@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ask } from '../../ui/confirm.tsx';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { circleName } from '../../core/circle.ts';
 import type { CircleMember } from '../../core/circle.ts';
@@ -18,7 +18,7 @@ function AddTopUp({ goal, onChanged }: Readonly<{ goal: SharedGoal; onChanged: (
   const act = useAction();
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(isoDate());
-  async function submit(ev: FormEvent) {
+  async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     const a = parseAmount(amount);
     if (a === null) return act.setError(tr('Enter an amount above zero, with at most two decimals.'));

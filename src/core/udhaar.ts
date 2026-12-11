@@ -5,6 +5,7 @@ import { MAX_UDHAAR } from './goals.ts';
 import type { Goals, UdhaarItem, UdhaarWay } from './goals.ts';
 import { catKey, isValidDate, laterThan, newId, normName, parseAmount, round2 } from './logic.ts';
 import { tr } from './i18n.ts';
+import { byCodeUnit } from './textOrder.ts';
 
 export interface UdhaarInput { name: string; amount: string; way: UdhaarWay; date: string; note: string }
 export type UdhaarChecked = { ok: true; name: string; amount: number; way: UdhaarWay; date: string; note: string } | { ok: false; error: string };
@@ -56,7 +57,7 @@ export function removeUdhaar(items: Goals, id: string, nowIso: string): Goals {
 
 /** The entries, open ones first (newest day first), then settled ones. */
 export const udhaarList = (items: Goals): UdhaarItem[] =>
-  live(items).sort((a, b) => a.s - b.s || (a.d < b.d ? 1 : a.d > b.d ? -1 : a.n.localeCompare(b.n)));
+  live(items).sort((a, b) => a.s - b.s || byCodeUnit(b.d, a.d) || a.n.localeCompare(b.n));
 
 export interface UdhaarPerson { key: string; name: string; net: number; open: number } // net > 0: they owe you; < 0: you owe them
 export interface UdhaarTotals { owedToMe: number; iOwe: number; people: UdhaarPerson[] }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { isWorkedOut, settingsOf } from '../../core/accounts.ts';
 import { BILL_CATEGORY, allCards, freeBillCats, lastStatement, mainCard, namesCard } from '../../core/cards.ts';
@@ -97,7 +97,7 @@ export function CardForm({ card, onDone, onCancel }: Readonly<{ card: Card | nul
   const { lineCats, cats } = billCatsOf(app.cards, card, item, d);
   const firstCredit = credit && mainCard(app.cards) === null;
 
-  async function save(ev: FormEvent) {
+  async function save(ev: SubmitEvent) {
     ev.preventDefault();
     if (busy) return;
     setBusy(true);

@@ -10,6 +10,12 @@ import { tr } from '../../core/i18n.ts';
 
 const pctText = (n: number): string => `${Number.isInteger(n) ? n : n.toFixed(2).replace(/0$/, '')}%`;
 
+// Under the percentages: what is wrong with them, or that they add up.
+function sumWords(total: number | null, addsUp: boolean): string {
+  if (total === null) return tr('Use numbers from 0 to 100 with at most 2 decimals.');
+  return addsUp ? tr('Adds up to 100%.') : tr('The percentages add up to {0}, not 100%.', pctText(total));
+}
+
 // Flatmates: how a new shared expense is split before anyone changes it. Everyone sees it; admins set it.
 export function UsualSplitCard({ group, people, isAdmin }: Readonly<{ group: Group; people: Member[]; isAdmin: boolean }>) {
   const app = useApp();
@@ -73,7 +79,7 @@ export function UsualSplitCard({ group, people, isAdmin }: Readonly<{ group: Gro
             ))}
           </ul>
           <p className={addsUp ? st.small : ui.msg('bad')} role="status">
-            {total === null ? tr('Use numbers from 0 to 100 with at most 2 decimals.') : addsUp ? tr('Adds up to 100%.') : tr('The percentages add up to {0}, not 100%.', pctText(total))}
+            {sumWords(total, addsUp)}
           </p>
           <div className="flex gap-2.5 [&>*]:flex-1">
             <button type="button" className={ui.btn()} disabled={act.busy || !addsUp} onClick={() => { void save(); }}>{tr('Save')}</button>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
+import type { ChangeEvent, SubmitEvent } from 'react';
 import { useApp } from '../../../data/context.tsx';
 import { saveProfile } from '../../../data/profile.ts';
 import { myUpi } from '../../../data/phonePrefs.ts';
@@ -65,7 +65,7 @@ export function ProfileCard() {
     setNote({ text: found.name ? tr('Read from your QR: {0} ({1}). Check it, then tap Save profile.', found.upi, found.name) : tr('Read from your QR: {0}. Check it, then tap Save profile.', found.upi), bad: false });
   }
 
-  function save(ev: FormEvent) {
+  function save(ev: SubmitEvent) {
     ev.preventDefault();
     const checked = checkProfileForm(number, upi);
     if (!checked.ok) return setNote({ text: checked.error, bad: true });

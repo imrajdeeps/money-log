@@ -17,7 +17,7 @@ export function CategoryActions({ category, line, onBudget, onAddExpense, onRena
       ref={ref}
       className="sheet"
       onClose={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      onClick={(e) => { if (e.target === ref.current) close(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) close(); }}
       aria-labelledby="category-actions-title"
     >
       <div className="flex justify-between items-center mt-2.5">

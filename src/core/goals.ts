@@ -8,6 +8,7 @@ import { FEATURES, isFeature } from './featureKinds.ts';
 import { MAX_AMOUNT, UUID_RE, asText, catKey, daysInMonth, isValidDate, laterThan, newId, normName, parseTs, round2, shiftMonth, uuidFromKey } from './logic.ts';
 import type { Entry } from './logic.ts';
 import { tr } from './i18n.ts';
+import { byCodeUnit } from './textOrder.ts';
 
 // What one account may keep of each kind: live items only. Removed ones are kept for REMOVED_KEEP_DAYS (so every phone sees the removal) and
 // then cleared; on top of the live ones up to REMOVED_ROOM times the cap of removed ones is allowed, far more than 180 days of use removes.
@@ -209,7 +210,7 @@ export function restoreNetUpdate(items: Goals, id: string, nowIso: string): Goal
 
 /** The updates still kept, newest day first (on one day, the one entered last first). */
 export const netUpdates = (items: Goals): NetUpdate[] =>
-  Object.values(items).filter((x): x is NetUpdate => x.k === 'n' && !x.x).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : parseTs(b.t) - parseTs(a.t)));
+  Object.values(items).filter((x): x is NetUpdate => x.k === 'n' && !x.x).sort((a, b) => byCodeUnit(b.d, a.d) || parseTs(b.t) - parseTs(a.t));
 
 export interface NetNow { value: number; date: string; previous: { value: number; date: string } | null; change: number | null }
 
@@ -222,10 +223,10 @@ export function netNow(items: Goals): NetNow | null {
 }
 
 export const activeGoals = (items: Goals): Goal[] =>
-  Object.values(items).filter((x): x is Goal => x.k === 'g' && !x.x).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.n.localeCompare(b.n)));
+  Object.values(items).filter((x): x is Goal => x.k === 'g' && !x.x).sort((a, b) => byCodeUnit(a.d, b.d) || a.n.localeCompare(b.n));
 
 export const topUpsOf = (items: Goals, goalId: string): TopUp[] =>
-  Object.values(items).filter((x): x is TopUp => x.k === 't' && x.g === goalId && !x.x).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
+  Object.values(items).filter((x): x is TopUp => x.k === 't' && x.g === goalId && !x.x).sort((a, b) => byCodeUnit(b.d, a.d));
 
 // ---------------------------------------------------------------- short and long term
 // The same day some months on (a 31st lands on the last day of a shorter month).
@@ -278,29 +279,28 @@ export function sameGoals(a: Goals, b: Goals): boolean {
 // Validate what comes from the server or a backup. Anything malformed is dropped, never repaired. Each kind of item has its own
 // check and its own cap (live items and removed items are counted apart); anything of an unknown kind is dropped.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Raw = any;
 const isDay = (d: unknown): d is string => typeof d === 'string' && isValidDate(d);
 const isTidy = (n: unknown): n is string => typeof n === 'string' && normName(n) === n;
 
-function cleanGoalItem(k: string, v: Raw): Goal | null {
+function cleanGoalItem(k: string, v: any): Goal | null {
   if (!isTidy(v.n) || !isTidy(v.c) || !isDay(v.b)) return null;
   if (checkGoalInput({ name: v.n, target: v.a, date: v.d, saved: v.s, category: v.c }) !== null) return null;
   return { id: k, k: 'g', n: v.n, a: v.a, d: v.d, s: v.s, c: v.c, b: v.b, x: v.x, t: v.t };
 }
 
-function cleanTopUpItem(k: string, v: Raw): TopUp | null {
+function cleanTopUpItem(k: string, v: any): TopUp | null {
   if (typeof v.g !== 'string' || !UUID_RE.test(v.g) || !amountOk(v.a, 'above') || !isDay(v.d)) return null;
   return { id: k, k: 't', g: v.g, a: v.a, d: v.d, x: v.x, t: v.t };
 }
 
-function cleanNetItem(k: string, v: Raw): NetUpdate | null {
+function cleanNetItem(k: string, v: any): NetUpdate | null {
   if (!netOk(v.a) || !isDay(v.d)) return null;
   const u: NetUpdate = { id: k, k: 'n', a: v.a, d: v.d, x: v.x, t: v.t };
   if (v.s === 'c' || v.s === 't' || v.s === 'w') u.s = v.s;
   return u;
 }
 
-function cleanDueItem(k: string, v: Raw): DueEntry | null {
+function cleanDueItem(k: string, v: any): DueEntry | null {
   if ((v.kind !== 'oneoff' && v.kind !== 'todo') || (v.f !== 0 && v.f !== 1)) return null;
   if (!isTidy(v.n) || v.n === '' || v.n.length > MAX_DUE_TITLE) return null;
   if (v.d !== '' && !isDay(v.d)) return null;
@@ -308,17 +308,17 @@ function cleanDueItem(k: string, v: Raw): DueEntry | null {
   return { id: k, k: 'd', kind: v.kind, n: v.n, d: v.d, a: v.a, f: v.f, x: v.x, t: v.t };
 }
 
-function cleanDismissItem(k: string, v: Raw): DismissEntry | null {
+function cleanDismissItem(k: string, v: any): DismissEntry | null {
   if (typeof v.key !== 'string' || v.key === '' || v.key.length > MAX_NOTICE_KEY || k !== noticeId(v.key)) return null;
   return { id: k, k: 'k', key: v.key, x: v.x, t: v.t };
 }
 
-function cleanIncomeCatItem(k: string, v: Raw): IncomeCat | null {
+function cleanIncomeCatItem(k: string, v: any): IncomeCat | null {
   if (!isTidy(v.n) || v.n === '' || v.n.length > 60 || k !== incomeCatId(v.n)) return null;
   return { id: k, k: 'i', n: v.n, x: v.x, t: v.t };
 }
 
-function cleanUdhaarItem(k: string, v: Raw): UdhaarItem | null {
+function cleanUdhaarItem(k: string, v: any): UdhaarItem | null {
   if (!isTidy(v.n) || v.n === '' || v.n.length > 40 || !amountOk(v.a, 'above') || (v.w !== 'gave' && v.w !== 'took') || !isDay(v.d)) return null;
   if (!isTidy(v.m) && v.m !== '') return null;
   if (typeof v.m !== 'string' || v.m.length > 100 || (v.s !== 0 && v.s !== 1)) return null;
@@ -330,9 +330,9 @@ const worthAmountOk = (n: unknown): n is number => typeof n === 'number' && Numb
 const worthRateOk = (r: unknown): r is number => typeof r === 'number' && Number.isFinite(r) && r >= 0 && r <= 60 && round2(r) === r;
 
 // The EMI and the yearly rate: valid on their own, and both zero unless the item is a loan (they belong to a loan only).
-const worthTermsOk = (v: Raw): boolean => worthAmountOk(v.e) && worthRateOk(v.r) && (!(v.e > 0 || v.r > 0) || (v.s === 'd' && v.c === 'loan'));
+const worthTermsOk = (v: any): boolean => worthAmountOk(v.e) && worthRateOk(v.r) && (!(v.e > 0 || v.r > 0) || (v.s === 'd' && v.c === 'loan'));
 
-function cleanWorthItem(k: string, v: Raw): WorthItem | null {
+function cleanWorthItem(k: string, v: any): WorthItem | null {
   if (!isTidy(v.n) || v.n === '' || v.n.length > 40 || (v.s !== 'a' && v.s !== 'd') || !isDay(v.d)) return null;
   const classes: readonly string[] = v.s === 'a' ? ASSET_CLASSES : DEBT_CLASSES;
   if (typeof v.c !== 'string' || !classes.includes(v.c) || !worthAmountOk(v.a)) return null;
@@ -351,19 +351,19 @@ function extraOf(w: unknown): { w?: WorthExtra } {
 }
 const sameExtra = (a: WorthExtra | undefined, b: WorthExtra | undefined): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-function cleanNoticeSettingsItem(k: string, v: Raw): NoticeSettings | null {
+function cleanNoticeSettingsItem(k: string, v: any): NoticeSettings | null {
   if (k !== NOTICE_SETTINGS_ID || !Array.isArray(v.off) || !v.off.every(isNoticeKind)) return null;
   return { id: k, k: 's', off: [...new Set<NoticeKind>(v.off)].sort((a, b) => a.localeCompare(b)), x: v.x, t: v.t };
 }
 
 const PART_NAME = /^[a-z][a-z0-9-]{0,23}$/;
-function cleanFeatureSettingsItem(k: string, v: Raw): FeatureSettings | null {
+function cleanFeatureSettingsItem(k: string, v: any): FeatureSettings | null {
   if (k !== FEATURES_ID || !Array.isArray(v.on) || v.on.length > 16 || !v.on.every((n: unknown) => typeof n === 'string' && PART_NAME.test(n))) return null;
   const on = new Set<string>(v.on);
   return { id: k, k: 'f', on: [...FEATURES.filter((f) => on.has(f)), ...[...on].filter((n) => !isFeature(n))], x: v.x, t: v.t };
 }
 
-const ITEM_KINDS: Record<string, { max: number; clean: (k: string, v: Raw) => GoalItem | null }> = {
+const ITEM_KINDS: Record<string, { max: number; clean: (k: string, v: any) => GoalItem | null }> = {
   f: { max: 1, clean: cleanFeatureSettingsItem },
   g: { max: MAX_GOALS, clean: cleanGoalItem },
   t: { max: MAX_TOPUPS, clean: cleanTopUpItem },
@@ -376,27 +376,27 @@ const ITEM_KINDS: Record<string, { max: number; clean: (k: string, v: Raw) => Go
   w: { max: MAX_WORTH, clean: cleanWorthItem },
 };
 
-const hasCommonFields = (k: string, v: Raw): boolean => UUID_RE.test(k) && v?.id === k && (v.x === 0 || v.x === 1) && Number.isFinite(parseTs(v.t));
+const hasCommonFields = (k: string, v: any): boolean => UUID_RE.test(k) && v?.id === k && (v.x === 0 || v.x === 1) && Number.isFinite(parseTs(v.t));
 
 // The items that pass the common check, live ones first and the newest first, so that when a kind has too many it is the oldest that go.
-const inCleaningOrder = (p: Record<string, Raw>): [string, Raw][] =>
+const inCleaningOrder = (p: Record<string, any>): [string, any][] =>
   Object.entries(p).filter(([k, v]) => hasCommonFields(k, v)).sort(([, a], [, b]) => a.x - b.x || parseTs(b.t) - parseTs(a.t));
 
 // How many of each kind have been kept, live and removed apart, and whether another fits (a kind's cap, or REMOVED_ROOM times it for removed ones).
-function roomKeeper(): { hasRoom: (v: Raw, max: number) => boolean; keep: (v: Raw) => void } {
+function roomKeeper(): { hasRoom: (v: any, max: number) => boolean; keep: (v: any) => void } {
   const kept = { live: {} as Record<string, number>, gone: {} as Record<string, number> };
-  const countsOf = (v: Raw): Record<string, number> => (v.x === 1 ? kept.gone : kept.live);
+  const countsOf = (v: any): Record<string, number> => (v.x === 1 ? kept.gone : kept.live);
   return {
     hasRoom: (v, max) => (countsOf(v)[v.k] ?? 0) < (v.x === 1 ? max * REMOVED_ROOM : max),
     keep: (v) => { const counts = countsOf(v); counts[v.k] = (counts[v.k] ?? 0) + 1; },
   };
 }
 
-export function cleanGoals(p: Raw): Goals {
+export function cleanGoals(p: any): Goals {
   const out: Goals = {};
   if (!p || typeof p !== 'object') return out;
   const room = roomKeeper();
-  for (const [k, v] of inCleaningOrder(p as Record<string, Raw>)) {
+  for (const [k, v] of inCleaningOrder(p as Record<string, any>)) {
     const kind = Object.hasOwn(ITEM_KINDS, v.k) ? ITEM_KINDS[v.k] : undefined;
     if (!kind || !room.hasRoom(v, kind.max)) continue;
     const item = kind.clean(k, v);
@@ -422,7 +422,7 @@ export function purgeRemoved(items: Goals, nowIso: string): Goals {
   for (const kind of new Set(left.map((x) => x.k))) {
     const max = ITEM_KINDS[kind]?.max;
     const mine = left.filter((x) => x.k === kind).sort((a, b) => parseTs(b.t) - parseTs(a.t)); // newest first
-    if (max !== undefined) for (const x of mine.slice(max * REMOVED_ROOM)) drop.add(x.id);
+    if (typeof max === 'number') for (const x of mine.slice(max * REMOVED_ROOM)) drop.add(x.id);
   }
   if (drop.size === 0) return items;
   const out: Goals = {};
@@ -500,7 +500,7 @@ export function goalPlan(goals: { goal: Goal; line: GoalLine }[], savingBudget: 
     else if (line.state === 'passed') passed++;
     else rows.push({ goal, monthly: line.monthly, months: line.months });
   }
-  rows.sort((a, b) => (a.goal.d < b.goal.d ? -1 : a.goal.d > b.goal.d ? 1 : a.goal.n.localeCompare(b.goal.n)));
+  rows.sort((a, b) => byCodeUnit(a.goal.d, b.goal.d) || a.goal.n.localeCompare(b.goal.n));
   const total = rows.reduce((n, r) => n + r.monthly, 0);
   const gap = savingBudget === null ? null : total - savingBudget;
   return { rows, total, budget: savingBudget, gap, covers: gap === null ? null : gap <= 0, reached, passed };

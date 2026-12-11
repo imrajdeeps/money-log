@@ -68,9 +68,16 @@ export function stamp(d = new Date()): string {
 /** 1,23,456 as "₹1.2L", 4,50,00,000 as "₹4.5Cr", 12,300 as "₹12k": for places too small for the whole number. */
 export function compactINR(n: number): string {
   const v = Math.abs(n);
+  return `${n < 0 ? '-' : ''}₹${compactBody(v)}`;
+}
+
+// The figure in compactINR without its sign: crores, lakhs, thousands, or the whole rupees under a thousand.
+function compactBody(v: number): string {
   const trim = (x: number) => String(Math.round(x * 10) / 10).replace(/\.0$/, '');
-  const body = v >= 1e7 ? `${trim(v / 1e7)}Cr` : v >= 1e5 ? `${trim(v / 1e5)}L` : v >= 1e3 ? `${trim(v / 1e3)}k` : String(Math.round(v));
-  return `${n < 0 ? '-' : ''}₹${body}`;
+  if (v >= 1e7) return `${trim(v / 1e7)}Cr`;
+  if (v >= 1e5) return `${trim(v / 1e5)}L`;
+  if (v >= 1e3) return `${trim(v / 1e3)}k`;
+  return String(Math.round(v));
 }
 
 /** "December", from a month key like 2026-12, in the chosen language. */
@@ -94,4 +101,8 @@ export function weekdayShort(i: number): string {
 }
 
 /** 1st, 2nd, 3rd, 4th ... 11th, 12th, 13th, 21st: the day of the month in English; in Hindi and Hinglish just the number ("5 को"). */
-export const ordinal = (n: number): string => getLang() !== 'en' ? String(n) : `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+export function ordinal(n: number): string {
+  if (getLang() !== 'en') return String(n);
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  return `${n}${teen ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { codeLooksValid, formatCode, normalizeCode } from '../../core/groups.ts';
 import { rememberedName, rememberName, useAction } from './useAction.ts';
@@ -16,7 +16,7 @@ export function JoinCard() {
   // A link opened while the app is already running: show the form with its code.
   useEffect(() => { if (invited) { setCode(formatCode(invited)); setOpen(true); } }, [invited]);
 
-  async function join(ev: FormEvent) {
+  async function join(ev: SubmitEvent) {
     ev.preventDefault();
     if (!codeLooksValid(code)) return setError(tr('The code has 12 letters and digits, like ABCD-EF01-2345.'));
     if (!name.trim()) return setError(tr('Enter the name the others will see you as.'));

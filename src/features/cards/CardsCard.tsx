@@ -20,16 +20,20 @@ function CardRow({ card, onOpen, first }: Readonly<{ card: Card; onOpen: () => v
   const l = app.cardView.ledgers.get(card.id);
   const bill = l?.bills[0];
   const bank = card.acc ? app.goals[card.acc] : undefined;
+  let billWords = '';
+  if (bill) billWords = bill.overdue ? tr('bill {0} overdue since {1}', fmtINR(bill.left), shortDate(bill.due)) : tr('bill {0} due {1}', fmtINR(bill.left), shortDate(bill.due));
+  let owedWords = '';
+  if (l) owedWords = l.owed < 0 ? `− ${fmtINR(-l.owed)}` : fmtINR(l.owed);
   const about = [
     mainCard(app.cards)?.id === card.id ? tr('Main card') : '', card.off ? tr('No longer used') : '',
-    bill ? (bill.overdue ? tr('bill {0} overdue since {1}', fmtINR(bill.left), shortDate(bill.due)) : tr('bill {0} due {1}', fmtINR(bill.left), shortDate(bill.due))) : '',
+    billWords,
     card.y === 'd' && bank?.k === 'w' ? tr('takes from {0}', bank.n) : '',
   ].filter(Boolean).join(' · ');
   return (
     <li className={first ? '' : 'border-t border-line'}>
       <button type="button" onClick={onOpen} className="w-full grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center min-h-[64px] py-2 px-0 border-0 bg-transparent text-ink text-left cursor-pointer [font-family:inherit]">
         <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold">{card.n}</span><span className={ui.cx('text-[13px] leading-[18px]', bill?.overdue ? 'text-bad' : 'text-muted')}>{about}</span></span>
-        <span className="flex items-center gap-1.5 text-[15px] font-bold tabular-nums">{l ? (l.owed < 0 ? `− ${fmtINR(-l.owed)}` : fmtINR(l.owed)) : ''}<span className="text-muted flex"><Icon name="chevron" size={18} /></span></span>
+        <span className="flex items-center gap-1.5 text-[15px] font-bold tabular-nums">{owedWords}<span className="text-muted flex"><Icon name="chevron" size={18} /></span></span>
       </button>
     </li>
   );

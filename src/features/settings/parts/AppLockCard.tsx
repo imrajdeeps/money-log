@@ -30,7 +30,8 @@ function LockPanel({ mode, timeoutSec, onDone, onCancel }: Readonly<{ mode: Excl
     if (needsNew && !validPin(pin)) return setErr(tr('A PIN is 4 digits.'));
     if (needsNew && pin !== pin2) return setErr(tr('The two PINs are not the same.'));
     if (mode === 'on') { await app.setPin(pin, timeoutSec); return onDone({ text: tr('PIN lock is on. It will ask for the PIN from now on.'), bad: false }); }
-    const change = mode === 'off' ? 'remove' as const : mode === 'change' ? { pin, timeoutSec } : { timeoutSec };
+    const keep = mode === 'change' ? { pin, timeoutSec } : { timeoutSec };
+    const change = mode === 'off' ? 'remove' as const : keep;
     const e = await app.updateLock(cur, change);
     if (e) return setErr(e);
     onDone({ text: mode === 'off' ? tr('PIN lock is off.') : tr('Saved.'), bad: false });
@@ -102,12 +103,13 @@ export function AppLockCard() {
   const [msg, setMsg] = useState<Msg>(null);
   useEffect(() => { if (on) setTimeoutSec(on.timeoutSec); }, [on]);
   const done = (m: Msg) => { setMode(null); setMsg(m); };
+  const flipTo = on ? 'off' : 'on'; // the switch turns the lock off or on; tapped again before saving, it calls that off
   return (
     <>
       <div className={ps.listCard + ' py-1'}>
         <label className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center min-h-[72px] cursor-pointer">
           <span className="flex flex-col"><span className="text-[16px] font-[650]">{tr('Ask for a PIN')}</span><span className="text-[13px] leading-[18px] text-muted">{tr('A 4-digit PIN when Hisaab opens.')}</span></span>
-          <input type="checkbox" role="switch" className={ui.switchBox} aria-label={tr('Ask for a PIN')} checked={on ? mode !== 'off' : mode === 'on'} onChange={() => { setMsg(null); setMode(on ? (mode === 'off' ? null : 'off') : (mode === 'on' ? null : 'on')); }} />
+          <input type="checkbox" role="switch" className={ui.switchBox} aria-label={tr('Ask for a PIN')} checked={on ? mode !== 'off' : mode === 'on'} onChange={() => { setMsg(null); setMode(mode === flipTo ? null : flipTo); }} />
         </label>
         {(mode === 'on' || mode === 'off') && <LockPanel key={mode} mode={mode} timeoutSec={timeoutSec} onDone={done} onCancel={() => setMode(null)} />}
         <label className="grid grid-cols-[minmax(0,1fr)_150px] gap-3 items-center min-h-[72px] border-t border-line">
