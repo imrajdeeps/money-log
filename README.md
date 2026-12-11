@@ -146,6 +146,25 @@ Only the current month is offered: a month the app was not opened in is not adde
 phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
 name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
 
+## Reminders on the Android phone, and three card fixes (version 2.5.6)
+**Reminders while Hisaab is closed (Android app only; Android A3, `docs/prd-android.md`).** Settings, Notifications, *On this phone*, *Turn on reminders* (Android 13 on asks permission). In the app this replaces the calendar-file card; the website keeps it.
+- **Four kinds, a switch each:**
+  - the **daily nudge** at your time (21:30 unless changed), only on a day nothing was logged;
+  - **card bills** and **due items**, 3 days before and on the day, at 10:00;
+  - **repeats to log**, on their day, at 10:00.
+- **Tapping** a reminder opens its page (Add expense, the card, Plan's due items, the repeats), behind the PIN.
+- **No amounts by default:** Android shows a reminder's words on the lock screen, so with *Show amounts in reminders* off they carry none.
+- **Set a week ahead** on the phone itself (no server), then one *Open Hisaab to keep reminders coming*. Worked out again whenever the app opens or the data changes, so a bill paid on another device stops being reminded once this phone syncs. They survive a restart.
+- **Not exact:** Android may deliver one up to about an hour late. Hisaab asks for no exact-alarm permission.
+- **Erase and signing out** turn reminders off.
+- **New package:** `@capacitor/local-notifications` (Capacitor's own).
+- **Checks:** `npm test`, an independent review (its findings fixed), and the Android emulator. Still to try on a real phone: a card bill reminder, and a tap with the PIN on.
+
+**Card fixes** (left from the second 2.4 review):
+- a debit card whose bank account was removed from net worth takes from the usual account;
+- the bill of a card with no line in net worth counts as spending (*Why it moved* no longer lists it with no name);
+- "debited … towards payment of … Credit Card" is read as a card bill, and cashback credited to a savings account is not taken for a card refund.
+
 ## Code health: SonarJS's findings fixed (version 2.5.5)
 No new features; the app should look and work as in 2.5.4. SonarJS's recommended rules (`eslint-plugin-sonarjs`, run once from a scratch folder, nothing added to the repo) found 230 findings in `src`; all are fixed but one kept on purpose (the old copy fallback in `src/ui/files.ts`, marked `NOSONAR`).
 - Nested ternaries became small helpers or lookups; React's deprecated `FormEvent` became `SubmitEvent`; regexes that could backtrack became small functions (`src/core/trimEnd.ts`, `looksLikeEmail`, the crash report's email hider) or patterns built from named word lists (the bank-message reader); `sort()` says its order (`src/core/textOrder.ts`); `!(x > 0)` guards are `!isPositive(x)` (`src/core/numberChecks.ts`).
