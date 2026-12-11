@@ -27,7 +27,8 @@ export function wordsTone(tone: MeterTone, saving: boolean): 'good' | 'bad' | 'w
 // The colour of the meter.
 export function meterTone(state: BudgetState, saving: boolean, spent: number, planned: number, emi = false): MeterTone {
   if (state === 'over' || state === 'short') return 'bad';
-  if (saving) return planned > 0 ? (spent >= planned ? 'good' : 'accent') : 'idle'; // savings fill in the accent colour, green once reached
+  if (saving && planned > 0) return spent >= planned ? 'good' : 'accent'; // savings fill in the accent colour, green once reached
+  if (saving) return 'idle';
   if (state === 'idle') return 'idle';
   if (planned > 0 && spent === planned) return emi ? 'accent' : 'warn'; // an EMI paid in full is as planned; any other budget is used up
   return nearBudget(spent, planned) ? 'warn' : 'accent';
