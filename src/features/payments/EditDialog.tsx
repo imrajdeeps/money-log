@@ -108,6 +108,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
     close();
   }
 
+  const deleteWords = shared ? tr('Delete shared expense') : tr('Delete payment');
   return (
     <dialog
       ref={ref}
@@ -157,7 +158,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
         <button type="submit" className={ui.btn('solid', 'none', 'min-h-[52px] text-[16px] font-bold')} disabled={readOnly}>{tr('Save changes')}</button>
         {!readOnly && !frozen && (
           <button type="button" className={ui.btn('dangerOutline', 'md')} onClick={remove}>
-            {confirmDelete ? tr('Tap again to delete') : shared ? tr('Delete shared expense') : tr('Delete payment')}
+            {confirmDelete ? tr('Tap again to delete') : deleteWords}
           </button>
         )}
       </form>

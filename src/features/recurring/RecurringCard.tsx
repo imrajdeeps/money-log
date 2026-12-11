@@ -17,7 +17,10 @@ export const describeRecurring = (it: RecurItem) => [fmtINR(it.a), tr('on the {0
 // pay: a way of paying, or card:<id>
 interface Draft { id: string | null; category: string; amount: string; day: string; pay: string; note: string }
 const EMPTY: Draft = { id: null, category: '', amount: '', day: '1', pay: '', note: '' };
-const methodOf = (pay: string): Method | null => (pay.startsWith('card:') ? 'Card' : pay === '' ? null : pay as Method);
+function methodOf(pay: string): Method | null {
+  if (pay.startsWith('card:')) return 'Card';
+  return pay === '' ? null : pay as Method;
+}
 const cardIn = (pay: string): string | null => (pay.startsWith('card:') ? pay.slice(5) : null);
 
 // Settings: the payments that repeat every month. Set one here; the Overview then offers it for one-tap logging.

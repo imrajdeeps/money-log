@@ -31,7 +31,11 @@ export function filterPayments(entries: Entry[], f: PaymentFilter, me: string | 
     .sort(comparePayments(order, me));
 }
 
-const inGroup = (e: Entry, g: string): boolean => (g === '' ? true : g === 'private' ? !e.group_id : e.group_id === g);
+// The group filter: '' is every payment, 'private' those in no group, else the payments of that group.
+function inGroup(e: Entry, g: string): boolean {
+  if (g === '') return true;
+  return g === 'private' ? !e.group_id : e.group_id === g;
+}
 
 /** The list cut into days for the design's day headings: each day with its rows and what went out that day. Only for an order by date. */
 export interface PaymentDay { date: string; rows: Entry[]; out: number }

@@ -148,16 +148,18 @@ function SignedInCard() {
   const app = useApp();
   const s = app.sync;
   const waiting = s.pending > 0;
+  const synced = s.lastSync ? tr('Synced {0}', clockLabel(s.lastSync)) : tr('Synced');
+  const changeS = s.pending === 1 ? '' : 's';
   return (
     <>
       <div className={ps.card}>
         <span className={ui.cx('self-start flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-semibold', waiting || s.error ? 'bg-warn-bg text-warn' : 'bg-good-bg text-good')}>
           <span className={ui.cx('w-[7px] h-[7px] rounded-full', waiting || s.error ? 'bg-warn' : 'bg-good')} aria-hidden="true" />
-          {waiting ? tr('{0} waiting', s.pending) : s.lastSync ? tr('Synced {0}', clockLabel(s.lastSync)) : tr('Synced')}
+          {waiting ? tr('{0} waiting', s.pending) : synced}
         </span>
         <p className="m-0 text-[15px]">{tr('Signed in as')}{' '}<strong>{s.email}</strong></p>
         <p className={ps.note}>
-          {waiting ? tr('{0} change{1} waiting to upload. ', s.pending, s.pending === 1 ? '' : 's') : tr('Everything is uploaded. ')}
+          {waiting ? tr('{0} change{1} waiting to upload. ', s.pending, changeS) : tr('Everything is uploaded. ')}
           {s.lastSync ? tr('Last sync {0}.', clockLabel(s.lastSync)) : ''}{' '}
           {s.mode === 'offline' ? tr('You are offline; it will catch up when the connection returns.') : tr('Your data goes only to your own account.')}
         </p>
