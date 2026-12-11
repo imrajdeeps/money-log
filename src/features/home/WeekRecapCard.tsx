@@ -6,13 +6,10 @@ import { shortDate } from '../../core/format.ts';
 import { budgetEntries, fmtINR, isoDate } from '../../core/logic.ts';
 import { isRecapDay, weekRecap } from '../../core/weekRecap.ts';
 import type { WeekRecap } from '../../core/weekRecap.ts';
-import { localPref } from '../../data/localPref.ts';
+import { recapSeen } from '../../data/phonePrefs.ts';
 import { BentoCard } from '../../ui/Bento.tsx';
 import * as hs from '../../ui/tileStyles.ts';
 import { tr } from '../../core/i18n.ts';
-
-// The week recapped last, so a dismissed recap does not come back (this phone only).
-const recapSeen = localPref<string>('money-log.recap-seen', (v) => (typeof v === 'string' ? v : ''), '');
 
 /** Monday and Tuesday: last week's recap, or null (another day, or dismissed). The Overview asks first, so it knows whether the tile shows. */
 export function useWeekRecap(): WeekRecap | null {

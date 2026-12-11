@@ -11,7 +11,7 @@ test('Erase forgets the account\'s device preferences and keeps how the app look
   try {
     const { clearAccountPrefs, shareSwitches, sharesFrom, myUpi, worthKept, soundsOn } = await import('../../src/data/phonePrefs.ts');
     const account = ['money-log.count-shares', 'money-log.shares-from', 'money-log.shares-kept', 'money-log.left-out-kept', 'money-log.worth-auto',
-      'money-log.networth-kept', 'money-log.upi', 'money-log.upi-of', 'money-log.group-seen-keys'];
+      'money-log.networth-kept', 'money-log.upi', 'money-log.upi-of', 'money-log.group-seen-keys', 'money-log.recap-seen', 'money-log.card.c', 'money-log.card.d'];
     for (const k of account) m.set(k, '"x"');
     m.set('money-log.sounds', 'false');
     m.set('money-log.theme', 'dark');

@@ -47,10 +47,17 @@ export const groupSeen = localPref<Record<string, string[]>>('money-log.group-se
 /** The net worth updates the person said are right ("It is right" on a Looks wrong? note), so the note does not come back. */
 export const worthKept = localPref<string[]>('money-log.networth-kept', (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(-200) : []), []);
 
-/** Erase on this device (and so Switch account): forget what belongs to the account (its groups, people, net worth and UPI ids).
+/** The week recapped last on Home, so a dismissed recap does not come back. */
+export const recapSeen = localPref<string>('money-log.recap-seen', (v) => (typeof v === 'string' ? v : ''), '');
+
+// The card used last for each kind (features/payments/payChoice.ts): the old account's card ids.
+const LAST_CARDS = ['money-log.card.c', 'money-log.card.d'];
+
+/** Erase on this device (and so Switch account): forget what belongs to the account (its groups, people, cards, net worth and UPI ids).
  *  How the app looks and sounds stays, as it belongs to the phone. */
 export function clearAccountPrefs(): void {
-  for (const p of [shareSwitches, sharesFrom, sharesKept, leftKept, worthAuto, worthKept, myUpi, theirUpi, groupSeen]) p.clear();
+  for (const p of [shareSwitches, sharesFrom, sharesKept, leftKept, worthAuto, worthKept, myUpi, theirUpi, groupSeen, recapSeen]) p.clear();
+  for (const k of LAST_CARDS) try { localStorage.removeItem(k); } catch { /* nothing was stored */ }
 }
 
 // Version 2.0: "Play soft sounds" (Settings, Appearance). On unless the person turned it off; kept on this phone only.
