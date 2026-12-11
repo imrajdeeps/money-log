@@ -23,7 +23,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- 2.5.3: Share, Hisaab from another app: a bank message's text, or a picture for a receipt -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+
         </activity>
+
+        <!-- 2.5.3: told which app was picked in the share sheet; only this app's own request reaches it -->
+        <receiver
+            android:name=".ShareChosen"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -36,5 +36,6 @@
 
 ## Checks
 - Pure functions in `core/categories.ts` (rename, merge) and a planner that lists what moves, with tests: rename, merge into own and into built-in, a merge across groups, letters-only change, a name that fails `checkName`, the item limit, group expenses and income untouched, `share_of` payments moved, deleted payments moved, card `cats` and the card's net worth line renamed and not doubled, goals and accounts renamed (progress and net worth the same before and after), budgets added and capped on merge, the old name removed with budget 0, a refused merge (bill or account on one side).
-- The app in a browser: rename and merge from both places; another device (a second browser profile on the mock server) sees the new name after sync and loses the old one.
+- The app in a browser: rename and merge from both places.
+- Two devices on the stand-in server (`tests/data/renameSync.test.ts`, with the writing code the app runs, `src/data/renameStore.ts`): the other phone gets the new name, budget, payment and repeat and loses the old name; a merge adds the budgets there too; an edit made offline before the rename loses to it, as said under Limits.
 - `npm run check`, `npm test`, complexity, Hindi and Hinglish for every new text, the guide (`public/sop.html`) gets one rule under Categories, with its picture retaken.

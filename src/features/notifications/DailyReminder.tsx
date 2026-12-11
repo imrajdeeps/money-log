@@ -4,7 +4,7 @@ import { publicAppUrl } from '../../data/native.ts';
 import { isoDate } from '../../core/logic.ts';
 import { loadReminderTime, saveReminderTime } from '../../data/reminderTime.ts';
 import { useApp } from '../../data/context.tsx';
-import { notInApp, saveFile } from '../../ui/files.ts';
+import { notSaved, saveFile } from '../../ui/files.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
@@ -17,7 +17,7 @@ export function DailyReminder() {
     const t = cleanReminderTime(time);
     const ics = buildReminderIcs(t, isoDate(), new Date().toISOString(), publicAppUrl());
     const r = await saveFile('money-log-reminder.ics', ics, 'text/calendar');
-    if (r === 'unavailable') { app.toast(notInApp()); return; }
+    if (r === 'failed') { app.toast(notSaved()); return; }
     saveReminderTime(t);
     if (r !== 'cancelled') app.toast(tr('Open the file to put the reminder in your calendar.'));
   }

@@ -13,6 +13,8 @@ import type { PayChoice, PaySave } from './payChoice.ts';
 import { BILL_CATEGORY } from '../../core/cards.ts';
 import type { LinkPatch } from '../../core/cardLinks.ts';
 import { PendingPhotos } from './PendingPhotos.tsx';
+import { shrinkImage } from './photo.ts';
+import { MAX_PHOTOS } from '../../core/receipts.ts';
 import { CoupleSplit } from './CoupleSplit.tsx';
 import { SplitEditor, freshSplit } from './SplitEditor.tsx';
 import type { SplitState } from './SplitEditor.tsx';
@@ -59,7 +61,7 @@ const saveLabel = (isIn: boolean, shared: boolean, busy = false): string => {
 
 // The payment form behind the "+ Add expense" button. It lives in a sheet that stays mounted, so a half-typed payment
 // survives closing it; the sheet focuses the amount (amountRef) the moment it opens.
-export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind, group: presetGroup, bill, sms, onSms, onSeeAll }: Readonly<{ amountRef: RefObject<HTMLInputElement | null>; onSaved: () => void; category?: string; kind?: EntryKind; group?: string; bill?: { card: string; amount: string }; sms?: string | null; onSms?: () => void; onSeeAll?: () => void }>) {
+export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind, group: presetGroup, bill, sms, onSms, picture, onPicture, onSeeAll }: Readonly<{ amountRef: RefObject<HTMLInputElement | null>; onSaved: () => void; category?: string; kind?: EntryKind; group?: string; bill?: { card: string; amount: string }; sms?: string | null; onSms?: () => void; picture?: Blob | null; onPicture?: () => void; onSeeAll?: () => void }>) {
   const app = useApp();
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
@@ -223,6 +225,21 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
     onSms?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sms, app.locked]);
+
+  // A picture shared into the Android app (2.5.3): a receipt photo for this payment, shrunk as any other. Photos need sign-in with sync.
+  const tookPicture = useRef<Blob | null>(null); // each picture once, even when React runs the effect twice
+  useEffect(() => {
+    if (!picture || app.locked || tookPicture.current === picture) return;
+    tookPicture.current = picture;
+    onPicture?.();
+    if (!app.syncEnabled || !app.me) { app.toast(tr('Receipt photos need sign-in with sync on. The picture was not kept.')); return; }
+    if (kind === 'in') pickKind('out'); // money received has no photos
+    shrinkImage(picture).then(
+      (small) => setPhotos((now) => [...now, small].slice(0, MAX_PHOTOS)),
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picture, app.locked]);
 
   async function pasteAndRead() {
     setPasteOpen(true);
