@@ -1,6 +1,5 @@
 import type { GoalPlan } from '../../core/goals.ts';
 import { fmtINR } from '../../core/logic.ts';
-import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
 const CARD = 'flex flex-col gap-2 bg-card border border-line rounded-card p-4';

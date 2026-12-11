@@ -47,8 +47,6 @@ export function AnalyticsScreen() {
   const saved = totals.reduce((a, t) => a + t.saved, 0);
   const anything = entries.some((e) => !e.deleted_at);
   const bestDay = weekdays.reduce((a, b) => (b.average > a.average ? b : a), weekdays[0]!);
-  const maxAvg = Math.max(1, ...weekdays.map((w) => w.average));
-  const maxTotal = Math.max(1, ...trends.map((t) => t.total));
   const vsUsual = pctChange(projected ?? spentNow, usual);
 
   const top = Math.max(1, ...totals.map((t) => t.spent), projected ?? 0, usual) * 1.08;

@@ -10,7 +10,6 @@ import { GoalRow } from './GoalRow.tsx';
 import { confirmRemoveGoal } from './confirmRemove.ts';
 import { PlanCard } from './PlanCard.tsx';
 import { SharedGoals } from './SharedGoals.tsx';
-import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
 // The goals page: short-term goals (due within 12 months) and long-term ones, each with its progress and what it needs.

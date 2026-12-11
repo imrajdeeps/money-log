@@ -4,7 +4,7 @@ import { DueForm } from './DueForm.tsx';
 import { NetWorthCard } from './NetWorthCard.tsx';
 import { useMemo, useState } from 'react';
 import { useApp } from '../../data/context.tsx';
-import { DEFAULT_ALERT, buildIcs, classifyDue, cleanAlert, dueRelative } from '../../core/blocks.ts';
+import { DEFAULT_ALERT, buildIcs, classifyDue, cleanAlert } from '../../core/blocks.ts';
 import type { AlertPrefs, DueItem, DueView, SentEvent } from '../../core/blocks.ts';
 import { afterExport, toCancel } from '../../core/calendar.ts';
 import { loadSent, saveSent } from '../../data/calendar.ts';
