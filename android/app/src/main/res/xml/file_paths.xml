@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- What the FileProvider may hand to another app (2.5.3): the calendar file being shared, and the receipt camera's photo (Capacitor
+     writes it to the app's own Pictures folder before the camera app fills it). Nothing else of the app's files. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <cache-path name="shared" path="shared/" />
+    <external-files-path name="camera" path="Pictures/" />
 </paths>

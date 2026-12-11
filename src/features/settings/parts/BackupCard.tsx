@@ -4,7 +4,7 @@ import type { ChangeEvent } from 'react';
 import { useApp } from '../../../data/context.tsx';
 import { saveLastBackup } from '../../../data/backupSeen.ts';
 import { makeBackup, parseBackup } from '../../../data/backup.ts';
-import { notInApp, readTextFile, saveFile } from '../../../ui/files.ts';
+import { notSaved, readTextFile, saveFile } from '../../../ui/files.ts';
 import { shortDate, stamp } from '../../../core/format.ts';
 import { isoDate } from '../../../core/logic.ts';
 import { useLastBackup } from '../../../data/useLastBackup.ts';
@@ -24,11 +24,11 @@ export function BackupCard() {
 
   async function download() {
     const body = JSON.stringify(makeBackup(app.allEntries, new Date().toISOString(), { categories: app.mine, recurring: app.recurring, goals: app.goals, cards: app.cards, cardLinks: app.cardLinks }), null, 2);
-    const r = await saveFile(`money-log-backup-${stamp()}.json`, body, 'application/json');
+    const r = await saveFile(`money-log-backup-${stamp()}.json`, body, 'application/json', { keep: true });
     if (r === 'cancelled') return;
-    if (r === 'unavailable') { app.toast(notInApp()); return; }
+    if (r === 'failed') { app.toast(notSaved()); return; }
     saveLastBackup(Date.now());
-    app.toast(r === 'shared' ? tr('Backup shared.') : tr('Backup downloaded.'));
+    app.toast({ shared: tr('Backup shared.'), saved: tr('Backup saved.'), downloaded: tr('Backup downloaded.') }[r]);
   }
 
   async function restore(ev: ChangeEvent<HTMLInputElement>) {

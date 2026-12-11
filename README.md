@@ -146,6 +146,14 @@ Only the current month is offered: a month the app was not opened in is not adde
 phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
 name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
 
+## Android app: saving files, Share into Hisaab, shortcuts (version 2.5.3)
+The first Android-only step (A1 in `docs/prd-android.md`), with Hisaab's own small plugin (`HisaabNativePlugin.java`, the page's side in `src/data/nativeBridge.ts`): no new package and no new permission. The website is unchanged.
+- **Saving files works in the app.** *Download backup* opens Android's *Save to* screen: pick the folder and tap *Save* (*Backup saved.*). The calendar files (Plan's and the daily reminder) open the share sheet (Calendar, Drive, WhatsApp); they count as sent only when an app is picked there. Closing either screen saves nothing and the backup reminder is not reset.
+- **Share into Hisaab:** in Messages or a bank app, *Share*, *Hisaab*: the message opens *Add expense*, read as if pasted (at most 2,000 characters). A picture shared from the gallery becomes a receipt photo on *Add expense* (at most 20 MB, shrunk as any receipt photo); receipt photos need sign-in with sync on, and without it the app says the picture was not kept.
+- **Long-press the icon:** *Add expense*, *Add income*, *This month*, in the app's language (they appear after the app has been opened once).
+- **Behind the PIN:** a share or a shortcut waits until App lock is unlocked. Reopening the app from Recents, or the screen turning, does not hand a share over again.
+- **Checks:** `npm run check`, `npm test`, and in the Android emulator: shared text and a picture shared from Photos, the three shortcuts, Save to (saved, and cancelled), the share sheet (an app picked, and closed), Restore's file chooser. Not checked: a receipt photo while signed in, a real phone.
+
 ## Rename a category you added (version 2.5.2)
 *Rename* sits in the menu beside a category on *Month* and under its name in *Categories and budgets*, for your own categories only (built-in ones keep their names). It asks first, showing how many payments and repeats will move. Your payments outside groups, repeats, budget, cards' bill categories, goals and net worth accounts all take the new name; group expenses keep the old one, since the group sees them. If you pick a name you already have, the two merge (the budgets add up) and the app says this cannot be undone. A merge that would turn spending into a card bill or a transfer into an account is refused. No SQL, no new package. Plan: `docs/prd-rename-category.md`.
 
@@ -174,8 +182,8 @@ The same app as an APK, from this repository (`android/`, Capacitor 8.6.3). Plan
   ```
   Then run *Android APK* once by hand and check that its summary says *Signed with the release key*.
 - **Inside the app** it runs offline from its own files, with no service worker, and syncs with the same Supabase project (`data/native.ts`). Links that leave the phone (group and Circle invitations, the password reset email, the reminder) point at the website (`VITE_SITE_URL`, default the owner's site), never at the app's own address. Android's Back closes an open dialog, then goes back a page, then leaves the app. Nothing of the app goes to Google's cloud backup or to a new phone through Android (`allowBackup="false"` and `data_extraction_rules.xml`): the payments and the sign-in stay on the phone, as in the browser.
-- **Not in the app yet:** saving a file (backup, calendar file, reminder) says so and saves nothing, so the backup reminder is not reset (`saveFile` answers `unavailable`); fingerprint or face is not offered (no passkeys in Android's in-app browser), the PIN works; email links open the website. Each is a later step in the plan.
-- **Checks:** `npm run check`, `npm test`, the APK in the Android emulator (opens, works offline, *Download backup* gives the message, Back closes a dialog, App lock offers the PIN only and asks for it after time away).
+- **Not in the app yet:** fingerprint or face is not offered (no passkeys in Android's in-app browser), the PIN works; email links open the website. Each is a later step in the plan. Saving files came in 2.5.3 (above).
+- **Checks:** `npm run check`, `npm test`, the APK in the Android emulator (opens, works offline, Back closes a dialog, App lock offers the PIN only and asks for it after time away).
 
 ## Udhaar on the Overview and in the Circle, Plan in tabs, fingerprint or face (version 2.5.0)
 No SQL, no new package. From the owner's screenshots of 10 Dec.

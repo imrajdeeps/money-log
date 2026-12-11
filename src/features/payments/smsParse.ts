@@ -185,6 +185,11 @@ export function smsFromHash(hash: string): string | null {
   if (!m) return null;
   let text: string;
   try { text = decodeURIComponent(m[1]!.replace(/\+/g, ' ')); } catch { return null; }
-  text = text.trim().slice(0, 2000);
-  return text === '' ? null : text;
+  return cleanShared(text);
+}
+
+/** A message handed over from outside (the address, or Share in the Android app): trimmed, at most 2,000 characters, null when empty. */
+export function cleanShared(text: string): string | null {
+  const t = text.trim().slice(0, 2000);
+  return t === '' ? null : t;
 }
