@@ -10,6 +10,8 @@ password sign-in, account creation and session controls (email and password only
 dashboard of tiles, each opening its details on a page of its own, with a **+ Add expense** button always one tap away.
 It works on iPhone and Android, and offline.
 
+The whole product, its rules and what comes next are in one place: `docs/prd-hisaab.md`.
+
 The repository holds code only. Your plan numbers, balances and payments never go in it; they live on your phone and
 in your own Supabase database.
 
