@@ -534,7 +534,8 @@ export function lastCheckIn(items: Goals, worked: Readonly<Record<string, Worked
 // ---------------------------------------------------------------- why it moved
 export interface MovedLine { name: string; amount: number }
 export interface WhyMoved {
-  from: string; start: number | null; end: number; change: number | null;
+  /** The day the figure at the start was recorded: payments, markets and interest count from the day after it (`since`). */
+  from: string; since: string; start: number | null; end: number; change: number | null;
   saved: number; markets: number; interest: number; fixes: number; other: number; came: number; kept: number | null; moved: MovedLine[];
 }
 
@@ -544,9 +545,10 @@ export function dayBeforeMonth(todayIso: string): string {
   return `${prev}-${String(daysInMonth(prev)).padStart(2, '0')}`;
 }
 
-/** The figure at the start of a period: the last snapshot on or before its first day (null when the history starts later). */
-function figureAt(items: Goals, day: string): number | null {
-  return netUpdates(items).find((u) => u.d <= day)?.a ?? null;
+/** The figure at the start of a period: the last snapshot on or before its first day, and its day (null when the history starts later). */
+function figureAt(items: Goals, day: string): { d: string; a: number } | null {
+  const u = netUpdates(items).find((x) => x.d <= day);
+  return u ? { d: u.d, a: u.a } : null;
 }
 
 // What a payment cost the person: all of a private one, their share of a shared one (paid by them or by someone else).
@@ -611,19 +613,22 @@ export const marketUnchecked = (items: Goals, from: string): boolean =>
   all(items).some((it) => settingsOf(it)?.mk === true && (it.p === null || it.d <= from));
 
 /**
- * Why net worth moved since `from`: what was saved (money received less what you spent), markets (how far market values moved at the
+ * Why net worth moved since `asked` (or since the last figure recorded before it, when none was recorded that day: the payments of the
+ * days between belong to the change too, so everything counts from that figure's day and `since` names the first day counted): what was saved (money received less what you spent), markets (how far market values moved at the
  * check-ins), interest (estimated on deposits), the rest (items kept by hand, payments not logged), and the money moved between your own
  * accounts, which changed nothing.
  */
-export function whyItMoved(items: Goals, entries: readonly Entry[], me: string | null, end: number, from: string, todayIso: string, cards?: CardsIn): WhyMoved {
+export function whyItMoved(items: Goals, entries: readonly Entry[], me: string | null, end: number, asked: string, todayIso: string, cards?: CardsIn): WhyMoved {
+  const base = figureAt(items, asked);
+  const from = base ? base.d : asked;
   const { came, spent, moved } = periodFlows(routes(items, cards), entries, me, from, todayIso);
   const { markets, interest } = growth(items, from, todayIso);
   const names = new Map(all(items).map((i) => [i.id, i.n]));
   const saved = round2(came - spent);
-  const start = figureAt(items, from);
+  const start = base ? base.a : null;
   const change = start === null ? null : round2(end - start);
   const fixes = fixesIn(items, from, todayIso);
   const other = change === null ? 0 : round2(change - saved - markets - interest - fixes);
   const lines = [...moved.entries()].map(([id, amount]) => ({ name: names.get(id) ?? '', amount })).sort((a, b) => b.amount - a.amount);
-  return { from, start, end, change, saved, markets, interest, fixes, other, came, kept: came > 0 ? saved / came : null, moved: lines };
+  return { from, since: dayAfter(from), start, end, change, saved, markets, interest, fixes, other, came, kept: came > 0 ? saved / came : null, moved: lines };
 }
