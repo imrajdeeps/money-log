@@ -146,6 +146,12 @@ Only the current month is offered: a month the app was not opened in is not adde
 phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
 name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
 
+## Code health: SonarJS's findings fixed (version 2.5.5)
+No new features; the app should look and work as in 2.5.4. SonarJS's recommended rules (`eslint-plugin-sonarjs`, run once from a scratch folder, nothing added to the repo) found 230 findings in `src`; all are fixed but one kept on purpose (the old copy fallback in `src/ui/files.ts`, marked `NOSONAR`).
+- Nested ternaries became small helpers or lookups; React's deprecated `FormEvent` became `SubmitEvent`; regexes that could backtrack became small functions (`src/core/trimEnd.ts`, `looksLikeEmail`, the crash report's email hider) or patterns built from named word lists (the bank-message reader); `sort()` says its order (`src/core/textOrder.ts`); `!(x > 0)` guards are `!isPositive(x)` (`src/core/numberChecks.ts`).
+- **One change you might notice:** a bank message such as "Avl Bal is: Rs 500" is now read as a balance, not as the amount paid.
+- **Checks:** `npm run check`, `npm test` (755 pass), `tests/core/regexFree.test.ts` against the code each helper replaced, an independent review, and the guide's 232 screenshots taken on 2.5.4 and on this version: the only differences are the ones that also differ between two runs of 2.5.4 (a random invite code, the sign-in time, the order of two payments made at the same moment).
+
 ## Fixes: Erase forgets the account's settings, net worth counts from the right day (version 2.5.4)
 - **Erase on this device** (and so *Switch account*, and the lock screen's erase) now also forgets what this phone kept for the account: which groups count your share, shares kept or left out, the net worth lines and notes, both UPI lists, what you last saw in each group, the dismissed week recap and the card used last. Theme, language and sounds stay. Counting a friend's share starts again from the day of the erase.
 - **Net worth, "Up since":** the month's change is counted from the day its starting figure was recorded, so with Plan last opened on 28 November the card says *Up since 29 Nov* and the payments of 29 and 30 November count as saved or spent, not under *Everything else*. The Why page and Plan's link (*See why it moved*) name the same day.
