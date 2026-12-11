@@ -1,14 +1,22 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { fmtINR, isoDate } from '../../core/logic.ts';
 import { netNow, parseNetAmount } from '../../core/goals.ts';
+import type { NetNow } from '../../core/goals.ts';
 import { shortDate } from '../../core/format.ts';
 import { PageDialog } from '../../ui/PageDialog.tsx';
 import { isEstimated, valueNow, worthItems } from '../../core/worth.ts';
 import type { AutoLine, WorthItem } from '../../core/worth.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
+
+// After the new net worth: how far it moved since the last update, if there was one.
+function sinceWords(net: number, before: NetNow | null): string {
+  if (!before) return '.';
+  if (net >= before.value) return `, ${tr('up {0} since {1}', fmtINR(Math.round((net - before.value) * 100) / 100), shortDate(before.date))}.`;
+  return `, ${tr('down {0} since {1}', fmtINR(Math.round((before.value - net) * 100) / 100), shortDate(before.date))}.`;
+}
 
 // The monthly check-in: every item with its last value in one list; change what moved and save. One save is one point in the history.
 export function WorthCheckIn({ auto, onDone }: Readonly<{ auto: readonly AutoLine[]; onDone: () => void }>) {
@@ -19,7 +27,7 @@ export function WorthCheckIn({ auto, onDone }: Readonly<{ auto: readonly AutoLin
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function submit(ev: FormEvent) {
+  async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     const values: Record<string, number> = {};
     for (const [id, text] of Object.entries(typed)) {
@@ -77,7 +85,7 @@ export function WorthCheckIn({ auto, onDone }: Readonly<{ auto: readonly AutoLin
         {group(tr('What you owe'), debts)}
         <p className="m-0 px-3.5 py-3 rounded-xl bg-press text-[14px] leading-5">
           {tr('New net worth:')} <strong>{fmtINR(Math.round(net * 100) / 100)}</strong>
-          {before ? (net >= before.value ? `, ${tr('up {0} since {1}', fmtINR(Math.round((net - before.value) * 100) / 100), shortDate(before.date))}.` : `, ${tr('down {0} since {1}', fmtINR(Math.round((before.value - net) * 100) / 100), shortDate(before.date))}.`) : '.'}
+          {sinceWords(net, before)}
         </p>
         {error && <p className={ui.msg('bad')} role="alert">{error}</p>}
         <button type="submit" className={ui.btn('solid', 'none', 'min-h-14 text-[17px] font-bold')} disabled={busy}>{tr('Save check-in')}</button>

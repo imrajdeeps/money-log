@@ -13,7 +13,42 @@ const STACK_MAX = 1500;
 const UUID_G = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 /** Text with what follows ? or # in any web address cut off, so a copied report cannot carry a pasted message or a token, and email addresses hidden. */
-const scrub = (text: string): string => text.replace(/(https?:\/\/[^\s)#?]+)[#?][^\s)]*/g, '$1').replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '(email)');
+const scrub = (text: string): string => hideEmails(text.replace(/(https?:\/\/[^\s)#?]+)[#?][^\s)]*/g, '$1'));
+
+const LOCAL = /[\w.+-]/;
+const LABEL = /[\w-]/;
+
+// Where an email address that starts before `at` ends: a name ([\w-]+) then at least one ".name"; -1 when there is none.
+function addressEnd(text: string, at: number): number {
+  let i = at + 1;
+  while (i < text.length && LABEL.test(text[i]!)) i++;
+  if (i === at + 1) return -1;
+  let end = -1;
+  while (text[i] === '.' && LABEL.test(text[i + 1] ?? '')) {
+    i++;
+    while (i < text.length && LABEL.test(text[i]!)) i++;
+    end = i;
+  }
+  return end;
+}
+
+/** Every email address as "(email)": what /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g hid, walked from each @ instead of a regex that backtracks. */
+function hideEmails(text: string): string {
+  let out = '';
+  let done = 0;
+  let at = text.indexOf('@');
+  while (at !== -1) {
+    let start = at;
+    while (start > done && LOCAL.test(text[start - 1]!)) start--;
+    const end = start < at ? addressEnd(text, at) : -1;
+    if (end !== -1) {
+      out += text.slice(done, start) + '(email)';
+      done = end;
+    }
+    at = text.indexOf('@', Math.max(at + 1, done));
+  }
+  return out + text.slice(done);
+}
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 /** What can be read from whatever was thrown: an Error, text, or anything else. */
@@ -64,6 +99,6 @@ export function buildReport(list: readonly Crash[], ctx: ReportContext): string 
     `Browser: ${clip(ctx.userAgent, 200)}`,
     `Language: ${ctx.lang}; ${ctx.online ? 'online' : 'offline'}; ${ctx.standalone ? 'installed app' : 'in the browser'}`,
   ].join('\n');
-  const body = list.map((c, i) => [`#${i + 1} (${c.where}, ${c.at})`, `${c.name ? `${c.name}: ` : ''}${c.message}`, c.stack].filter(Boolean).join('\n'));
+  const body = list.map((c, i) => [`#${i + 1} (${c.where}, ${c.at})`, (c.name ? c.name + ': ' : '') + c.message, c.stack].filter(Boolean).join('\n'));
   return [head, ...body].join('\n\n');
 }

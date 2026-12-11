@@ -5,6 +5,7 @@ import { shortDate } from './format.ts';
 import { catKey, normName } from './logic.ts';
 import type { Entry } from './logic.ts';
 import { tr } from './i18n.ts';
+import { isPositive } from './numberChecks.ts';
 
 export interface GroupSummary {
   count: number; // payments counted
@@ -84,11 +85,15 @@ export function tripDatesLabel(starts: string | null, ends: string | null): stri
 // the missing points go to the biggest remainders. (Plain rounding would show 63% and 38%.)
 export function wholePercents(fractions: number[]): number[] {
   const sum = fractions.reduce((a, f) => a + f, 0);
-  if (!(sum > 0)) return fractions.map(() => 0);
+  if (!isPositive(sum)) return fractions.map(() => 0);
   const exact = fractions.map((f) => (f / sum) * 100);
   const base = exact.map(Math.floor);
   let left = 100 - base.reduce((a, b) => a + b, 0);
   const order = exact.map((x, i) => ({ i, r: x - Math.floor(x) })).sort((a, b) => b.r - a.r || a.i - b.i);
-  for (const { i } of order) { if (left <= 0) break; base[i]!++; left--; }
+  for (const { i } of order) {
+    if (left <= 0) break;
+    base[i]!++;
+    left--;
+  }
   return base;
 }

@@ -4,11 +4,14 @@ import { pill } from './styles.ts';
 import type { PillTone } from './styles.ts';
 import { tr } from '../core/i18n.ts';
 
+// Nothing waiting: when the last sync was, if there has been one.
+const syncedLabel = (at: number | null): string => (at ? tr('Synced {0}', clockLabel(at)) : tr('Synced'));
+
 export function SyncPill({ onOpenSettings }: Readonly<{ onOpenSettings: () => void }>) {
   const app = useApp();
   const s = app.sync;
   let label = '';
-  let cls: PillTone = 'idle';
+  let cls: PillTone;
   let action = app.syncNow;
   switch (s.mode) {
     case 'local': label = tr('This device only'); cls = 'muted'; action = onOpenSettings; break;
@@ -17,7 +20,7 @@ export function SyncPill({ onOpenSettings }: Readonly<{ onOpenSettings: () => vo
     case 'offline': label = s.pending ? tr('Offline · {0} waiting', s.pending) : tr('Offline'); cls = 'warn'; break;
     case 'error': label = tr('Sync error · tap to retry'); cls = 'bad'; break;
     default:
-      label = s.pending ? tr('{0} waiting', s.pending) : s.lastSync ? tr('Synced {0}', clockLabel(s.lastSync)) : tr('Synced');
+      label = s.pending ? tr('{0} waiting', s.pending) : syncedLabel(s.lastSync);
       cls = s.pending ? 'warn' : 'good';
   }
   return (

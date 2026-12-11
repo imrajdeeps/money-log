@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { groupBalances, simplifyDebts } from '../../src/core/groups.ts';
 import type { Settlement } from '../../src/core/groups.ts';
-import { myWhy, pairwiseDebts, partsSummary, settleList } from '../../src/core/repayments.ts';
+import { myWhy, pairwiseDebts, partsSummary } from '../../src/core/repayments.ts';
 import type { Entry } from '../../src/core/logic.ts';
 import { pairLine, whyLines } from '../../src/features/groups/repaymentText.ts';
 
@@ -40,8 +40,8 @@ test('both lists move the same money: everyone ends up even either way', () => {
     return m;
   };
   assert.deepEqual(net(pairwiseDebts(G, entries, [])), net(simple));
-  assert.equal(settleList(true, G, entries, [], bal).length, 2);
-  assert.equal(settleList(false, G, entries, [], bal).length, 3);
+  assert.equal(simple.length, 2);
+  assert.equal(pairwiseDebts(G, entries, []).length, 3);
 });
 
 test('a payment back takes that much off, and a pair that is even drops out', () => {

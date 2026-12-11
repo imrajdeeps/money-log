@@ -81,7 +81,11 @@ export function TourHost({ version, ready, hasData, features, go, onStart }: Rea
       const r = el.getBoundingClientRect();
       setRect({ top: r.top - PAD, left: r.left - PAD, width: r.width + 2 * PAD, height: r.height + 2 * PAD });
     };
-    const tick = () => { if (!alive) return; measure(); if (++frames < 45) raf = requestAnimationFrame(tick); };
+    const tick = () => {
+      if (!alive) return;
+      measure();
+      if (++frames < 45) raf = requestAnimationFrame(tick);
+    };
     tick();
     const again = () => measure();
     window.addEventListener('resize', again);

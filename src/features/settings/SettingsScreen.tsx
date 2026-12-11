@@ -22,10 +22,14 @@ import { FeaturesCard } from './parts/FeaturesCard.tsx';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
+// The parts the tour points at.
+const TOUR_MARK: Partial<Record<SettingsSection, string>> = { profile: 'settings-profile', appearance: 'settings-language' };
+
 // One part in the list: its name, the line under it, and an arrow. On a wide screen the open part is marked.
 function PartLink({ id, title, blurb, current, onOpen }: Readonly<{ id: SettingsSection; title: string; blurb: string; current: boolean; onOpen: () => void }>) {
-  const tour = id === 'profile' ? 'settings-profile' : id === 'appearance' ? 'settings-language' : undefined;
-  const ink = id === 'erase' ? 'text-bad' : current ? 'lg:text-brand text-ink' : 'text-ink';
+  const tour = TOUR_MARK[id];
+  const currentInk = current ? 'lg:text-brand text-ink' : 'text-ink';
+  const ink = id === 'erase' ? 'text-bad' : currentInk;
   return (
     <li>
       <button type="button" data-tour={tour} aria-current={current ? 'page' : undefined} onClick={onOpen}

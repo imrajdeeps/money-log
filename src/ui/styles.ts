@@ -164,7 +164,8 @@ export type PillTone = keyof typeof PILL_TONE;
 const GROW = 'origin-left [animation:grow_700ms_cubic-bezier(0.2,0.8,0.2,1)_backwards]'; // the fill grows from the left when it appears
 /** a plain bar: put an <i style={{ width }}> with barFill() inside */
 export const bar = 'h-2 rounded-full bg-line overflow-hidden mt-2 mb-1';
-export const barFill = (tone?: 'good' | 'bad') => cx('block h-full rounded-full', tone === 'good' ? 'bg-good' : tone === 'bad' ? 'bg-bad' : 'bg-muted', GROW);
+const BAR_FILL = { good: 'bg-good', bad: 'bg-bad' } as const;
+export const barFill = (tone?: 'good' | 'bad') => cx('block h-full rounded-full', tone ? BAR_FILL[tone] : 'bg-muted', GROW);
 const METER_TONE = {
   accent: '[--meter:var(--accent)]',
   warn: '[--meter:var(--meter-warn)]',
@@ -177,11 +178,19 @@ export type MeterTone = keyof typeof METER_TONE;
 export const meter = (tone: MeterTone, margin = 'mt-2 mb-1.5') =>
   cx('h-1.5 rounded-full overflow-hidden bg-track', margin, METER_TONE[tone],
     '[&>i]:block [&>i]:h-full [&>i]:rounded-full [&>i]:bg-[var(--meter)]', `[&>i]:${GROW.split(' ').join(' [&>i]:')}`);
+/** words in a tone's colour, on a light tint of it (a tag) or on the card (a line); with no tone they are muted */
+export const TONE_TINT = { good: 'text-good bg-good-bg', bad: 'text-bad bg-bad-bg', warn: 'text-warn bg-warn-bg' } as const;
+export const TONE_INK = { good: 'text-good', bad: 'text-bad', warn: 'text-warn' } as const;
+/** a figure's colour by its sign: green above zero, red below, muted at zero */
+export function signInk(n: number): string {
+  if (n > 0) return 'text-good';
+  return n < 0 ? 'text-bad' : 'text-muted';
+}
 /** the words beside a meter ("2,000 left") */
 /** the words beside a budget meter, as a small tinted tag, so "nearly used" and "over" read even without the bar's colour */
 export const meterWords = (tone?: 'good' | 'bad' | 'warn' | '') =>
-  cx('inline-block self-start px-2 py-0.5 rounded-md text-[13px] leading-[17px] font-[650]', tone === 'good' ? 'text-good bg-good-bg' : tone === 'bad' ? 'text-bad bg-bad-bg' : tone === 'warn' ? 'text-warn bg-warn-bg' : 'text-muted bg-press');
-export const leftText = (tone?: 'good' | 'bad' | 'warn' | '') => cx('text-[13px] font-semibold', tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : tone === 'warn' ? 'text-warn' : 'text-muted');
+  cx('inline-block self-start px-2 py-0.5 rounded-md text-[13px] leading-[17px] font-[650]', tone ? TONE_TINT[tone] : 'text-muted bg-press');
+export const leftText = (tone?: 'good' | 'bad' | 'warn' | '') => cx('text-[13px] font-semibold', tone ? TONE_INK[tone] : 'text-muted');
 
 // ---- the page heading and the bits of a row ---------------------------------------------------------------------------
 export const pageHead = 'flex items-center justify-between gap-3 mt-0.5 mb-3.5 mx-0 [&_h2]:text-[24px] [&_h2]:m-0 [&_h2]:tracking-[-0.01em] [&_p]:m-0';

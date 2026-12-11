@@ -16,7 +16,10 @@ function useCountdown(wait: number, setWait: (next: (w: number) => number) => vo
 }
 
 // How long to wait before the next try, in words; nothing when there is no wait.
-const waitText = (wait: number): string => (wait > 0 ? ' ' + tr('Try again in {0} second{1}.', wait, wait === 1 ? '' : 's') : '');
+function waitText(wait: number): string {
+  if (wait > 0) return ' ' + tr('Try again in {0} second{1}.', wait, wait === 1 ? '' : 's');
+  return '';
+}
 
 // The way out for someone who forgot the PIN: erase this phone's copy and sign in again (what is in the cloud stays).
 function ForgotPin() {
@@ -58,6 +61,12 @@ function BiometricButton() {
 
 // Covers the whole app until the right PIN is typed. It is a privacy screen, not encryption (see data/lock.ts).
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
+
+// A PIN dot: red after a wrong PIN, filled for each digit typed, else an empty ring.
+function dotTone(wrong: boolean, filled: boolean): string {
+  if (wrong) return 'border-bad bg-bad';
+  return filled ? 'border-ink bg-ink' : 'border-field-line bg-transparent';
+}
 
 // The lock screen, as on the design: the mark, four dots that fill as digits are typed (red after a wrong PIN), a round keypad
 // (the phone's own keyboard works too), and Forgot your PIN? at the foot. After several wrong tries it makes you wait.
@@ -110,7 +119,7 @@ export function LockScreen() {
         <h1 id="lock-title" className="m-0 text-[22px] leading-7 font-bold">{tr('Enter your PIN')}</h1>
         <div role="img" aria-label={tr('{0} of {1} digits entered', pin.length, dots)} className="flex gap-[18px] py-1.5">
           {Array.from({ length: dots }, (_, i) => (
-            <span key={i} className={ui.cx('w-4 h-4 rounded-full border-2', wrong ? 'border-bad bg-bad' : i < pin.length ? 'border-ink bg-ink' : 'border-field-line bg-transparent')} />
+            <span key={i} className={ui.cx('w-4 h-4 rounded-full border-2', dotTone(wrong, i < pin.length))} />
           ))}
         </div>
         {app.lock?.bio && <BiometricButton />}

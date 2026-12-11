@@ -28,7 +28,7 @@ function paceShape({ daily, lastDaily, days, budget, projected = null }: Props) 
 
 // This month's spending as it builds up day by day (lime, with a wash under it), last month's at the same days, the budget as a dashed
 // line and the likely month end as a dashed lime line from today. Hand-written SVG: the page loads no chart library.
-export function PaceChart(props: Props) {
+export function PaceChart(props: Readonly<Props>) {
   const { daily, budget, label } = props;
   const { last, y, path, x, now, dot, proj } = paceShape(props);
   return (

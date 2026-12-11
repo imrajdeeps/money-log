@@ -16,7 +16,7 @@ const NEW = '__new__';
 
 // Built-in categories, the person's own, and the ones from an imported spreadsheet plan, grouped (Spending, EMI, Family,
 // Saving). The last choice adds a category on the spot, so nothing has to be imported first.
-export function CategorySelect({ id, value, onChange }: Props) {
+export function CategorySelect({ id, value, onChange }: Readonly<Props>) {
   const app = useApp();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');

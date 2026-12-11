@@ -71,7 +71,7 @@ function SplitRow({ m, label, value, share, set }: Readonly<{ m: Member; label: 
   );
 }
 
-export function SplitEditor({ people, me, total, value, onChange, beside }: Props) {
+export function SplitEditor({ people, me, total, value, onChange, beside }: Readonly<Props>) {
   const ids = people.map((m) => m.user_id);
   const result = computeShares(value.mode, total, ids, new Set(value.included), value.values);
   const set = (patch: Partial<SplitState>) => onChange({ ...value, ...patch });

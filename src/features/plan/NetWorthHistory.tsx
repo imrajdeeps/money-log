@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { worthKept } from '../../data/phonePrefs.ts';
 import { netUpdates, parseNetAmount } from '../../core/goals.ts';
@@ -117,7 +117,7 @@ function EditUpdate({ u, before, onDone }: Readonly<{ u: NetUpdate; before: NetU
   const parsed = parseNetAmount(amount);
   const check = parsed === null || parsed === u.a || !before ? null : typedCheck(parsed, before.a);
   const askNow = check !== null && asked === amount;
-  async function save(ev: FormEvent) {
+  async function save(ev: SubmitEvent) {
     ev.preventDefault();
     const n = parseNetAmount(amount);
     if (n === null) return setError(tr('Enter your net worth as a number, with at most two decimals. It can be negative.'));
@@ -153,7 +153,7 @@ function UpdateActions({ u, onEdit, onDelete, onClose }: Readonly<{ u: NetUpdate
   const src = sourceText(u);
   return (
     <dialog ref={ref} className="sheet" aria-label={tr('The update of {0}', longDate(u.d))}
-      onClose={(e) => { if (e.target === e.currentTarget) onClose(); }} onClick={(e) => { if (e.target === ref.current) close(); }}>
+      onClose={(e) => { if (e.target === e.currentTarget) onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="flex flex-col gap-1 mt-2.5">
         <span className="text-[13px] text-muted">{src ? `${src} · ${longDate(u.d)}` : longDate(u.d)}</span>
         <span className="text-[28px] leading-[34px] font-extrabold tabular-nums">{fmtINR(u.a)}</span>

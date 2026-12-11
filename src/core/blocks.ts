@@ -108,7 +108,7 @@ export function isDone(item: DueItem, map: DoneMap, importedAt: string): boolean
 // Removed in the app after the list was imported.
 export function isRemoved(item: DueItem, map: DoneMap, importedAt: string): boolean {
   const m = map[item.k];
-  return m !== undefined && m.x === 1 && parseTs(m.t) > parseTs(importedAt);
+  return m?.x === 1 && parseTs(m.t) > parseTs(importedAt);
 }
 
 export type DueState = 'overdue' | 'today' | 'soon' | 'later' | 'nodate' | 'done';
@@ -169,7 +169,10 @@ export function alertTrigger(p: AlertPrefs): string {
   const n = Math.abs(hoursBefore);
   const days = Math.floor(n / 24);
   const rem = n % 24;
-  return `${hoursBefore < 0 ? '' : '-'}P${days ? `${days}D` : ''}${rem ? `T${rem}H` : ''}`;
+  const sign = hoursBefore < 0 ? '' : '-';
+  const d = days ? days + 'D' : '';
+  const h = rem ? 'T' + rem + 'H' : '';
+  return `${sign}P${d}${h}`;
 }
 
 const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\n|\r/g, '\\n');

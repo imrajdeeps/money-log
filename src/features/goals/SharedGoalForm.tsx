@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { useProfile } from '../../data/useProfile.ts';
 import { circleName } from '../../core/circle.ts';
@@ -25,7 +25,7 @@ export function SharedGoalForm({ goal, circle, onDone }: Readonly<{ goal?: Share
 
   const toggle = (id: string) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
-  async function submit(ev: FormEvent) {
+  async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     const c = checkSharedInput({ name, target, date }, isoDate(), !goal);
     if (!c.ok) return setError(c.error);

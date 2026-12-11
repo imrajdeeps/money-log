@@ -70,7 +70,11 @@ export function BillCheck({ card, statement, onDone }: Readonly<{ card: Card; st
     app.toast(tr('Saved'));
     onDone();
   }
-  const save = async () => { if (busy) return; setBusy(true); try { await doSave(); } finally { setBusy(false); } };
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await doSave(); } finally { setBusy(false); }
+  };
 
   return (
     <section className="flex flex-col gap-3 bg-card border border-line rounded-card p-4" aria-label={tr('The bank says something else')}>

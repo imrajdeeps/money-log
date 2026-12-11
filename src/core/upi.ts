@@ -2,6 +2,7 @@
 // the payee and amount filled in, and a reminder is a WhatsApp text. An id is kept on the phone only. Pure.
 import { fmtINR } from './logic.ts';
 import { tr } from './i18n.ts';
+import { trimTrailing } from './trimEnd.ts';
 
 const UPI_RE = /^[a-z0-9._-]{2,64}@[a-z][a-z0-9.-]{1,30}$/;
 
@@ -18,7 +19,7 @@ export function extractUpi(text: unknown): string {
   const direct = cleanUpi(text);
   if (direct) return direct;
   const m = typeof text === 'string' ? INSIDE.exec(text) : null;
-  return m ? cleanUpi(m[0].replace(/[.]+$/, '')) : '';
+  return m ? cleanUpi(trimTrailing(m[0], '.')) : '';
 }
 
 /** What a UPI QR code says (upi://pay?pa=asha@ybl&pn=Asha%20Rao&...): the payee's id and name; null when it is not a UPI payment

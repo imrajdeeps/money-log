@@ -46,9 +46,11 @@ export function useSettingsBlurbs(): Record<SettingsSection, string> {
   const due = recurringThisMonth(app.recurring, today).filter((r) => r.state === 'due').length;
   const lang = LANGS.find((l) => l.id === getLang())?.native ?? 'English';
   const base = Object.fromEntries(SETTINGS_SECTIONS.map((x) => [x.id, tr(x.blurb)])) as Record<SettingsSection, string>;
+  const synced = s.lastSync ? tr('Synced {0}', clockLabel(s.lastSync)) : '';
+  const signedOut = app.syncEnabled ? tr('Not signed in') : tr('This device only');
   return {
     ...base,
-    account: signedIn ? [s.lastSync ? tr('Synced {0}', clockLabel(s.lastSync)) : '', s.email ?? ''].filter(Boolean).join(' · ') : app.syncEnabled ? tr('Not signed in') : tr('This device only'),
+    account: signedIn ? [synced, s.email ?? ''].filter(Boolean).join(' · ') : signedOut,
     cards: cardsBlurb(app.cards, app.cardView) ?? base.cards,
     recurring: set > 0 ? tr('{0} set up · {1} due this month', set, due) : base.recurring,
     backup: lastBackup ? tr('Last backup {0}', shortDate(isoDate(new Date(lastBackup)))) : tr('No backup on this device yet'),

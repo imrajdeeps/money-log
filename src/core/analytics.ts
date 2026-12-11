@@ -72,7 +72,8 @@ export function categoryTrends(entries: readonly Entry[], groupOf: GroupOf, mont
     const lastMonth = sameDays === undefined ? (t.values[last - 1] ?? 0) : upTo(entries, groupOf, months[last - 1], normName(t.category), sameDays);
     return { ...t, total, thisMonth, lastMonth, change: pctChange(thisMonth, lastMonth) };
   });
-  return rows.sort((a, b) => b.total - a.total || a.category.localeCompare(b.category)).slice(0, limit);
+  rows.sort((a, b) => b.total - a.total || a.category.localeCompare(b.category));
+  return rows.slice(0, limit);
 }
 
 // What one category took in a month through a given day of that month.

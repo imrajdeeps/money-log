@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { GROUP_KINDS } from '../../core/groupKinds.ts';
 import type { GroupKind } from '../../core/groupKinds.ts';
@@ -27,7 +27,7 @@ export function CreateCard({ onDone }: Readonly<{ onDone: () => void }>) {
   const [starts, setStarts] = useState('');
   const [ends, setEnds] = useState('');
 
-  async function create(ev: FormEvent) {
+  async function create(ev: SubmitEvent) {
     ev.preventDefault();
     const problem = newGroupProblem({ title, name, kind, starts, ends });
     if (problem) return setError(problem);

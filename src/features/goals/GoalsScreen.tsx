@@ -10,8 +10,10 @@ import { GoalRow } from './GoalRow.tsx';
 import { confirmRemoveGoal } from './confirmRemove.ts';
 import { PlanCard } from './PlanCard.tsx';
 import { SharedGoals } from './SharedGoals.tsx';
-import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
+
+// Short-term goals come first.
+const termRank = (term: 'short' | 'long'): number => (term === 'short' ? 0 : 1);
 
 // The goals page: short-term goals (due within 12 months) and long-term ones, each with its progress and what it needs.
 export function GoalsScreen() {
@@ -43,7 +45,7 @@ export function GoalsScreen() {
       {goals.length === 0 && !form && <p className="m-0 text-[15px] leading-[22px] text-muted">{tr('No goals yet. Make one with a name, a target and a date, and see what to set aside each month.')}</p>}
       {rows.length > 0 && (
         <ul className="list-none m-0 p-0 flex flex-col gap-2">
-          {[...rows].sort((a, b) => (a.term === b.term ? 0 : a.term === 'short' ? -1 : 1)).map((r) => (
+          {[...rows].sort((a, b) => termRank(a.term) - termRank(b.term)).map((r) => (
             <GoalRow key={r.goal.id} goal={r.goal} progress={r.progress} line={r.line} topUps={r.topUps} term={r.term}
               onEdit={() => setForm(r.goal)}
               onRemove={() => { if (confirmRemoveGoal(r.goal.n)) void app.removeGoal(r.goal.id).then(() => app.toast(tr('Removed: {0}', r.goal.n))); }} />

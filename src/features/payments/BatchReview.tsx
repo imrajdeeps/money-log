@@ -97,12 +97,13 @@ export function BatchReview({ onClose, onSaved }: Readonly<{ onClose: () => void
         const p = r.payment;
         const options = p.kind === 'in' ? app.incomeCats : names;
         const on = !!picked[r.key];
+        const offInk = on ? '' : 'text-muted';
         return (
           <div key={r.key} className={ui.cx('flex flex-col gap-2.5 rounded-card border px-3.5 py-3', r.duplicate ? 'border-[#d98a1c] bg-[color-mix(in_srgb,var(--card)_60%,var(--bg))]' : 'border-line bg-card')}>
             <label className="grid grid-cols-[26px_minmax(0,1fr)_auto] gap-3 items-center cursor-pointer">
               <input type="checkbox" checked={on} onChange={(e) => setPicked({ ...picked, [r.key]: e.target.checked })} />
-              <span className={ui.cx('flex flex-col min-w-0', on ? '' : 'text-muted')}><span className="text-[16px] font-semibold truncate">{p.merchant ?? tr('(no name)')}</span><span className="text-[13px] text-muted">{[shortDate(p.date ?? isoDate()), p.method ?? ''].filter(Boolean).join(' · ')}</span></span>
-              <span className={ui.cx('text-[17px] font-bold tabular-nums', p.kind === 'in' ? 'text-good' : on ? '' : 'text-muted')}>{p.kind === 'in' ? '+' : ''}{fmtINR(p.amount)}</span>
+              <span className={ui.cx('flex flex-col min-w-0', offInk)}><span className="text-[16px] font-semibold truncate">{p.merchant ?? tr('(no name)')}</span><span className="text-[13px] text-muted">{[shortDate(p.date ?? isoDate()), p.method ?? ''].filter(Boolean).join(' · ')}</span></span>
+              <span className={ui.cx('text-[17px] font-bold tabular-nums', p.kind === 'in' ? 'text-good' : offInk)}>{p.kind === 'in' ? '+' : ''}{fmtINR(p.amount)}</span>
             </label>
             <label className="grid grid-cols-[78px_minmax(0,1fr)] gap-3 items-center">
               <span className="text-[13px] font-semibold text-muted">{tr('Category')}</span>

@@ -4,7 +4,7 @@ import { DueForm } from './DueForm.tsx';
 import { NetWorthCard } from './NetWorthCard.tsx';
 import { useMemo, useState } from 'react';
 import { useApp } from '../../data/context.tsx';
-import { DEFAULT_ALERT, buildIcs, classifyDue, cleanAlert, dueRelative } from '../../core/blocks.ts';
+import { DEFAULT_ALERT, buildIcs, classifyDue, cleanAlert } from '../../core/blocks.ts';
 import type { AlertPrefs, DueItem, DueView, SentEvent } from '../../core/blocks.ts';
 import { afterExport, toCancel } from '../../core/calendar.ts';
 import { loadSent, saveSent } from '../../data/calendar.ts';
@@ -25,9 +25,21 @@ function loadAlert(): AlertPrefs {
 
 const hourLabel = (h: number) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? 'am' : 'pm'}`;
 
+// When an item is due (or how late it is), or that it has no date.
+function dueWhen(v: DueView, late: boolean): string {
+  if (v.due) return late ? tr('Overdue · was due {0}', shortDate(v.due)) : tr('Due {0}', shortDate(v.due));
+  return v.kind === 'todo' ? tr('To-do · no date') : tr('No date');
+}
+
+// The calendar card's note on the events the file also cancels, when there are any.
+function cancelsNote(n: number): string {
+  if (n === 0) return '';
+  return ' ' + tr('It also cancels {0} event{1} for items since finished or removed.', n, n === 1 ? '' : 's');
+}
+
 function DueRow({ v, first, onToggle, onEdit, onDelete }: Readonly<{ v: DueView; first: boolean; onToggle: () => void; onEdit: () => void; onDelete: () => void }>) {
   const late = v.state === 'overdue';
-  const when = v.due ? (late ? tr('Overdue · was due {0}', shortDate(v.due)) : tr('Due {0}', shortDate(v.due))) : (v.kind === 'todo' ? tr('To-do · no date') : tr('No date'));
+  const when = dueWhen(v, late);
   return (
     <SwipeRow className={ui.cx('grid grid-cols-[44px_minmax(0,1fr)_auto] gap-1.5 items-center min-h-[62px]', first ? '' : 'border-t border-line')} label={v.title} onDelete={onDelete}>
       <button type="button" className="w-11 h-11 border-0 bg-transparent flex items-center justify-center cursor-pointer" aria-pressed={v.isDone} aria-label={`${v.isDone ? tr('Mark not done') : tr('Mark done')}: ${v.title}`} onClick={onToggle}>
@@ -64,7 +76,8 @@ function DueSection() {
     setSent(next);
     saveSent(next);
     const base = r === 'shared' ? tr('Calendar file shared. Open it to add the events.') : tr('Calendar file downloaded. Open it to add the events.');
-    app.toast(cancels.length > 0 ? `${base} ${tr('{0} finished or removed event{1} cancelled in it.', cancels.length, cancels.length === 1 ? ' is' : 's are')}` : base);
+    const isAre = cancels.length === 1 ? ' is' : 's are';
+    app.toast(cancels.length > 0 ? `${base} ${tr('{0} finished or removed event{1} cancelled in it.', cancels.length, isAre)}` : base);
   }
 
   function remove(v: DueView) {
@@ -103,7 +116,7 @@ function DueSection() {
       )}
       <div className="flex flex-col gap-2.5 bg-card border border-line rounded-card p-4">
         <span className="text-[15px] font-[650]">{tr('Calendar')}</span>
-        <p className="m-0 text-[14px] leading-5 text-muted">{tr('Makes a calendar file for your phone\'s calendar, with an alert before each item. Nothing is sent anywhere.')}{cancels.length > 0 ? ' ' + tr('It also cancels {0} event{1} for items since finished or removed.', cancels.length, cancels.length === 1 ? '' : 's') : ''}</p>
+        <p className="m-0 text-[14px] leading-5 text-muted">{tr('Makes a calendar file for your phone\'s calendar, with an alert before each item. Nothing is sent anywhere.')}{cancelsNote(cancels.length)}</p>
         <div className="grid grid-cols-2 gap-2.5">
           <label className={ui.fieldBare}>
             <span>{tr('Alert')}</span>

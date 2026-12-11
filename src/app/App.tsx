@@ -73,9 +73,15 @@ function TabButton({ id, current, onClick }: Readonly<{ id: NavId; current: bool
   );
 }
 
+// the page's width on a wide screen, as on the design: All payments 880, Notifications 760 (with the 32px sides), the rest 720 or the whole frame
+function pageBox(wide: boolean, width?: 'payments' | 'notes'): string {
+  if (wide) return '';
+  if (width === 'payments') return 'max-w-[816px] mx-auto';
+  return width === 'notes' ? 'max-w-[696px] mx-auto' : sh.page;
+}
+
 function PageBody({ title, intro, lead = false, back, backLabel = tr('Overview'), onBack, wide = false, width, children }: Readonly<{ title: string; intro?: string; lead?: boolean; back?: boolean; backLabel?: string; onBack?: () => void; wide?: boolean; width?: 'payments' | 'notes'; children: ReactNode }>) {
-  // the page's width on a wide screen, as on the design: All payments 880, Notifications 760 (with the 32px sides), the rest 720 or the whole frame
-  const box = wide ? '' : width === 'payments' ? 'max-w-[816px] mx-auto' : width === 'notes' ? 'max-w-[696px] mx-auto' : sh.page;
+  const box = pageBox(wide, width);
   return (
     <section className={`${box} ${back ? '-mt-2' : ''} animate-page-in`} aria-labelledby="page-title">
       <div className="flex flex-col gap-0.5 mb-[18px]">
@@ -88,11 +94,18 @@ function PageBody({ title, intro, lead = false, back, backLabel = tr('Overview')
   );
 }
 
+// Which page the route is: Settings and Add by their own paths, a section by its path or one under it, else the Overview.
+function pageOf(routeId: string | undefined): Page {
+  if (routeId?.startsWith('/settings')) return 'settings';
+  if (routeId === '/add') return 'add';
+  return SECTIONS.find((s) => routeId === ROUTES[s] || routeId?.startsWith(`${ROUTES[s]}/`)) ?? 'home';
+}
+
 function Shell() {
   const app = useApp();
   const navigate = useNavigate();
   const routeId = useMatches({ select: (ms) => ms.at(-1)?.routeId });
-  const page: Page = routeId?.startsWith('/settings') ? 'settings' : routeId === '/add' ? 'add' : SECTIONS.find((s) => routeId === ROUTES[s] || routeId?.startsWith(`${ROUTES[s]}/`)) ?? 'home';
+  const page = pageOf(routeId);
   const params = useParams({ strict: false }) as { part?: string; groupId?: string };
   const section = cleanSection(params.part); // the part of Settings that is open, if any
   const groupId = params.groupId; // the group that is open, if any

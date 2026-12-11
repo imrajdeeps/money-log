@@ -1,16 +1,21 @@
 import type { GoalPlan } from '../../core/goals.ts';
 import { fmtINR } from '../../core/logic.ts';
-import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
 const CARD = 'flex flex-col gap-2 bg-card border border-line rounded-card p-4';
+
+// What the goals are when none needs anything: reached, past their date, or some of each.
+function allDone(plan: GoalPlan): string {
+  if (plan.reached > 0 && plan.passed > 0) return 'reached or past its date';
+  return plan.passed > 0 ? 'past its date' : 'reached';
+}
 
 // When no goal has anything to set aside: they are all reached, or past their date, or both.
 function NothingToSet({ plan }: Readonly<{ plan: GoalPlan }>) {
   return (
     <div className={CARD}>
       <span className="text-[15px] font-[650]">{tr('The plan')}</span>
-      <p className="m-0 text-[14px]">{tr('Nothing to set aside each month: every goal is {0}.', plan.reached > 0 && plan.passed > 0 ? 'reached or past its date' : plan.passed > 0 ? 'past its date' : 'reached')}</p>
+      <p className="m-0 text-[14px]">{tr('Nothing to set aside each month: every goal is {0}.', allDone(plan))}</p>
       {plan.passed > 0 && <p className="m-0 text-muted text-[13px]">{tr('A goal whose date has passed is left out until its date is changed.')}</p>}
     </div>
   );
