@@ -32,6 +32,7 @@ import type { CardLink, CardLinks } from '../core/cardLinks.ts';
 import { isRefusal, pushable, toLinkRow, toReceiptRow, toRow, toSettlementRow } from './syncRows.ts';
 import { tr } from '../core/i18n.ts';
 import { byCodeUnit } from '../core/textOrder.ts';
+import { trimTrailing } from '../core/trimEnd.ts';
 
 // Everything other files used to import from here still comes from here.
 export type { SyncConfig, SyncMode, SyncOptions, SyncState } from './syncTypes.ts';
@@ -58,12 +59,21 @@ function takePage<T extends { id: string }>(rows: any[], seen: Set<string>, clea
   return { remote, fresh, max: latest };
 }
 
+/** Something, an @, then a name with a dot inside it, no spaces and no second @ (what /^[^\s@]+@[^\s@]+\.[^\s@]+$/ accepted, without
+ *  that regex's backtracking). */
+export function looksLikeEmail(s: string): boolean {
+  if (/\s/.test(s)) return false;
+  const at = s.indexOf('@');
+  if (at < 1 || at !== s.lastIndexOf('@')) return false;
+  return s.slice(at + 1).slice(1, -1).includes('.');
+}
+
 export function createSync(opts: SyncOptions) {
   const { store, config } = opts;
   const now = opts.now ?? Date.now;
   const fetchFn: typeof fetch = opts.fetchFn ?? ((...a) => fetch(...a));
   const enabled = Boolean(config.supabaseUrl && config.supabaseKey);
-  const base = config.supabaseUrl.replace(/\/+$/, '');
+  const base = trimTrailing(config.supabaseUrl, '/');
 
   let state: SyncState = { mode: enabled ? 'signedout' : 'local', pending: 0, lastSync: null, error: null, email: null };
   const listeners = new Set<() => void>();
@@ -166,7 +176,7 @@ export function createSync(opts: SyncOptions) {
   // phones in with it, and a project that sets up its own email service could offer it again.
   async function requestCode(email: string): Promise<void> {
     if (!enabled) throw new SyncError('http', tr('Cloud sync is not set up in this build.'));
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new SyncError('http', tr('Enter a valid email address.'));
+    if (!looksLikeEmail(email)) throw new SyncError('http', tr('Enter a valid email address.'));
     await request('/auth/v1/otp', { method: 'POST', auth: false, body: { email, create_user: true } });
   }
 
@@ -201,7 +211,7 @@ export function createSync(opts: SyncOptions) {
   }
   const validEmail = (email: string) => {
     if (!enabled) throw new SyncError('http', tr('Cloud sync is not set up in this build.'));
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new SyncError('http', tr('Enter a valid email address.'));
+    if (!looksLikeEmail(email)) throw new SyncError('http', tr('Enter a valid email address.'));
   };
 
   // 'signed-in' when the project lets new accounts in at once; 'confirm' when it first wants the email confirmed

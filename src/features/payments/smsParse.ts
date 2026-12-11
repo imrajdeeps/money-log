@@ -6,6 +6,7 @@
 import { METHODS, catKey, parseAmount } from '../../core/logic.ts';
 import type { EntryKind, Method } from '../../core/logic.ts';
 import { tr } from '../../core/i18n.ts';
+import { trimTrailing } from '../../core/trimEnd.ts';
 
 export interface ParsedMessage {
   kind: EntryKind; // 'in' for a message about money received (credited, refund, cashback)
@@ -44,12 +45,22 @@ export function findDate(text: string, today: string): string | null {
   return iso && iso <= today ? iso : null; // a date that has not happened yet is not trusted
 }
 
+// The words that make the amount after them a balance or a limit, not what was paid. A word only has to end with one ("AvlBal").
+const NOT_PAID = ['bal', 'balance', 'available', 'avl', 'limit', 'outstanding', 'due'];
+
+/** Whether the text before an amount ends with a balance word: "Avl Bal: ", "balance is ". Only signs may stand between. */
+export function afterBalanceWord(before: string): boolean {
+  const words = before.match(/\w+/g) ?? [];
+  const last = words.at(-1) === 'is' ? words.at(-2) : words.at(-1);
+  return last !== undefined && NOT_PAID.some((w) => last.endsWith(w));
+}
+
 // The first amount that is not a balance or a limit.
 function findAmount(text: string): number | null {
   const re = /(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/gi;
   for (let m = re.exec(text); m; m = re.exec(text)) {
     const before = text.slice(Math.max(0, m.index - 24), m.index).toLowerCase();
-    if (/(bal|balance|available|avl|limit|outstanding|due)\W*(?:is|:|-)?\s*$/.test(before)) continue;
+    if (afterBalanceWord(before)) continue;
     const amt = parseAmount(m[1]!.replace(/,/g, ''));
     if (amt !== null) return amt;
   }
@@ -57,26 +68,44 @@ function findAmount(text: string): number | null {
 }
 
 const tidy = (s: string): string =>
-  s.replace(/[_*]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[.,;:\-]+$/, '').trim()
+  trimTrailing(s.replace(/[_*]+/g, ' ').replace(/\s+/g, ' ').trim(), '.,;:-').trim()
     .toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
+/** A UPI handle without the long number some banks add at its end: "swiggy.1234567" is "swiggy". */
+export function withoutLongNumber(handle: string): string {
+  const head = trimTrailing(handle, '0123456789');
+  if (handle.length - head.length < 5) return handle;
+  const sep = head.at(-1);
+  return sep !== undefined && '.-_'.includes(sep) ? head.slice(0, -1) : head;
+}
+
+// A name in a message: a letter or digit, then up to 40 more, stopping before one of the words that follow a name.
+const NAME = "([A-Z0-9][A-Z0-9 &.'*_-]{1,40}?)";
+const stopBefore = (words: readonly string[]): string => `(?=\\s+(?:${words.join('|')})\\b|[.,;(]|\\s*$)`;
+const AFTER_MERCHANT = ['on', 'via', 'using', 'ref', 'from', 'upi', 'txn', 'trf', 'with', 'for', 'avl', 'bal', 'if'];
+const AFTER_SENDER = ['on', 'via', 'using', 'ref', 'upi', 'txn', 'trf', 'with', 'for', 'avl', 'bal', 'a\\/c', 'ac'];
+const MERCHANT_RE = new RegExp(`\\b(?:at|to|towards|merchant|info:?)\\s+${NAME}${stopBefore(AFTER_MERCHANT)}`, 'i');
+const SENDER_RE = new RegExp(`\\bfrom\\s+(?:vpa\\s+)?${NAME}(?=@|${stopBefore(AFTER_SENDER).slice(3)}`, 'i');
+const REF_WORDS = ['ref(?:erence)?(?:\\s*(?:no|number|id))?', 'rrn', 'utr', 'txn\\s*id', 'txn\\s*no'];
+const REF_RE = new RegExp(`\\b(?:${REF_WORDS.join('|')})\\W{0,3}([A-Z0-9]{6,})`, 'i');
 
 function findMerchant(text: string): string | null {
   // UPI/DR/412345678901/SWIGGY/... and UPI-412345678901-SWIGGY
-  let m = /UPI[/-](?:DR|CR)?[/-]?\d{6,}[/-]([A-Za-z0-9 &.*_]{2,40})/i.exec(text);
+  let m = /UPI[/-](?:DR|CR)?[/-]?\d{6,}[/-]([A-Z0-9 &.*_]{2,40})/i.exec(text);
   if (m) return tidy(m[1]!);
   // a UPI address: swiggy@icici -> Swiggy
-  m = /\b(?:to|at|vpa|paid to)\s+(?:vpa\s+)?([A-Za-z0-9._-]{2,40})@[A-Za-z0-9]+/i.exec(text);
-  if (m) return tidy(m[1]!.replace(/[.\-_]?\d{5,}$/, ''));
-  m = /\b(?:at|to|towards|merchant|info:?)\s+([A-Za-z0-9][A-Za-z0-9 &.'*_-]{1,40}?)(?=\s+(?:on|via|using|ref|from|upi|txn|trf|with|for|avl|bal|if)\b|[.,;(]|\s*$)/i.exec(text);
+  m = /\b(?:to|at|vpa|paid to)\s+(?:vpa\s+)?([A-Z0-9._-]{2,40})@[A-Z0-9]+/i.exec(text);
+  if (m) return tidy(withoutLongNumber(m[1]!));
+  m = MERCHANT_RE.exec(text);
   if (m && !/^(?:your|a\/c|ac|acct|account|bank|card)\b/i.test(m[1]!)) return tidy(m[1]!);
   return null;
 }
 
 // Money in names who it came from after "from" ("credited ... from rahul@okaxis", "received from Acme Pvt Ltd").
 function findSender(text: string): string | null {
-  const m = /\bfrom\s+(?:vpa\s+)?([A-Za-z0-9][A-Za-z0-9 &.'*_-]{1,40}?)(?=@|\s+(?:on|via|using|ref|upi|txn|trf|with|for|avl|bal|a\/c|ac)\b|[.,;(]|\s*$)/i.exec(text);
+  const m = SENDER_RE.exec(text);
   if (!m || /^(?:your|a\/c|ac|acct|account|bank|card)\b/i.test(m[1]!)) return null;
-  return tidy(m[1]!.replace(/[.\-_]?\d{5,}$/, ''));
+  return tidy(withoutLongNumber(m[1]!));
 }
 
 // The words that point to one of the built-in income categories; null when none does (the person picks).
@@ -98,7 +127,7 @@ function findMethod(text: string): Method | null {
 }
 
 function findRef(text: string): string | null {
-  const m = /\b(?:ref(?:erence)?(?:\s*(?:no|number|id))?|rrn|utr|txn\s*id|txn\s*no)\W{0,3}([A-Za-z0-9]{6,})/i.exec(text);
+  const m = REF_RE.exec(text);
   return m ? m[1]!.toUpperCase() : null;
 }
 
