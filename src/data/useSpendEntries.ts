@@ -17,8 +17,8 @@ export function useSpendEntries(): Entry[] {
   const sw = shareSwitches.use();
   const stored = sharesFrom.use();
   const today = isoDate();
-  // the first time this runs, counting by default starts today: nothing already in the past changes by itself
-  useEffect(() => { if (!sharesFrom.load()) sharesFrom.save(isoDate()); }, []);
+  // the first time this runs, and again after Erase forgot it, counting by default starts today: nothing already in the past changes by itself
+  useEffect(() => { if (!stored) sharesFrom.save(isoDate()); }, [stored]);
   const defaultFrom = stored || today;
   return useMemo(() => {
     const extra = shareEntries(app.groupEntries, app.entries, app.groups, sw, app.me, defaultFrom);

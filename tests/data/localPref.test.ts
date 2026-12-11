@@ -54,3 +54,25 @@ test('listeners hear a change', () => {
     assert.equal(n, 1);
   });
 });
+
+test('clear forgets the choice, tells the screens, and is safe when storage is blocked', () => {
+  const m = new Map<string, string>();
+  const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, removeItem: (k: string) => { m.delete(k); } };
+  withStore(store, () => {
+    const p = localPref('k', clean, 'dflt');
+    let told = 0;
+    p.subscribe(() => { told++; });
+    p.save('mine');
+    p.clear();
+    assert.equal(p.load(), 'dflt');
+    assert.equal(m.has('k'), false);
+    assert.equal(told, 2);
+  });
+  const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => { throw new Error('blocked'); } };
+  withStore(blocked, () => {
+    const p = localPref('k', clean, 'dflt');
+    p.save('held in memory');
+    p.clear();
+    assert.equal(p.load(), 'dflt', 'the choice held in memory is forgotten too');
+  });
+});
