@@ -50,7 +50,8 @@ export function PhoneReminders() {
   async function turnOn() {
     const p = await askReminderPermission();
     setAsked((n) => n + 1);
-    if (p === 'granted') { save({ on: true }); app.toast(tr('Reminders are on.')); }
+    if (p === 'granted') { save({ on: true }); app.toast(tr('Reminders are on.')); return; }
+    app.toast(tr('Without notifications Hisaab cannot remind you. You can turn them on later.'));
   }
   function setKind(kind: ReminderKind, on: boolean) {
     save({ off: on ? prefs.off.filter((k) => k !== kind) : [...prefs.off, kind] });

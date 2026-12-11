@@ -57,6 +57,7 @@ export function setReminders(list: readonly Reminder[]): Promise<void> {
       await LocalNotifications.schedule({
         notifications: list.map((r) => ({
           id: r.id, title: r.title, body: r.body, channelId: CHANNEL, autoCancel: true,
+          isExactNotification: false, // inexact on purpose: otherwise the package opens Android's "Alarms & reminders" screen to ask
           schedule: { at: localTime(r.day, r.time), allowWhileIdle: true },
           extra: { open: r.open },
         })),

@@ -70,7 +70,7 @@ The owner chose (12 Dec 2026): **all four kinds, each with its own switch**; **t
 
 **How it is kept right.** The phone sets reminders for the next 7 days and works them out again whenever the app opens, the data changes (a sync included) or a setting changes: all pending reminders are cancelled and set again, so nothing is reminded twice or after it was paid. After them, one last reminder, *Open Hisaab to keep reminders coming*, on the 8th day at the daily nudge's time, so a phone not opened for a week says why the reminders stopped. Android keeps them across a restart (the package sets them again after the phone starts). Erase, and signing out, cancel them all.
 
-**Times are not exact.** The package asks for the exact-alarm permission; our manifest takes it out, so Android may hold a reminder back while the phone sleeps deeply (minutes, sometimes longer). The setting says so.
+**Times are not exact.** Each reminder is set as inexact (`isExactNotification: false`; otherwise the package opens Android's *Alarms & reminders* screen to ask), and our manifest takes out the exact-alarm permission the package declares. Android may deliver a reminder up to about an hour late (in the emulator: a window of one hour), longer in deep sleep. The setting says so.
 
 **On the lock screen.** The package marks every reminder *private*, but Android shows a private notification's text on the lock screen unless the phone is set to hide sensitive content. So with *Show amounts in reminders* off (the default), the reminders carry no amounts at all (*Card bill due in 3 days*, *Rent is due to log today*); the amount is one tap away, behind the PIN. Turned on, they say *Blue card: ₹12,400 due in 3 days*. Card and item names are always shown (they are your own words).
 
