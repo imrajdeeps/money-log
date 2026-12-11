@@ -177,8 +177,10 @@ export function monthStatus(ov: Pick<MonthOverview, 'budgeted' | 'budget' | 'spe
   if (!ov.budgeted) return { tone: '', text: tr('No budgets yet: open to set them.') };
   const left = ov.budget - ov.spent;
   const near = ov.budget > 0 && ov.spent <= ov.budget && ov.spent >= ov.budget * MONTH_NEAR;
-  const text = left >= 0 ? tr('{0} left this month{1}', fmtINR(left), near ? tr(', nearly used') : '') : tr('{0} over budget', fmtINR(-left));
-  return { tone: left < 0 ? 'bad' : near ? 'warn' : '', text };
+  const nearly = near ? tr(', nearly used') : '';
+  const text = left >= 0 ? tr('{0} left this month{1}', fmtINR(left), nearly) : tr('{0} over budget', fmtINR(-left));
+  const nearTone = near ? 'warn' : '';
+  return { tone: left < 0 ? 'bad' : nearTone, text };
 }
 
 /** "About ₹N a day is safe to spend ...": said only while there is something left to spend, otherwise null. */

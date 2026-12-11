@@ -83,7 +83,11 @@ export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome,
   // (items on the due list count only while Plan, where they live, is on: a hidden list would be an unexplained number)
   const planOn = app.features.has('due'); // the due list (2.5: a tab of Plan that can be off by itself; off with Plan too)
   const safe = useMemo(
-    () => (ov.budgeted ? safeToSpend(ov.budget, ov.spent, upcomingThisMonth(planOn ? app.dueItems : [], app.recurring, today, groupLookup(app.categories), (c) => isBillCategory(app.cards, c)), today) : null),
+    () => {
+      if (!ov.budgeted) return null;
+      const due = planOn ? app.dueItems : [];
+      return safeToSpend(ov.budget, ov.spent, upcomingThisMonth(due, app.recurring, today, groupLookup(app.categories), (c) => isBillCategory(app.cards, c)), today);
+    },
     [ov.budgeted, ov.budget, ov.spent, planOn, app.dueItems, app.recurring, app.categories, app.cards, today],
   );
   const bills = useMemo(() => dueBills(app.cards, app.cardView, daysAfter(today, DUE_LEAD_DAYS)), [app.cards, app.cardView, today]);
@@ -97,7 +101,9 @@ export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome,
   // The net worth's updates, oldest first, for the tile's little line (the last six).
   const netHistory = useMemo(() => Object.values(app.goals).filter((g): g is NetUpdate => g.k === 'n' && !g.x).sort((a, b) => a.d.localeCompare(b.d)).slice(-6).map((g) => g.a), [app.goals]);
   // The design's three states: no payments at all, getting started (a few), and the whole Overview.
-  const state = app.entries.length === 0 ? 'empty' : starting ? 'getting' : 'full';
+  let state: 'empty' | 'getting' | 'full' = 'full';
+  if (app.entries.length === 0) state = 'empty';
+  else if (starting) state = 'getting';
   const recap = useWeekRecap();
   const hasRecurring = useMemo(() => activeRecurring(app.recurring).length > 0, [app.recurring]);
 

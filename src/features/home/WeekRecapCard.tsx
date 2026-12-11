@@ -24,6 +24,12 @@ export function useWeekRecap(): WeekRecap | null {
   return recap && seen !== recap.weekOf ? recap : null;
 }
 
+// Last week against a usual week, in words.
+function diffWords(diff: number): string {
+  if (diff === 0) return tr('The same as a usual week');
+  return diff > 0 ? tr('{0} more than a usual week', fmtINR(diff)) : tr('{0} less than a usual week', fmtINR(-diff));
+}
+
 // Last week's spending in a few lines, against a usual week. Worked out on this device from the payments already here.
 export function WeekRecapCard({ recap }: Readonly<{ recap: WeekRecap }>) {
   const diff = recap.change === null ? null : Math.round(recap.total - recap.usual);
@@ -32,7 +38,7 @@ export function WeekRecapCard({ recap }: Readonly<{ recap: WeekRecap }>) {
       <div className="flex flex-wrap items-baseline gap-2.5"><span className={hs.bigNum}>{fmtINR(recap.total)}</span><span className="text-[13px] text-muted">{tr('{0} to {1}', recap.from.slice(0, 7) === recap.to.slice(0, 7) ? String(Number(recap.from.slice(8))) : shortDate(recap.from), shortDate(recap.to))}</span></div>
       {diff !== null && (
         <span className={hs.tag(diff > 0 ? 'warn' : 'good')}>
-          {diff === 0 ? tr('The same as a usual week') : diff > 0 ? tr('{0} more than a usual week', fmtINR(diff)) : tr('{0} less than a usual week', fmtINR(-diff))}
+          {diffWords(diff)}
         </span>
       )}
       <ul className="m-0 list-none p-0 pt-1 flex flex-col gap-1 text-[14px]">

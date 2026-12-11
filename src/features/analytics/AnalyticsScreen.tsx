@@ -15,6 +15,18 @@ type Range = (typeof RANGES)[number];
 const rupees = (n: number) => fmtINR(Math.round(n)); // whole rupees: this page is about the shape of the spending
 const pct = (f: number) => `${f > 0 ? '+' : ''}${Math.round(f * 100)}%`;
 
+// A category against the same days of last month: red and up when more, green and down when less.
+function changeTone(d: number): string {
+  if (d > 0) return 'text-bad';
+  return d < 0 ? 'text-good' : 'text-muted';
+}
+function changeWords(d: number): string {
+  if (d > 0) return `▲ ${tr('{0} more', rupees(d))}`;
+  return d < 0 ? `▼ ${tr('{0} less', rupees(-d))}` : tr('same');
+}
+// A goal's bar: green once reached, red once its date has passed, else the accent colour.
+const GOAL_BAR = { reached: 'bg-good', passed: 'bg-bad', needs: 'bg-accent' } as const;
+
 // What the payments say, added up in a few ways: month by month, by category, by day of the week, the biggest payments, and how
 // the goals are going. Everything is worked out on this phone from the payments already here: nothing is sent anywhere.
 export function AnalyticsScreen() {
@@ -103,7 +115,7 @@ export function AnalyticsScreen() {
                     <Sparkline values={t.values} label={tr('{0} by month', t.category)} />
                     <span className="flex flex-col items-end">
                       <span className="text-[15px] font-bold tabular-nums">{rupees(t.thisMonth)}</span>
-                      <span className={ui.cx('text-[12px] font-semibold', d > 0 ? 'text-bad' : d < 0 ? 'text-good' : 'text-muted')}>{d > 0 ? `▲ ${tr('{0} more', rupees(d))}` : d < 0 ? `▼ ${tr('{0} less', rupees(-d))}` : tr('same')}</span>
+                      <span className={ui.cx('text-[12px] font-semibold', changeTone(d))}>{changeWords(d)}</span>
                     </span>
                   </li>
                 );
@@ -157,7 +169,7 @@ export function AnalyticsScreen() {
             {goals.map(({ goal, progress, line }) => (
               <div key={goal.id} className="flex flex-col gap-1">
                 <div className="flex justify-between gap-3 text-[14px]"><span className="font-semibold min-w-0 truncate">{goal.n}</span><span className="tabular-nums flex-none">{tr('{0} of {1}', fmtINR(progress.saved), fmtINR(goal.a))}</span></div>
-                <span className="flex h-2 rounded-full bg-track" aria-hidden="true"><span className={ui.cx('rounded-full', line.state === 'reached' ? 'bg-good' : line.state === 'passed' ? 'bg-bad' : 'bg-accent')} style={{ width: `${Math.round(progress.fraction * 100)}%` }} /></span>
+                <span className="flex h-2 rounded-full bg-track" aria-hidden="true"><span className={ui.cx('rounded-full', GOAL_BAR[line.state])} style={{ width: `${Math.round(progress.fraction * 100)}%` }} /></span>
               </div>
             ))}
           </section>
