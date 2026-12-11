@@ -42,7 +42,7 @@ export function WhyRows({ w }: Readonly<{ w: Why }>) {
 
 export function WhyMoved({ view, onDone }: Readonly<{ view: WorthView; onDone: () => void }>) {
   const w = useWhy(view);
-  const start = `${view.today.slice(0, 7)}-01`;
+  const start = w.since; // the 1st, or an earlier day when the figure the month starts from was recorded before it
   const split = whyShares(w);
   return (
     <PageDialog title={tr('Why your net worth moved')} back={tr('Plan')} intro={tr('{0} to {1}. Money moved between your own accounts does not count as a change.', shortDate(start), shortDate(view.today))} onClose={onDone}>

@@ -495,3 +495,23 @@ test('the day last checked survives a second Change, keep by hand, another accou
   const kept = changeAccount(loan, CARD, null, w(loan, '2027-06-03'), '2027-06-03', at('2027-06-03'))[CARD] as WorthItem;
   assert.deepEqual([kept.a, kept.d, formFigure(kept, '2027-06-03')], [50000, '2027-06-03', 50000]);
 });
+
+test('a month whose last figure before it was recorded days early counts from that day, and says so', () => {
+  // Plan last opened on 28 November: the payments of 29 and 30 November are part of the change, not "everything else"
+  const g: Goals = recordWorked(goals(), 400000, '2026-11-28', '2026-11-28T10:00:00.000Z');
+  const es = [
+    pay({ amount: 3000, category: 'Groceries', date: '2026-11-29' }),
+    pay({ amount: 2000, category: 'Groceries', date: '2026-12-03' }),
+    pay({ amount: 900, category: 'Groceries', date: '2026-11-28' }), // already in the 28 November figure
+  ];
+  const why = whyItMoved(g, es, ME, 395000, dayBeforeMonth('2026-12-05'), '2026-12-05');
+  assert.equal(why.from, '2026-11-28');
+  assert.equal(why.since, '2026-11-29', 'the card says "since 29 Nov", not "since 1 Dec"');
+  assert.equal(why.start, 400000);
+  assert.equal(why.change, -5000);
+  assert.equal(why.saved, -5000, 'both payments after the figure');
+  assert.equal(why.other, round(-5000 - why.saved - why.markets - why.interest - why.fixes));
+  // a figure recorded on the last day of the month before: the month is counted from the 1st, as before
+  const onTime = whyItMoved(recordWorked(goals(), 400000, '2026-11-30', '2026-11-30T10:00:00.000Z'), es, ME, 398000, '2026-11-30', '2026-12-05');
+  assert.deepEqual([onTime.since, onTime.saved], ['2026-12-01', -2000]);
+});
