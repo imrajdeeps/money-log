@@ -1,8 +1,10 @@
 // Ways into the Android app from outside (2.5.3, Android A1): Share, Hisaab from another app (a bank message, or a picture for a receipt)
 // and the icon's long-press shortcuts (Add expense, Add income, This month). Each waits until the app is ready and the PIN screen, if
-// any, is out of the way, so nothing lands on a page nobody can see. The website has none of this.
+// any, is out of the way, so nothing lands on a page nobody can see. 2.5.6 (A3): a tapped reminder, the same way. The website has none of this.
 import { useEffect, useState } from 'react';
 import { listenIncoming, readSharedPicture, HisaabNative } from '../data/nativeBridge.ts';
+import { listenReminderTaps } from '../data/phoneReminders.ts';
+import type { ReminderTarget } from '../core/reminders.ts';
 import type { Incoming } from '../data/nativeBridge.ts';
 import { isNativeApp } from '../data/native.ts';
 import { cleanShared } from '../features/payments/index.ts';
@@ -14,15 +16,24 @@ interface Ways {
   goAdd: () => void;
   goAddIncome: () => void;
   goMonth: () => void;
+  goTarget: (to: ReminderTarget) => void;
   setSms: (text: string) => void;
   setPicture: (picture: Blob) => void;
   toast: (msg: string) => void;
 }
 
-export function useNativeEntry({ ready, locked, goAdd, goAddIncome, goMonth, setSms, setPicture, toast }: Ways, native = isNativeApp()): void {
+export function useNativeEntry({ ready, locked, goAdd, goAddIncome, goMonth, goTarget, setSms, setPicture, toast }: Ways, native = isNativeApp()): void {
   const [incoming, setIncoming] = useState<Incoming | null>(null);
+  const [tapped, setTapped] = useState<ReminderTarget | null>(null);
 
   useEffect(() => (native ? listenIncoming(setIncoming) : undefined), [native]);
+  useEffect(() => (native ? listenReminderTaps(setTapped) : undefined), [native]);
+
+  useEffect(() => {
+    if (!tapped || !ready || locked) return;
+    setTapped(null);
+    goTarget(tapped);
+  }, [tapped, ready, locked, goTarget]);
 
   // The shortcuts' words follow the app's language: the shell is drawn again when it changes, so this runs again then.
   useEffect(() => {

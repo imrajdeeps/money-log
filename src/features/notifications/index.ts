@@ -3,3 +3,4 @@
 export { NotificationBell } from './NotificationBell.tsx';
 export { NotificationsCard } from './NotificationsCard.tsx';
 export { NotificationsScreen } from './NotificationsScreen.tsx';
+export { usePhoneReminders } from './usePhoneReminders.ts';

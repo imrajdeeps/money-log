@@ -58,11 +58,29 @@ In India, Google's fraud protection can block installing an APK from a browser, 
 ### A2. Payments that log themselves — not built
 Dropped with the A2a result: Hisaab does not ask for any SMS permission. Bank messages come in through A1 (*Share, Hisaab*, read into Add expense) and *Paste a payment message*, both read with `parseMessage`. The design of A2 (drafts to confirm for money spent, received, own transfers and autopay notices; reading the inbox when the app opens) is in this file's history, should Google's rules or the way Hisaab is installed change.
 
-### A3. Reminders that arrive while the app is closed
-- Notifications the phone shows by itself, with no server: **the daily nudge** at the owner's time (one repeating alarm, replacing the calendar file in the app), **a card bill** some days before it is due, **due items** (`DUE_LEAD_DAYS`), and **payments waiting** (A2's drafts, when the app last found some). Tapping one opens its page behind the PIN.
-- Package `@capacitor/local-notifications`; Android 13 on asks permission to notify. Inexact times, so no exact-alarm permission: in deep sleep a reminder can come hours late, and the setting says so.
-- Bills and due items are scheduled about a week ahead, worked out again whenever the data changes or the app opens; one last reminder, *Open Hisaab to keep reminders coming*, is set after them. So a bill paid on the website stops being reminded once this phone syncs, and a phone not opened for weeks says why the reminders stopped. Checked after a restart and after an update of the app (Android may remove a permission from an app unused for months: the setting says how to give it back).
-- **On the lock screen** amounts are hidden by default; a switch shows them. Settings, Notifications, a part *On this phone* with a switch for each kind.
+### A3. Reminders that arrive while the app is closed — version 2.5.6
+The owner chose (12 Dec 2026): **all four kinds, each with its own switch**; **the daily nudge only on a day nothing was logged**; **amounts hidden on the lock screen by default**; and the package **`@capacitor/local-notifications`** (Capacitor's own, 8.3.1).
+
+**What reminds, and when** (all worked out on the phone, no server):
+- **Daily nudge:** at the time already chosen for the daily reminder (21:30 unless changed), *Log today's spending*. Left out on a day you already logged something (a payment or income you added that day, on any device that has synced). Tapping it opens *Add expense*.
+- **Card bills:** a credit card's bill with something still to pay, **3 days before** its due day and **on the day**, at 10:00. A bill paid, here or on another device that has synced, is no longer reminded. Tapping it opens the card.
+- **Due items:** Plan's due items not marked done, 3 days before and on the day, at 10:00 (the same `DUE_LEAD_DAYS` as the bell). Tapping it opens Plan, *Due*.
+- **Repeats to log:** a repeat still to log this month (or next), on its day, at 10:00. Tapping it opens Plan.
+- A part turned off in Settings, Features, reminds of nothing, as in the bell (a card's bill is reminded with Plan off, as in the bell). Dismissing a note in the bell does not stop its reminder; marking it done or paying it does.
+
+**How it is kept right.** The phone sets reminders for the next 7 days and works them out again whenever the app opens, the data changes (a sync included) or a setting changes: all pending reminders are cancelled and set again, so nothing is reminded twice or after it was paid. After them, one last reminder, *Open Hisaab to keep reminders coming*, on the 8th day at the daily nudge's time, so a phone not opened for a week says why the reminders stopped. Android keeps them across a restart (the package sets them again after the phone starts). Erase, and signing out, cancel them all.
+
+**Times are not exact.** The package asks for the exact-alarm permission; our manifest takes it out, so Android may hold a reminder back while the phone sleeps deeply (minutes, sometimes longer). The setting says so.
+
+**On the lock screen.** The package marks every reminder *private*, but Android shows a private notification's text on the lock screen unless the phone is set to hide sensitive content. So with *Show amounts in reminders* off (the default), the reminders carry no amounts at all (*Card bill due in 3 days*, *Rent is due to log today*); the amount is one tap away, behind the PIN. Turned on, they say *Blue card: ₹12,400 due in 3 days*. Card and item names are always shown (they are your own words).
+
+**In the app.** Settings, Notifications, a new part **On this phone** (Android app only): *Turn on reminders* (Android 13 on asks permission; if it was refused, a line says to allow it in Android's settings for Hisaab, and a button opens them). Once on: a switch for each kind (all on), the daily nudge's time, *Show amounts in reminders* (off), and a line that times can be a little late. In the app this replaces the calendar-file card; the website keeps the calendar file. These settings stay on this phone (not synced) and Erase clears them.
+
+**Every way in lands behind the PIN.** A tapped reminder waits, like a share or a shortcut, until the PIN screen is out of the way.
+
+**Not in A3:** a reminder for a group balance, budget, goal or net worth (the bell keeps them); exact times; reminders on the website or an iPhone; snoozing.
+
+**Checks:** the rules for what is reminded, and when, are pure functions with tests (the 7 days, the day already logged, a bill paid, Plan off, the lock-screen texts, the last reminder). In the emulator: permission asked and refused and given, a reminder arrives with the app closed (the clock moved on), tapping it with the PIN on, a restart of the phone, Erase cancelling them.
 
 ### A4. Fingerprint and privacy
 - **Fingerprint or face through Android** (`androidx.biometric`, our own plugin; the phone's screen lock as the fallback where Android allows it), in the same App lock row as on the website; the PIN still works. Its setting is a field of its own in the lock settings, with `cleanLock` taught to keep it.
