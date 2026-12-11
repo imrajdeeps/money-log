@@ -36,14 +36,16 @@ function addressEnd(text: string, at: number): number {
 function hideEmails(text: string): string {
   let out = '';
   let done = 0;
-  for (let at = text.indexOf('@'); at !== -1; at = text.indexOf('@', at + 1)) {
+  let at = text.indexOf('@');
+  while (at !== -1) {
     let start = at;
     while (start > done && LOCAL.test(text[start - 1]!)) start--;
     const end = start < at ? addressEnd(text, at) : -1;
-    if (end === -1) continue;
-    out += text.slice(done, start) + '(email)';
-    done = end;
-    at = end - 1;
+    if (end !== -1) {
+      out += text.slice(done, start) + '(email)';
+      done = end;
+    }
+    at = text.indexOf('@', Math.max(at + 1, done));
   }
   return out + text.slice(done);
 }
