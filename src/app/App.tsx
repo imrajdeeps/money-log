@@ -23,12 +23,13 @@ import type { Section } from '../features/home/index.ts';
 import type { Group } from '../core/logic.ts';
 import { groupInAddress, monthInAddress, monthSearch } from '../core/monthAddress.ts';
 import { MonthScreen } from '../features/month/index.ts';
-import { NotificationBell, NotificationsScreen } from '../features/notifications/index.ts';
+import { NotificationBell, NotificationsScreen, usePhoneReminders } from '../features/notifications/index.ts';
 import { planTab } from '../data/phonePrefs.ts';
 import type { PlanTab } from '../data/phonePrefs.ts';
 import { NetWorthHistory, PlanScreen } from '../features/plan/index.ts';
 import { TourHost } from '../features/tour/index.ts';
 import type { OpenTarget } from '../core/notifications.ts';
+import type { ReminderTarget } from '../core/reminders.ts';
 import type { TourPage } from '../core/tour.ts';
 import { VERSION } from '../core/version.ts';
 import { useLang } from '../data/useLang.ts';
@@ -201,7 +202,9 @@ function Shell() {
   // A join link was opened: show where it can be used, once the PIN screen (if any) is out of the way.
   useEffect(() => { if (app.ready && app.joinCode && !app.locked) goPage('groups'); }, [app.ready, app.joinCode, app.locked, goPage]);
   useEffect(() => { if (sms && app.ready && !app.locked) goAdd(); }, [sms, app.ready, app.locked, goAdd]);
-  useNativeEntry({ ready: app.ready, locked: app.locked, goAdd, goAddIncome, goMonth, setSms, setPicture, toast: app.toast });
+  const goTarget = useCallback((to: ReminderTarget) => { if (to.to === 'add') goAdd(); else openNotice(to); }, [goAdd, openNotice]);
+  useNativeEntry({ ready: app.ready, locked: app.locked, goAdd, goAddIncome, goMonth, goTarget, setSms, setPicture, toast: app.toast });
+  usePhoneReminders();
   const clearPicture = useCallback(() => setPicture(null), []);
   useEffect(() => { if (app.ready && app.circleCode && !app.locked) goPage('circle'); }, [app.ready, app.circleCode, app.locked, goPage]);
   // The PIN screen must not sit under an open dialog (they are drawn above the page): close them all before it is painted
