@@ -60,6 +60,7 @@ export function GoalForm({ goal, onDone }: Readonly<{ goal?: Goal; onDone: () =>
   const sv = parseAmount(saved.replace(/[₹,\s]/g, '')) ?? 0;
   const needs = t && date && date >= today && t > sv ? Math.ceil((t - sv) / monthsLeft(date, today)) : null;
 
+  const from = goal ? goal.b : tr('today');
   return (
     <PageDialog title={goal ? tr('Change goal') : tr('New goal')} back={tr('Plan')} onClose={onDone}>
       <form className="flex flex-col gap-[18px]" onSubmit={submit} noValidate>
@@ -75,7 +76,7 @@ export function GoalForm({ goal, onDone }: Readonly<{ goal?: Goal; onDone: () =>
               {categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
-          <p className={ui.hint}>{tr('{0}Log a saving as a payment or add it as a top-up, not both, so it is not counted twice.', category ? tr('Payments you log in {0} from {1} on count towards this goal. ', category, goal ? goal.b : tr('today')) : '')}</p>
+          <p className={ui.hint}>{tr('{0}Log a saving as a payment or add it as a top-up, not both, so it is not counted twice.', category ? tr('Payments you log in {0} from {1} on count towards this goal. ', category, from) : '')}</p>
         </div>
         {needs !== null && t !== null && <p className="m-0 px-3.5 py-3 rounded-xl bg-good-bg text-good text-[14px] leading-5 font-semibold">{tr('Needs {0} a month to reach {1} by {2}.', fmtINR(needs), fmtINR(t), monthLabel(date.slice(0, 7)))}</p>}
         {error && <p className={ui.msg('bad')} role="alert">{error}</p>}

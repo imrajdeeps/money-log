@@ -89,6 +89,18 @@ export function GroupsScreen({ groupId, settings = false, onOpen, openSettings, 
   );
 }
 
+// A trip's days: "3 to 7 Dec" inside one month, else each day it has, joined by a dash.
+function tripDays(starts: string, ends: string | null): string {
+  if (ends && starts.slice(0, 7) === ends.slice(0, 7)) return tr('{0} to {1}', String(Number(starts.slice(8))), shortDate(ends));
+  return [starts, ends].filter(Boolean).map((d) => shortDate(d!)).join(' – ');
+}
+
+// Where you stand in a group, in words.
+function balanceWords(bal: number): string {
+  if (bal === 0) return tr('All settled');
+  return bal > 0 ? tr('{0} owed to you', fmtINR(fromPaise(bal))) : tr('You owe {0}', fmtINR(fromPaise(-bal)));
+}
+
 // One group as a card: its name and kind, who is in it (or a trip's days), what you are owed or owe, and what is new.
 function GroupCard({ id, news, onOpen }: Readonly<{ id: string; news: number; onOpen: () => void }>) {
   const app = useApp();
@@ -96,15 +108,15 @@ function GroupCard({ id, news, onOpen }: Readonly<{ id: string; news: number; on
   const people = activeMembers(app.members, g.id);
   const bal = groupBalances(g.id, app.groupEntries, app.settlements)[app.me ?? ''] ?? 0;
   const names = [...people].sort((a, b) => Number(b.user_id === app.me) - Number(a.user_id === app.me)).map((m) => (m.user_id === app.me ? tr('You') : m.display_name));
-  const who = g.kind === 'trip' && g.starts_on
-    ? tr('{0} people · {1}', people.length, g.ends_on && g.starts_on.slice(0, 7) === g.ends_on.slice(0, 7) ? tr('{0} to {1}', String(Number(g.starts_on.slice(8))), shortDate(g.ends_on)) : [g.starts_on, g.ends_on].filter(Boolean).map((d) => shortDate(d!)).join(' – '))
-    : names.length <= 4 ? listNames(names) : tr('{0} people', people.length);
+  let who: string;
+  if (g.kind === 'trip' && g.starts_on) who = tr('{0} people · {1}', people.length, tripDays(g.starts_on, g.ends_on));
+  else who = names.length <= 4 ? listNames(names) : tr('{0} people', people.length);
   return (
     <button type="button" onClick={onOpen} className="text-left flex flex-col gap-2 bg-card border border-line rounded-card p-4 text-ink cursor-pointer [font-family:inherit] [line-height:inherit]">
       <span className="flex justify-between items-center gap-2"><span className="text-[17px] font-bold">{g.name}</span><span className="px-2 py-0.5 rounded-md bg-press text-[12px] font-semibold">{kindLabel(g.kind)}{g.closed_at ? tr(' (closed)') : ''}</span></span>
       <span className="text-[13px] text-muted">{who}</span>
       <span className="flex justify-between items-center gap-2 pt-1">
-        <span className={ui.cx('text-[16px] font-bold tabular-nums', bal > 0 ? 'text-good' : bal < 0 ? 'text-bad' : 'text-muted')}>{bal === 0 ? tr('All settled') : bal > 0 ? tr('{0} owed to you', fmtINR(fromPaise(bal))) : tr('You owe {0}', fmtINR(fromPaise(-bal)))}</span>
+        <span className={ui.cx('text-[16px] font-bold tabular-nums', ui.signInk(bal))}>{balanceWords(bal)}</span>
         {news > 0 && <span className="px-2 py-0.5 rounded-full bg-warn-bg text-warn text-[12px] font-bold">{tr('{0} new', news)}</span>}
       </span>
     </button>

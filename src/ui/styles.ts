@@ -181,6 +181,11 @@ export const meter = (tone: MeterTone, margin = 'mt-2 mb-1.5') =>
 /** words in a tone's colour, on a light tint of it (a tag) or on the card (a line); with no tone they are muted */
 export const TONE_TINT = { good: 'text-good bg-good-bg', bad: 'text-bad bg-bad-bg', warn: 'text-warn bg-warn-bg' } as const;
 export const TONE_INK = { good: 'text-good', bad: 'text-bad', warn: 'text-warn' } as const;
+/** a figure's colour by its sign: green above zero, red below, muted at zero */
+export function signInk(n: number): string {
+  if (n > 0) return 'text-good';
+  return n < 0 ? 'text-bad' : 'text-muted';
+}
 /** the words beside a meter ("2,000 left") */
 /** the words beside a budget meter, as a small tinted tag, so "nearly used" and "over" read even without the bar's colour */
 export const meterWords = (tone?: 'good' | 'bad' | 'warn' | '') =>

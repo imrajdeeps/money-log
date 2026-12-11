@@ -24,6 +24,7 @@ import { tripDatesLabel } from '../../core/groupSummary.ts';
 import { personLetters } from '../../core/profile.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
+import { byCodeUnit } from '../../core/textOrder.ts';
 
 // The line under an expense in the history: who paid; for a month a repeat logged (2.2), "Every month · logged by Aarav · you paid ₹18,000".
 function expenseLine(e: Entry, me: string, nameOf: (uid: string) => string): string {
@@ -33,7 +34,19 @@ function expenseLine(e: Entry, me: string, nameOf: (uid: string) => string): str
   return e.owner_id === e.paid_by ? tr('Every month · {0}', paid) : tr('Every month · logged by {0} · {1}', who(e.owner_id), paid);
 }
 
-const owes = (paise: number): string => (paise === 0 ? tr('All settled') : paise > 0 ? tr('is owed {0}', fmtINR(fromPaise(paise))) : tr('owes {0}', fmtINR(fromPaise(-paise))));
+// Where someone else stands in the group, and where you stand.
+function owes(paise: number): string {
+  if (paise === 0) return tr('All settled');
+  return paise > 0 ? tr('is owed {0}', fmtINR(fromPaise(paise))) : tr('owes {0}', fmtINR(fromPaise(-paise)));
+}
+function mine(b: number): string {
+  if (b === 0) return tr('Settled');
+  return b > 0 ? tr('You are owed {0}', fmtINR(fromPaise(b))) : tr('You owe {0}', fmtINR(fromPaise(-b)));
+}
+
+// The couple's sentence and an expense's figure: green where you are owed, red where you owe.
+const PARTNER_INK = { owed: 'text-good', late: 'text-bad', muted: 'text-muted' } as const;
+const EFFECT_INK = { owed: 'text-good', owe: 'text-bad', none: '' } as const;
 
 type LedgerItem = { kind: 'expense'; date: string; at: string; e: Entry } | { kind: 'settle'; date: string; at: string; s: Settlement };
 
@@ -42,12 +55,11 @@ function BalancesCard({ people, former, bal, me, nameOf, partnerLine }: Readonly
   group: Group; people: Member[]; former: Member[]; bal: Record<string, number>; me: string; nameOf: (uid: string) => string; partnerLine: ReturnType<typeof coupleLine> | null;
 }>) {
   if (partnerLine) {
-    return <p className={ui.cx('m-0 bg-card border border-line rounded-card px-4 py-3.5 text-[16px] font-bold', partnerLine.tone === 'owed' ? 'text-good' : partnerLine.tone === 'late' ? 'text-bad' : 'text-muted')}>{partnerLine.text}</p>;
+    return <p className={ui.cx('m-0 bg-card border border-line rounded-card px-4 py-3.5 text-[16px] font-bold', PARTNER_INK[partnerLine.tone])}>{partnerLine.text}</p>;
   }
   const tints = ['bg-good-bg text-good', 'bg-warn-bg text-warn', 'bg-tint-blue text-tint-blue-ink', 'bg-press text-ink'];
   const rows = [...people.map((m) => ({ id: m.user_id, label: nameOf(m.user_id), name: m.display_name })), ...former.filter((m) => (bal[m.user_id] ?? 0) !== 0).map((m) => ({ id: m.user_id, label: tr('{0} (left)', m.display_name), name: m.display_name }))]
     .sort((a, b) => Number(a.id === me) - Number(b.id === me));
-  const mine = (b: number) => (b === 0 ? tr('Settled') : b > 0 ? tr('You are owed {0}', fmtINR(fromPaise(b))) : tr('You owe {0}', fmtINR(fromPaise(-b))));
   return (
     <section className="flex flex-col gap-2">
       <h3 className="m-0 text-[16px] leading-[22px] font-[650] text-ink">{tr('Balances')}</h3>
@@ -58,7 +70,7 @@ function BalancesCard({ people, former, bal, me, nameOf, partnerLine }: Readonly
             <li key={p.id} className={ui.cx('grid grid-cols-[40px_minmax(0,1fr)_auto] gap-3 items-center min-h-[62px]', i > 0 && 'border-t border-line')}>
               <span className={ui.cx('w-10 h-10 rounded-full flex items-center justify-center text-[14px] font-bold', p.id === me ? 'bg-[#104A30] text-[#C9E96A]' : tints[i % tints.length])} aria-hidden="true">{personLetters(p.name)}</span>
               <span className="text-[16px] font-semibold truncate">{p.label}</span>
-              <span className={ui.cx('text-[15px] font-bold tabular-nums text-right', b > 0 ? 'text-good' : b < 0 ? 'text-bad' : 'text-muted')}>{p.id === me ? mine(b) : owes(b)}</span>
+              <span className={ui.cx('text-[15px] font-bold tabular-nums text-right', ui.signInk(b))}>{p.id === me ? mine(b) : owes(b)}</span>
             </li>
           );
         })}
@@ -95,7 +107,7 @@ function LedgerRow({ it, first, me, people, nameOf, onOpen }: Readonly<{ it: Led
         {day(e.entry_date)}
         <span className="flex flex-col min-w-0"><span className="text-[15px] font-semibold truncate">{e.note ? e.note.split(' · ')[0] : e.category}</span><span className="text-[13px] text-muted truncate">{[e.entry_date > isoDate() ? tr('Upcoming') : '', expenseLine(e, me, nameOf)].filter(Boolean).join(' · ')}</span></span>
         <span className="flex flex-col items-end">
-          <span className={ui.cx('text-[15px] font-bold tabular-nums', effect.side === 'owed' ? 'text-good' : effect.side === 'owe' ? 'text-bad' : '')}>{effect.side === 'none' ? fmtINR(e.amount) : fmtINR(effect.amount)}</span>
+          <span className={ui.cx('text-[15px] font-bold tabular-nums', EFFECT_INK[effect.side])}>{effect.side === 'none' ? fmtINR(e.amount) : fmtINR(effect.amount)}</span>
           {effect.side !== 'none' && <span className={ui.cx('text-[12px] font-semibold', effect.side === 'owed' ? 'text-good' : 'text-bad')}>{effect.side === 'owed' ? tr('you are owed') : tr('you owe')}</span>}
         </span>
       </button>
@@ -158,7 +170,7 @@ export function GroupDetail({ group, onBack, onSettings, onAdd }: Readonly<{ gro
   const items = useMemo<LedgerItem[]>(() => [
     ...ledger(app.groupEntries, group.id).map((e): LedgerItem => ({ kind: 'expense', date: e.entry_date, at: e.created_at, e })),
     ...app.settlements.filter((s) => s.group_id === group.id && !s.deleted_at).map((s): LedgerItem => ({ kind: 'settle', date: s.settle_date, at: s.created_at, s })),
-  ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.at < b.at ? 1 : -1)), [app.groupEntries, app.settlements, group.id]);
+  ].sort((a, b) => byCodeUnit(b.date, a.date) || (a.at < b.at ? 1 : -1)), [app.groupEntries, app.settlements, group.id]);
 
   async function record(ev: SubmitEvent) {
     ev.preventDefault();
