@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useApp } from '../../data/context.tsx';
 import { reminderPrefs } from '../../data/phonePrefs.ts';
-import { reminderPermission, setReminders } from '../../data/phoneReminders.ts';
+import { checkReminderPermission, currentPermission, onPermission, setReminders } from '../../data/phoneReminders.ts';
 import type { Permission } from '../../data/phoneReminders.ts';
 import { isNativeApp } from '../../data/native.ts';
 import { isoDate, parseTs } from '../../core/logic.ts';
@@ -26,17 +26,12 @@ function useComingBack(): number {
   return n;
 }
 
-/** Whether Hisaab may notify, asked again whenever it comes back to the screen. `asked` is bumped after the person answers. */
-export function useReminderPermission(native: boolean, asked = 0): Permission | null {
+/** Whether Hisaab may notify, one answer for the whole page (data/phoneReminders.ts), asked again whenever it comes back to the screen. */
+export function useReminderPermission(native: boolean): Permission | null {
   const back = useComingBack();
-  const [perm, setPerm] = useState<Permission | null>(null);
-  useEffect(() => {
-    if (!native) return;
-    let live = true;
-    void reminderPermission().then((p) => { if (live) setPerm(p); });
-    return () => { live = false; };
-  }, [native, back, asked]);
-  return perm;
+  const perm = useSyncExternalStore(onPermission, currentPermission);
+  useEffect(() => { if (native) void checkReminderPermission(); }, [native, back]);
+  return native ? perm : null;
 }
 
 // The Android app's reminders while it is closed (2.5.6, A3): worked out from what the phone holds, and set again (all of them) when

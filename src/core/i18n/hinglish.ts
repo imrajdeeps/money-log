@@ -2018,7 +2018,7 @@ export const HINGLISH: Record<string, string> = {
   'Reminders are off.': 'Reminders off hain.',
   'Turn off reminders': 'Reminders off karein',
   'Android is not letting Hisaab show notifications. Allow them for Hisaab in Android\'s settings.': 'Android, Hisaab ko notifications nahin dikhane de raha. Android ki settings mein Hisaab ke liye inhein allow karein.',
-  'Open Android\'s settings': 'Android ki settings kholein',
   'Open Android\'s Settings, Apps, Hisaab, Notifications.': 'Android ki Settings, Apps, Hisaab, Notifications kholein.',
   'Without notifications Hisaab cannot remind you. You can turn them on later.': 'Notifications ke bina Hisaab aapko yaad nahin dila sakta. Aap inhein baad mein on kar sakte hain.',
+  'Allow notifications': 'Notifications allow karein',
 };

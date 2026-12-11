@@ -4,13 +4,15 @@
 import type { DueItem } from './blocks.ts';
 import type { OpenTarget } from './notifications.ts';
 import { DUE_LEAD_DAYS } from './notifications.ts';
-import { dueRelative } from './blocks.ts';
+import { daysBetween, dueRelative } from './blocks.ts';
 import { daysAfter } from './cards.ts';
 import { shortDate } from './format.ts';
 import { fmtINR } from './logic.ts';
 import { scheduledDate } from './recurring.ts';
 import type { RecurItem } from './recurring.ts';
 import { tr } from './i18n.ts';
+import { byCodeUnit } from './textOrder.ts';
+import { cleanReminderTime } from './reminder.ts';
 
 export type ReminderKind = 'daily' | 'bills' | 'due' | 'repeats';
 export const REMINDER_KINDS: readonly ReminderKind[] = ['daily', 'bills', 'due', 'repeats'];
@@ -59,8 +61,6 @@ export function reminderId(key: string): number {
   return (h >>> 0) % 0x7fffffff || 1;
 }
 
-const daysFrom = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
-
 // The days a dated thing is reminded: DUE_LEAD_DAYS before, and on the day.
 const leadDays = (due: string): string[] => [daysAfter(due, -DUE_LEAD_DAYS), due];
 
@@ -81,7 +81,7 @@ function dailyReminders(i: ReminderInput, days: readonly string[]): Reminder[] {
 
 function billReminders(i: ReminderInput): Reminder[] {
   return i.bills.filter((b) => b.left > 0).flatMap((b) => leadDays(b.due).map((day): Reminder => {
-    const days = daysFrom(day, b.due);
+    const days = daysBetween(day, b.due);
     return {
       id: reminderId(`bill:${b.cardId}:${b.due}:${day}`), day, time: MORNING,
       title: days === 0 ? tr('{0} bill is due today', b.name) : tr('{0} bill is due {1}', b.name, dueRelative(days)),
@@ -96,7 +96,7 @@ function dueReminders(i: ReminderInput): Reminder[] {
     if (item.done || !item.due) return [];
     const due = item.due;
     return leadDays(due).map((day): Reminder => {
-      const days = daysFrom(day, due);
+      const days = daysBetween(day, due);
       return {
         id: reminderId(`due:${item.k}:${due}:${day}`), day, time: MORNING,
         title: days === 0 ? tr('{0} is due today', item.title) : tr('{0} is due {1}', item.title, dueRelative(days)),
@@ -134,7 +134,7 @@ export function plannedReminders(i: ReminderInput): Reminder[] {
     .flatMap((k) => kinds[k]())
     .filter((r) => r.day >= i.today && r.day <= last && (r.day > i.today || r.time > i.now));
   const unique = [...new Map(soon.map((r) => [r.id, r])).values()];
-  unique.sort((a, b) => `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`) || a.id - b.id);
+  unique.sort((a, b) => byCodeUnit(`${a.day} ${a.time}`, `${b.day} ${b.time}`) || a.id - b.id);
   const after = daysAfter(i.today, REMINDER_DAYS);
   unique.push({
     id: reminderId('keep-coming'), day: after, time: i.dailyTime,
@@ -159,7 +159,6 @@ export function repeatsAhead(items: readonly RecurItem[], today: string): Repeat
 export interface ReminderPrefs { on: boolean; off: ReminderKind[]; time: string; amounts: boolean }
 
 const isKind = (v: unknown): v is ReminderKind => REMINDER_KINDS.includes(v as ReminderKind);
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** What was stored, checked: anything unknown falls back (off, every kind, the given time, no amounts). */
 export function cleanReminderPrefs(raw: unknown, time: string): ReminderPrefs {
@@ -167,7 +166,7 @@ export function cleanReminderPrefs(raw: unknown, time: string): ReminderPrefs {
   return {
     on: o.on === true,
     off: Array.isArray(o.off) ? [...new Set(o.off.filter(isKind))] : [],
-    time: typeof o.time === 'string' && TIME_RE.test(o.time) ? o.time : time,
+    time: typeof o.time === 'string' && cleanReminderTime(o.time) === o.time ? o.time : time,
     amounts: o.amounts === true,
   };
 }

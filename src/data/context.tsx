@@ -14,7 +14,7 @@ import { checkPin, cleanLock, coverAtStart, makeLock, registerFailure, secondsTo
 import { clearLastActive, loadLastActive, saveLastActive } from './lockSeen.ts';
 import { enrolBiometric, verifyBiometric } from './biometric.ts';
 import { clearLastBackup } from './backupSeen.ts';
-import { clearAccountPrefs } from './phonePrefs.ts';
+import { clearAccountPrefs, reminderPrefs } from './phonePrefs.ts';
 import { dismissNotice as dismissNoticeIn, dismissedKeys, enabledKinds, setNoticeKind as setNoticeKindIn, showDismissedAgain } from '../core/notifications.ts';
 import type { NoticeKind } from '../core/noticeKinds.ts';
 import { chosenFeatures as chosenFeaturesIn, featuresOn, setCheckInDay as setCheckInDayIn, setFeature as setFeatureIn, worthLocked } from '../core/features.ts';
@@ -852,7 +852,11 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
   const changePassword = useCallback(async (password: string) => { await engine().changePassword(password); setRecovering(false); }, []);
   const signOutOthers = useCallback(() => engine().signOutOthers(), []);
   const signOutEverywhere = useCallback(() => engine().signOutEverywhere(), []);
-  const signOut = useCallback(async () => { await engRef.current?.sync.signOut(); setRecovering(false); }, []);
+  const signOut = useCallback(async () => {
+    await engRef.current?.sync.signOut();
+    setRecovering(false);
+    reminderPrefs.save({ ...reminderPrefs.load(), on: false }); // 2.5.6: no reminders about the account on a phone it left
+  }, []);
   const eraseAll = useCallback(async () => {
     await engRef.current?.sync.eraseAll();
     clearProfile(); // the name and the WhatsApp number are on this device too

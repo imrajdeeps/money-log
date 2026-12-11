@@ -2018,7 +2018,7 @@ export const HI: Record<string, string> = {
   'Reminders are off.': 'रिमाइंडर बंद हैं।',
   'Turn off reminders': 'रिमाइंडर बंद करें',
   'Android is not letting Hisaab show notifications. Allow them for Hisaab in Android\'s settings.': 'Android, Hisaab को नोटिफ़िकेशन नहीं दिखाने दे रहा। Android की सेटिंग्स में Hisaab के लिए इन्हें चालू करें।',
-  'Open Android\'s settings': 'Android की सेटिंग्स खोलें',
   'Open Android\'s Settings, Apps, Hisaab, Notifications.': 'Android की Settings, Apps, Hisaab, Notifications खोलें।',
   'Without notifications Hisaab cannot remind you. You can turn them on later.': 'नोटिफ़िकेशन के बिना Hisaab आपको याद नहीं दिला सकता। आप इन्हें बाद में चालू कर सकते हैं।',
+  'Allow notifications': 'नोटिफ़िकेशन चालू करें',
 };

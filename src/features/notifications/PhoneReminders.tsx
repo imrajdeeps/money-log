@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { reminderPrefs } from '../../data/phonePrefs.ts';
 import { saveReminderTime } from '../../data/reminderTime.ts';
 import { askReminderPermission } from '../../data/phoneReminders.ts';
@@ -43,26 +42,30 @@ function openAndroidSettings(toast: (m: string) => void): void {
 export function PhoneReminders() {
   const app = useApp();
   const prefs = reminderPrefs.use();
-  const [asked, setAsked] = useState(0);
-  const perm = useReminderPermission(true, asked);
+  const perm = useReminderPermission(true);
   const save = (p: Partial<ReminderPrefs>) => reminderPrefs.save({ ...prefs, ...p });
 
   async function turnOn() {
     const p = await askReminderPermission();
-    setAsked((n) => n + 1);
     if (p === 'granted') { save({ on: true }); app.toast(tr('Reminders are on.')); return; }
     app.toast(tr('Without notifications Hisaab cannot remind you. You can turn them on later.'));
   }
   function setKind(kind: ReminderKind, on: boolean) {
     save({ off: on ? prefs.off.filter((k) => k !== kind) : [...prefs.off, kind] });
   }
+  // Allow again: Android asks if it still may, else its settings for Hisaab open.
+  async function allow() {
+    if ((await askReminderPermission()) !== 'granted') openAndroidSettings(app.toast);
+  }
   function setTime(value: string) {
+    if (value === '') return; // cleared while typing: the time stays until a new one is chosen
     const t = cleanReminderTime(value);
     save({ time: t });
     saveReminderTime(t);
   }
 
-  const blocked = perm === 'denied';
+  // Refused for good, or reminders on but Android no longer allows them (taken away in its settings, or after months unused)
+  const blocked = perm === 'denied' || (prefs.on && perm === 'prompt');
   return (
     <section className="flex flex-col gap-2">
       <h3 className="m-0 text-[16px] leading-[22px] font-[650] text-ink">{tr('On this phone')}</h3>
@@ -70,7 +73,7 @@ export function PhoneReminders() {
       {blocked && (
         <div className="flex flex-col gap-2">
           <p className="m-0 text-[14px] leading-5 text-ink">{tr("Android is not letting Hisaab show notifications. Allow them for Hisaab in Android's settings.")}</p>
-          <button type="button" className={ui.btn('outline', 'none', 'min-h-12 text-[15px]')} onClick={() => openAndroidSettings(app.toast)}>{tr("Open Android's settings")}</button>
+          <button type="button" className={ui.btn('outline', 'none', 'min-h-12 text-[15px]')} onClick={() => { void allow(); }}>{tr('Allow notifications')}</button>
         </div>
       )}
       {!prefs.on && !blocked && <button type="button" className={ui.btn('solid', 'none', 'min-h-12 text-[15px]')} onClick={() => { void turnOn(); }}>{tr('Turn on reminders')}</button>}

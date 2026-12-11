@@ -15,22 +15,37 @@ function permissionOf(state: PermissionState): Permission {
   return state === 'denied' ? 'denied' : 'prompt';
 }
 
-/** Whether Hisaab may show notifications (Android 13 on asks; older ones allow it unless turned off in Android's settings). */
-export async function reminderPermission(): Promise<Permission> {
-  try { return permissionOf((await LocalNotifications.checkPermissions()).display); } catch { return 'denied'; }
+// Whether Hisaab may show notifications (Android 13 on asks; older ones allow it unless turned off in Android's settings). One answer
+// for the whole page, so the settings screen and the part that sets the reminders never disagree. null: not asked Android yet.
+// Android reports a permission given and later taken away as 'prompt', not 'denied'.
+let permission: Permission | null = null;
+const permListeners = new Set<() => void>();
+function setPermission(p: Permission): Permission {
+  if (p !== permission) { permission = p; permListeners.forEach((f) => f()); }
+  return p;
+}
+export const currentPermission = (): Permission | null => permission;
+export function onPermission(fn: () => void): () => void { permListeners.add(fn); return () => { permListeners.delete(fn); }; }
+
+/** Asks Android what it allows now (no question shown). */
+export async function checkReminderPermission(): Promise<Permission> {
+  try { return setPermission(permissionOf((await LocalNotifications.checkPermissions()).display)); } catch { return setPermission('denied'); }
 }
 
-/** Asks Android (it shows its own question once; after a refusal it answers at once). */
+/** Asks Android (it shows its own question at most twice; after that it answers at once). */
 export async function askReminderPermission(): Promise<Permission> {
-  try { return permissionOf((await LocalNotifications.requestPermissions()).display); } catch { return 'denied'; }
+  try { return setPermission(permissionOf((await LocalNotifications.requestPermissions()).display)); } catch { return setPermission('denied'); }
 }
 
 // Android 8 on files every notification under a channel the person can mute in Android's settings. Its name follows the app's
 // language at the time it is made. Private: on a lock screen set to hide sensitive content, only "Hisaab" shows.
+// Android 7 has no channels (the package refuses): the reminders are set all the same.
 let channelMade = false;
 async function makeChannel(): Promise<void> {
   if (channelMade) return;
-  await LocalNotifications.createChannel({ id: CHANNEL, name: tr('Reminders'), description: tr('Bills, due items, repeats and the daily nudge'), importance: 3, visibility: 0 });
+  try {
+    await LocalNotifications.createChannel({ id: CHANNEL, name: tr('Reminders'), description: tr('Bills, due items, repeats and the daily nudge'), importance: 3, visibility: 0 });
+  } catch { /* before Android 8: no channel needed */ }
   channelMade = true;
 }
 
@@ -52,7 +67,12 @@ export function setReminders(list: readonly Reminder[]): Promise<void> {
     try {
       const pending = (await LocalNotifications.getPending()).notifications;
       if (pending.length > 0) await LocalNotifications.cancel({ notifications: pending.map((n) => ({ id: n.id })) });
-      if (list.length === 0) return;
+      if (list.length === 0) {
+        await LocalNotifications.removeAllDeliveredNotifications(); // turned off or erased: none left showing either
+        return;
+      }
+      // Checked again just before: the package would otherwise ask by itself, a question nobody asked for
+      if ((await checkReminderPermission()) !== 'granted') return;
       await makeChannel();
       await LocalNotifications.schedule({
         notifications: list.map((r) => ({
@@ -70,7 +90,7 @@ export function setReminders(list: readonly Reminder[]): Promise<void> {
 /** Calls `on` with where each tapped reminder goes, the one that opened the app included (Android keeps it until asked). */
 export function listenReminderTaps(on: (to: ReminderTarget) => void): () => void {
   const handle = LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
-    const to = readTarget((a.notification.extra as { open?: unknown } | undefined)?.open);
+    const to = readTarget((a.notification?.extra as { open?: unknown } | undefined)?.open);
     if (to) on(to);
   });
   return () => { void handle.then((h) => h.remove()).catch(() => undefined); };
