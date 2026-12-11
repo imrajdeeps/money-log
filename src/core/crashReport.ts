@@ -64,6 +64,6 @@ export function buildReport(list: readonly Crash[], ctx: ReportContext): string 
     `Browser: ${clip(ctx.userAgent, 200)}`,
     `Language: ${ctx.lang}; ${ctx.online ? 'online' : 'offline'}; ${ctx.standalone ? 'installed app' : 'in the browser'}`,
   ].join('\n');
-  const body = list.map((c, i) => [`#${i + 1} (${c.where}, ${c.at})`, `${c.name ? `${c.name}: ` : ''}${c.message}`, c.stack].filter(Boolean).join('\n'));
+  const body = list.map((c, i) => [`#${i + 1} (${c.where}, ${c.at})`, (c.name ? c.name + ': ' : '') + c.message, c.stack].filter(Boolean).join('\n'));
   return [head, ...body].join('\n\n');
 }

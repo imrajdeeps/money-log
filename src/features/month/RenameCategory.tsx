@@ -75,7 +75,7 @@ export function RenameCategory({ from, onClose, onDone }: Readonly<{ from: strin
       className="sheet"
       onClose={(e) => { if (e.target === e.currentTarget) onClose(); }}
       onCancel={(e) => { if (busy) e.preventDefault(); }}
-      onClick={(e) => { if (e.target === ref.current && !busy) close(); }}
+      onClick={(e) => { if (e.target === e.currentTarget && !busy) close(); }}
       aria-labelledby="rename-category-title"
     >
       <form onSubmit={check} noValidate>

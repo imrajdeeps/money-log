@@ -31,7 +31,8 @@ function lineOf(item: WorthItem, worked: Worked | undefined, today: string): { t
     const l = accountLine(item, s, worked);
     return { text: l.text, tag: l.tag === 'check' ? tr('check in') : tr('estimated') };
   }
-  const emi = item.e > 0 ? ` · ${tr('EMI {0}', fmtINR(item.e))}${item.r > 0 ? ` ${tr('at {0}% a year', item.r)}` : ''}` : '';
+  const rate = item.r > 0 ? ' ' + tr('at {0}% a year', item.r) : '';
+  const emi = item.e > 0 ? ` · ${tr('EMI {0}', fmtINR(item.e))}${rate}` : '';
   return { text: `${classLabel(item.s, item.c)}${emi}`, tag: isEstimated(item, today) ? tr('estimated') : null };
 }
 

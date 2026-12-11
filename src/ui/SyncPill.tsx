@@ -8,7 +8,7 @@ export function SyncPill({ onOpenSettings }: Readonly<{ onOpenSettings: () => vo
   const app = useApp();
   const s = app.sync;
   let label = '';
-  let cls: PillTone = 'idle';
+  let cls: PillTone;
   let action = app.syncNow;
   switch (s.mode) {
     case 'local': label = tr('This device only'); cls = 'muted'; action = onOpenSettings; break;

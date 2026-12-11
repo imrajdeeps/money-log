@@ -380,7 +380,11 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch { /* the address bar is only cosmetic */ }
   }, []);
 
-  const engine = () => { const e = engRef.current; if (!e) throw new Error(tr('The app is still starting.')); return e.sync; };
+  const engine = () => {
+    const e = engRef.current;
+    if (!e) throw new Error(tr('The app is still starting.'));
+    return e.sync;
+  };
   const createGroup = useCallback((name: string, kind: GroupKind, displayName: string) => engine().createGroup(name, kind, displayName), []);
   const joinGroup = useCallback(async (code: string, displayName: string) => { const id = await engine().joinGroup(code, displayName); clearJoinCode(); return id; }, [clearJoinCode]);
   const resetInvite = useCallback((groupId: string) => engine().resetInvite(groupId), []);

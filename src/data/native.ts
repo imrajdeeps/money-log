@@ -9,10 +9,11 @@ export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
 /** The website's address, for links made inside the app. VITE_SITE_URL changes it for another copy of Hisaab. */
 export const SITE_URL: string = import.meta.env?.VITE_SITE_URL || 'https://imrajdeeps.github.io/money-log/';
 
+/** The website's root as seen from the page that is open (in a browser, where the app runs). */
+export const webAppUrl = (pageUrl: string = globalThis.location?.href ?? SITE_URL): string => appRootUrl(pageUrl, BASEPATH);
+
 /** The app's address for links that leave this phone (invitations, the password reset email, the calendar reminder). */
-export function publicAppUrl(native = isNativeApp(), pageUrl = globalThis.location?.href ?? SITE_URL): string {
-  return native ? SITE_URL : appRootUrl(pageUrl, BASEPATH);
-}
+export const publicAppUrl = (): string => (isNativeApp() ? SITE_URL : webAppUrl());
 
 /**
  * Android's Back inside the app: the app (MainActivity.java) asks this first. An open dialog or sheet is closed, as Escape would

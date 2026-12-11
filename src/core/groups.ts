@@ -155,7 +155,11 @@ export function percentShares(total: number, parts: { id: string; pct: number }[
   const t = toPaise(total);
   const rows = parts.map((p) => { const raw = (t * p.pct) / 100; return { id: p.id, paise: Math.floor(raw + 1e-9), rem: raw - Math.floor(raw + 1e-9) }; });
   let left = t - rows.reduce((a, r) => a + r.paise, 0);
-  for (const r of [...rows].sort((a, b) => b.rem - a.rem || (a.id < b.id ? -1 : 1))) { if (left <= 0) break; r.paise++; left--; }
+  for (const r of [...rows].sort((a, b) => b.rem - a.rem || (a.id < b.id ? -1 : 1))) {
+    if (left <= 0) break;
+    r.paise++;
+    left--;
+  }
   const out: Shares = {};
   for (const r of rows) if (r.paise > 0) out[r.id] = fromPaise(r.paise);
   return out;

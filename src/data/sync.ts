@@ -348,7 +348,12 @@ export function createSync(opts: SyncOptions) {
       }
       let first: SyncError | null = null;
       for (const one of chunk) {
-        try { await send([one]); } catch (e) { if (!isRefusal(e)) throw e; first ??= e; }
+        try {
+          await send([one]);
+        } catch (e) {
+          if (!isRefusal(e)) throw e;
+          first ??= e;
+        }
       }
       return first;
     };

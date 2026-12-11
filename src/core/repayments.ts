@@ -4,7 +4,7 @@
 // Pure: no DOM, no storage.
 import type { Entry } from './logic.ts';
 import type { Debt, Settlement } from './groups.ts';
-import { fromPaise, simplifyDebts, toPaise } from './groups.ts';
+import { fromPaise, toPaise } from './groups.ts';
 import { byCodeUnit } from './textOrder.ts';
 
 /** One thing a pair's payment is made of: a shared expense (its name), or money already paid back between them (what = null). */
@@ -87,11 +87,6 @@ function cancelLoops(edges: Edge[]): void {
       for (const e of loop) { e.paise -= least; e.loop += least; }
     }
   }
-}
-
-/** The list the group shows: simplified, or pair by pair. */
-export function settleList(simplify: boolean, gid: string, entries: readonly Entry[], settlements: readonly Settlement[], balances: Record<string, number>): Debt[] {
-  return simplify ? simplifyDebts(balances) : pairwiseDebts(gid, entries, settlements);
 }
 
 /** The parts of one pair's payment, grouped for a line: the expense names (in order, each once) with their total, and what was paid back. */

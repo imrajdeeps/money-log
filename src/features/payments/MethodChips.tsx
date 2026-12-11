@@ -10,7 +10,7 @@ interface Props {
 }
 
 // Tap a method to choose it, tap it again to clear it.
-export function MethodChips({ value, onChange, options, bare = false }: Props) {
+export function MethodChips({ value, onChange, options, bare = false }: Readonly<Props>) {
   return (
     <fieldset className={bare ? ui.chipsBare : ui.chips}>
       <legend>{tr('Method')}</legend>

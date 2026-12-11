@@ -153,7 +153,7 @@ function UpdateActions({ u, onEdit, onDelete, onClose }: Readonly<{ u: NetUpdate
   const src = sourceText(u);
   return (
     <dialog ref={ref} className="sheet" aria-label={tr('The update of {0}', longDate(u.d))}
-      onClose={(e) => { if (e.target === e.currentTarget) onClose(); }} onClick={(e) => { if (e.target === ref.current) close(); }}>
+      onClose={(e) => { if (e.target === e.currentTarget) onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="flex flex-col gap-1 mt-2.5">
         <span className="text-[13px] text-muted">{src ? `${src} · ${longDate(u.d)}` : longDate(u.d)}</span>
         <span className="text-[28px] leading-[34px] font-extrabold tabular-nums">{fmtINR(u.a)}</span>

@@ -46,7 +46,7 @@ export function ExpenseDialog({ entry, group, onClose }: Readonly<{ entry: Entry
   }
 
   return (
-    <dialog ref={ref} onClose={(e) => { if (e.target === e.currentTarget) onClose(); }} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }} aria-labelledby="exp-title">
+    <dialog ref={ref} onClose={(e) => { if (e.target === e.currentTarget) onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) ref.current?.close(); }} aria-labelledby="exp-title">
       <h2 id="exp-title">{entry.category}</h2>
       <ul className={ui.facts + ' text-[13px]'}>
         <li><b>{tr('Total')}</b>{tr(': {0} on {1}', fmtINR(entry.amount), shortDate(entry.entry_date))}</li>

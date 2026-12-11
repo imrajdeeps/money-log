@@ -68,7 +68,7 @@ const CARD_ACTION =
 
 // One tile: a title, then what it shows. A tile with onOpen is a single big target (an invisible button stretched over it), so its
 // text stays plain text for screen readers and the button says what it opens.
-export function BentoCard({ title, span = 4, half = false, tall = false, pad = 'wide', gap = 6, hero = false, chevron = false, onOpen, openLabel, action, children }: CardProps) {
+export function BentoCard({ title, span = 4, half = false, tall = false, pad = 'wide', gap = 6, hero = false, chevron = false, onOpen, openLabel, action, children }: Readonly<CardProps>) {
   const id = useId();
   const place = useContext(TileSpan);
   const cls = ui.cx(

@@ -155,7 +155,7 @@ export function RepeatSheet({ r, group, me, nameOf, onClose }: Readonly<{ r: Gro
   const admin = app.members.some((m) => m.group_id === group.id && m.user_id === me && !m.left_at && m.role === 'admin');
   return (
     <dialog ref={ref} className="sheet" aria-label={tr('{0}, every month', repeatName(r))}
-      onClose={(e) => { if (e.target === e.currentTarget) onClose(); }} onClick={(e) => { if (e.target === ref.current) close(); }}>
+      onClose={(e) => { if (e.target === e.currentTarget) onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="flex flex-col gap-1 mt-2.5">
         <span className="text-[13px] text-muted">{tr('{0} · every month on the {1} · set up by {2}', group.name, ordinal(r.day), setUpBy)}</span>
         <span className="text-[24px] leading-[30px] font-extrabold tabular-nums">{repeatName(r)} · {fmtINR(r.amount)}</span>

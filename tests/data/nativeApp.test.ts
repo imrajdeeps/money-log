@@ -9,7 +9,8 @@ Object.assign(globalThis, { window: { addEventListener: (t: string, f: () => voi
 Object.defineProperty(globalThis.navigator, 'serviceWorker', { configurable: true, value: { controller: null, addEventListener: () => undefined, register: async (u: string) => { registered.push(u); return { update: async () => undefined }; } } });
 const { startWorker } = await import('../../src/data/updates.ts');
 const { saveFile } = await import('../../src/ui/files.ts');
-const { SITE_URL, publicAppUrl, backInApp } = await import('../../src/data/native.ts');
+const { SITE_URL, publicAppUrl, webAppUrl, backInApp } = await import('../../src/data/native.ts');
+const { Capacitor } = await import('@capacitor/core');
 const { readIncoming } = await import('../../src/data/nativeBridge.ts');
 const { cleanShared } = await import('../../src/features/payments/smsParse.ts');
 const paths = await import('../../src/core/paths.ts');
@@ -44,10 +45,17 @@ test('a shared message is trimmed to 2,000 characters, as one in the address', (
 });
 
 test('links made in the app point at the website, never at the app\'s own https://localhost', () => {
-  assert.equal(publicAppUrl(true, 'https://localhost/settings'), SITE_URL);
+  const real = Capacitor.isNativePlatform;
+  try {
+    Capacitor.isNativePlatform = () => true;
+    assert.equal(publicAppUrl(), SITE_URL);
+  } finally {
+    Capacitor.isNativePlatform = real;
+  }
   assert.match(SITE_URL, /^https:\/\/(?!localhost)/);
   const { BASEPATH, appRootUrl } = paths;
-  assert.equal(publicAppUrl(false, 'https://example.org/settings?x=1#y'), appRootUrl('https://example.org/settings?x=1#y', BASEPATH)); // in a browser: where it runs
+  assert.equal(webAppUrl('https://example.org/settings?x=1#y'), appRootUrl('https://example.org/settings?x=1#y', BASEPATH)); // in a browser: where it runs
+  assert.equal(publicAppUrl(), webAppUrl());
 });
 
 type FakeDialog = { cancels: number; closed: boolean; prevent: boolean; dispatchEvent: (e: Event) => boolean; close: () => void };

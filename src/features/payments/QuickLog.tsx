@@ -141,7 +141,7 @@ export function QuickLog({ amountRef, onSaved, category: preset, kind: startKind
   }, [app.cards, payTouched, isIn]);
 
   const privately = groupId === '';
-  const iPay = privately || split?.paidBy === app.me;
+  const iPay = privately || (split !== null && split.paidBy === app.me);
   const paySave = (): PaySave => ({ choice: pay, kind, category, date: date ?? today, private: privately, mine: iPay, billTo });
   const billing = isBill(app.cards, { kind, category, private: privately });
   // a card's bill is paid from the bank: opened from its page, or its category chosen

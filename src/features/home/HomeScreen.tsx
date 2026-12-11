@@ -53,7 +53,7 @@ export const GETTING_STARTED = 5;
 
 // The surface layer: one figure or picture per tile, every tile a door to its details. Everything shown is worked out from
 // what the app already holds; there is no tile for figures the app does not record.
-export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome, goSettings, openAccount, openCard }: Props) {
+export function HomeScreen({ open, openMonth, openGroup, openAdd, openAddIncome, goSettings, openAccount, openCard }: Readonly<Props>) {
   const app = useApp();
   const today = isoDate();
   const month = monthOf(today);

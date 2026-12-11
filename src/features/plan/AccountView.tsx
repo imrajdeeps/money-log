@@ -138,7 +138,7 @@ export function AccountView({ item, view, editing = false, onDone, onEditItem }:
     app.toast(next ? tr('{0} is worked out from your payments now', item.n) : tr('{0} is kept by hand now', item.n));
     if (next) { setError(''); setPart('view'); } else onDone();
   };
-  const intro = `${classLabel(item.s, item.c)}${s ? ` · ${movedBy(s)}` : ''}`;
+  const intro = classLabel(item.s, item.c) + (s ? ` · ${movedBy(s)}` : '');
   const titles: Record<Part, string> = { view: item.n, settings: tr('What moves {0}', item.n), start: tr('{0}: count payments from', item.n) };
   const back = () => { setError(''); if (part === 'view' || !s) onDone(); else setPart('view'); };
   return (

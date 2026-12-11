@@ -30,7 +30,7 @@ export function historyRows(updates: readonly NetUpdate[]): HistoryRow[] {
   return updates.map((u, i) => {
     const before = updates[i + 1] ?? null; // older
     const after = updates[i - 1]; // newer
-    return { u, before, change: before ? Math.round((u.a - before.a) * 100) / 100 : null, odd: u.s !== 'w' && before !== null && looksWrong(u.a, before.a, after?.a) };
+    return { u, before, change: before ? Math.round((u.a - before.a) * 100) / 100 : null, odd: u.s !== 'w' && Boolean(before) && looksWrong(u.a, before.a, after?.a) };
   });
 }
 

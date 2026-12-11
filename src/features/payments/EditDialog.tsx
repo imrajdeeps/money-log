@@ -114,7 +114,7 @@ export function EditDialog({ entry, onClose }: Readonly<{ entry: Entry; onClose:
       className="sheet"
       // a photo viewer inside this dialog also closes: React passes that close event up, so only our own counts
       onClose={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      onClick={(e) => { if (e.target === ref.current) close(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) close(); }}
       aria-labelledby="edit-title"
     >
       <form onSubmit={save} noValidate className="flex flex-col gap-3.5">
