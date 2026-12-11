@@ -42,7 +42,7 @@ export function WhyRows({ w }: Readonly<{ w: Why }>) {
 
 export function WhyMoved({ view, onDone }: Readonly<{ view: WorthView; onDone: () => void }>) {
   const w = useWhy(view);
-  const start = `${view.today.slice(0, 7)}-01`;
+  const start = w.since; // the 1st, or an earlier day when the figure the month starts from was recorded before it
   const split = whyShares(w);
   return (
     <PageDialog title={tr('Why your net worth moved')} back={tr('Plan')} intro={tr('{0} to {1}. Money moved between your own accounts does not count as a change.', shortDate(start), shortDate(view.today))} onClose={onDone}>
@@ -61,7 +61,7 @@ export function WhyMoved({ view, onDone }: Readonly<{ view: WorthView; onDone: (
           </ul>
         </div>
       )}
-      {w.kept !== null && <p className="m-0 text-[14px]">{w.saved >= 0 ? tr('You kept {0}% of what came in this month.', Math.round(w.kept * 100)) : tr('You spent {0} more than came in this month.', fmtINR(-w.saved))}</p>}
+      {w.kept !== null && <p className="m-0 text-[14px]">{w.saved >= 0 ? tr('You kept {0}% of what came in since {1}.', Math.round(w.kept * 100), shortDate(start)) : tr('You spent {0} more than came in since {1}.', fmtINR(-w.saved), shortDate(start))}</p>}
     </PageDialog>
   );
 }

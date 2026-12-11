@@ -3,7 +3,7 @@
 // memory instead, so it lasts until the page is closed (as every comment about it promises).
 import { useSyncExternalStore } from 'react';
 
-export interface LocalPref<T> { load: () => T; save: (v: T) => void; subscribe: (fn: () => void) => () => void; use: () => T }
+export interface LocalPref<T> { load: () => T; save: (v: T) => void; clear: () => void; subscribe: (fn: () => void) => () => void; use: () => T }
 
 // What was stored, as the preference's value: nothing stored, or text that is not JSON, counts as no choice (the fallback).
 function decode<T>(raw: string | null, clean: (raw: unknown) => T, fallback: T): T {
@@ -30,6 +30,13 @@ export function localPref<T>(key: string, clean: (raw: unknown) => T, fallback: 
     load: read,
     save: (v) => {
       try { localStorage.setItem(key, JSON.stringify(v)); held = null; } catch { held = { value: v }; }
+      listeners.forEach((f) => f());
+    },
+    // Forget the choice (Erase on this device): the fallback again, on every screen that shows it.
+    clear: () => {
+      try { localStorage.removeItem(key); } catch { /* blocked: nothing was stored */ }
+      held = null;
+      cache = null;
       listeners.forEach((f) => f());
     },
     subscribe,

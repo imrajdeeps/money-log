@@ -232,8 +232,8 @@ async function asha(p: Page): Promise<void> {
   await step(p, ci, 2, tap('Check 3 numbers') + type('What Mutual funds is worth today', '154000') + tap('No, it is different') + type('What Savings account holds', '112000'), F('What Mutual funds is worth today'), { pad: 190 });
   await step(p, ci, 3, null, `T.btn('Add ₹') || ${B('Leave it out')}`);
   await step(p, ci, 4, null, B('Save check-in'));
-  await step(p, 'plan-why-it-moved', 1, W, B('See why it moved this month'));
-  await step(p, 'plan-why-it-moved', 2, tap('See why it moved this month'), BOX('Why your net worth moved'));
+  await step(p, 'plan-why-it-moved', 1, W, B('See why it moved'));
+  await step(p, 'plan-why-it-moved', 2, tap('See why it moved'), BOX('Why your net worth moved'));
   await step(p, 'plan-net-worth-history', 1, W, B('See every update'));
   await step(p, 'plan-net-worth-history', 2, ['/networth'], B('6 months'));
   await step(p, 'plan-net-worth-history', 3, tap('Change or delete the update of 20'), B('Change the amount or date'), { full: true });

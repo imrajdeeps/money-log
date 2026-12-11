@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useApp } from '../../data/context.tsx';
-import { localPref } from '../../data/localPref.ts';
+import { worthKept } from '../../data/phonePrefs.ts';
 import { netUpdates, parseNetAmount } from '../../core/goals.ts';
 import type { NetUpdate } from '../../core/goals.ts';
 import { axisDays, chartPoints, compactINR, historyRows, inRange, typedCheck } from '../../core/worthHistory.ts';
@@ -17,8 +17,6 @@ import { tr } from '../../core/i18n.ts';
 // moved, each one changed or deleted (with Undo), and a note on an update that looks like a typo. The owner: "add a way to see the
 // net-worth history; also i by mistake type a new number to 0, and there is no way to delete this invalid entry".
 
-// The updates the person said are right ("It is right" on a Looks wrong? note), so the note does not come back. This device only.
-const keptOdd = localPref<string[]>('money-log.networth-kept', (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(-200) : []), []);
 
 const RANGES: { id: HistoryRange; label: string }[] = [{ id: '6m', label: '6 months' }, { id: '1y', label: '1 year' }, { id: 'all', label: 'All' }];
 const HERO_SOFT = 'text-[#c6d9c9]'; // the quiet words in the green tile
@@ -229,7 +227,7 @@ const ROW_BTN = 'min-h-11 px-3 border-0 rounded-[10px] bg-transparent text-[14px
 export function NetWorthHistory() {
   const app = useApp();
   const [range, setRange] = useState<HistoryRange>('all');
-  const kept = keptOdd.use();
+  const kept = worthKept.use();
   const all = useMemo(() => netUpdates(app.goals), [app.goals]);
   const rows = useMemo(() => historyRows(all), [all]); // flags look at the neighbours across the whole history, not just the range
   const shown = inRange(all, range, isoDate());
@@ -247,7 +245,7 @@ export function NetWorthHistory() {
             <div className="flex justify-between items-baseline"><h3 id="every-update" className="m-0 text-[16px] leading-[22px] font-[650] text-ink">{tr('Every update')}</h3><span className="text-[14px] text-muted">{shown.length === 1 ? tr('1 update') : tr('{0} updates', shown.length)}</span></div>
             {shown.length > 0 && (
               <ul className="list-none m-0 bg-card border border-line rounded-card pl-4 pr-1 lg:pr-2">
-                {rows.filter((r) => shownIds.has(r.u.id)).map((r, i) => <UpdateRow key={r.u.id} row={r} first={i === 0} odd={odd.has(r.u.id)} onKeep={() => keptOdd.save([...kept, r.u.id])} />)}
+                {rows.filter((r) => shownIds.has(r.u.id)).map((r, i) => <UpdateRow key={r.u.id} row={r} first={i === 0} odd={odd.has(r.u.id)} onKeep={() => worthKept.save([...kept, r.u.id])} />)}
               </ul>
             )}
             <p className="m-0 text-[13px] leading-[19px] text-muted">{tr('Deleting removes only that point from the history. What you own and owe stays as it is.')}</p>

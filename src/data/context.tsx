@@ -14,6 +14,7 @@ import { checkPin, cleanLock, coverAtStart, makeLock, registerFailure, secondsTo
 import { clearLastActive, loadLastActive, saveLastActive } from './lockSeen.ts';
 import { enrolBiometric, verifyBiometric } from './biometric.ts';
 import { clearLastBackup } from './backupSeen.ts';
+import { clearAccountPrefs } from './phonePrefs.ts';
 import { dismissNotice as dismissNoticeIn, dismissedKeys, enabledKinds, setNoticeKind as setNoticeKindIn, showDismissedAgain } from '../core/notifications.ts';
 import type { NoticeKind } from '../core/noticeKinds.ts';
 import { chosenFeatures as chosenFeaturesIn, featuresOn, setCheckInDay as setCheckInDayIn, setFeature as setFeatureIn, worthLocked } from '../core/features.ts';
@@ -854,6 +855,7 @@ export function AppProvider({ children }: Readonly<{ children: ReactNode }>) {
     clearSent(); // so is the memory of what went into calendar files
     clearLastActive(); // and when the app was last in use
     clearLastBackup(); // and when a backup was last downloaded
+    clearAccountPrefs(); // and the account's group switches, kept shares, net worth notes and UPI ids
     await reload();
     setLocked(false); // everything, the PIN included, is gone
   }, [reload]);

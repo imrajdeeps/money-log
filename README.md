@@ -10,6 +10,8 @@ password sign-in, account creation and session controls (email and password only
 dashboard of tiles, each opening its details on a page of its own, with a **+ Add expense** button always one tap away.
 It works on iPhone and Android, and offline.
 
+The whole product, its rules and what comes next are in one place: `docs/prd-hisaab.md`.
+
 The repository holds code only. Your plan numbers, balances and payments never go in it; they live on your phone and
 in your own Supabase database.
 
@@ -143,6 +145,13 @@ payment on its scheduled day; edit it afterwards if the amount differed) and **S
 Only the current month is offered: a month the app was not opened in is not added later. The list syncs to your other
 phones as one more block, merged per item, and a month logged on one phone is never offered again on another. Its block
 name is in `supabase/schema.sql`: run the whole file, never an older list of names by hand (a shorter list would refuse what newer versions store).
+
+## Fixes: Erase forgets the account's settings, net worth counts from the right day (version 2.5.4)
+- **Erase on this device** (and so *Switch account*, and the lock screen's erase) now also forgets what this phone kept for the account: which groups count your share, shares kept or left out, the net worth lines and notes, both UPI lists, what you last saw in each group, the dismissed week recap and the card used last. Theme, language and sounds stay. Counting a friend's share starts again from the day of the erase.
+- **Net worth, "Up since":** the month's change is counted from the day its starting figure was recorded, so with Plan last opened on 28 November the card says *Up since 29 Nov* and the payments of 29 and 30 November count as saved or spent, not under *Everything else*. The Why page and Plan's link (*See why it moved*) name the same day.
+- **Android, bank messages:** a test build that asked for SMS access was blocked by Google Play Protect on a real phone, so Hisaab will not read the SMS inbox (A2 dropped). Bank messages come in through *Share, Hisaab* and *Paste a payment message*. See `docs/prd-android.md`.
+- **One PRD for the whole app:** `docs/prd-hisaab.md`.
+- **Checks:** `npm run check`, `npm test`, new tests for both fixes, an independent review of each. Not clicked through in the app.
 
 ## Android app: saving files, Share into Hisaab, shortcuts (version 2.5.3)
 The first Android-only step (A1 in `docs/prd-android.md`), with Hisaab's own small plugin (`HisaabNativePlugin.java`, the page's side in `src/data/nativeBridge.ts`): no new package and no new permission. The website is unchanged.

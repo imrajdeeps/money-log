@@ -136,7 +136,7 @@ export function NetWorthCard({ onHistory }: Readonly<{ onHistory: () => void }>)
         {value !== null ? (
           <>
             <span className="text-[40px] leading-[1.05] font-extrabold tabular-nums">{fmtINR(value)}</span>
-            {workedOut && why.change !== null && <Change by={why.change} since={shortDate(`${view.today.slice(0, 7)}-01`)} />}
+            {workedOut && why.change !== null && <Change by={why.change} since={shortDate(why.since)} />}
             {!workedOut && now && now.change !== null && now.previous && <Change by={now.change} since={shortDate(now.previous.date)} />}
             <span className="text-[13px] text-muted">{subtitle(workedOut, hasItems, now?.date ?? view.today)}</span>
             {spark.length >= 2 && <Spark values={spark} label={tr('Your last {0} net worth updates, oldest first', spark.length)} />}
