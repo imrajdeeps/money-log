@@ -3,6 +3,8 @@ import { NOTICE_KINDS } from '../../core/noticeKinds.ts';
 import { noticeKindsShown } from '../../core/features.ts';
 import type { NoticeKind } from '../../core/noticeKinds.ts';
 import { DailyReminder } from './DailyReminder.tsx';
+import { PhoneReminders } from './PhoneReminders.tsx';
+import { isNativeApp } from '../../data/native.ts';
 import * as ui from '../../ui/styles.ts';
 import { tr } from '../../core/i18n.ts';
 
@@ -45,7 +47,7 @@ export function NotificationsCard() {
         <p className="m-0 text-[13px] leading-[18px] text-muted">{tr('Notes are made on this device from your own data. Nothing is sent to you by email or push. Your choices, and what you dismiss, follow you to your other devices.')}</p>
       </section>
       <button type="button" className={ui.btn('outline', 'none', 'min-h-12 text-[15px]')} onClick={() => { void app.showDismissed().then(() => app.toast(tr('Dismissed notifications are back.'))); }}>{tr('Show dismissed notifications again')}</button>
-      <DailyReminder />
+      {isNativeApp() ? <PhoneReminders /> : <DailyReminder />}
     </>
   );
 }

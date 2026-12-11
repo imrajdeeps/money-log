@@ -3,6 +3,9 @@
 import { cleanShareSwitches } from '../core/groupShares.ts';
 import type { ShareSwitches } from '../core/groupShares.ts';
 import { cleanUpi } from '../core/upi.ts';
+import { cleanReminderPrefs } from '../core/reminders.ts';
+import type { ReminderPrefs } from '../core/reminders.ts';
+import { loadReminderTime } from './reminderTime.ts';
 import { localPref } from './localPref.ts';
 
 export const shareSwitches = localPref<ShareSwitches>('money-log.count-shares', cleanShareSwitches, {});
@@ -50,13 +53,17 @@ export const worthKept = localPref<string[]>('money-log.networth-kept', (v) => (
 /** The week recapped last on Home, so a dismissed recap does not come back. */
 export const recapSeen = localPref<string>('money-log.recap-seen', (v) => (typeof v === 'string' ? v : ''), '');
 
+// 2.5.6 (Android A3): the reminders this phone sets while Hisaab is closed. Off until turned on; the daily nudge starts at the time
+// already chosen for the calendar reminder. Erase clears it (and so cancels the reminders).
+export const reminderPrefs = localPref<ReminderPrefs>('money-log.reminders', (v) => cleanReminderPrefs(v, loadReminderTime()), cleanReminderPrefs(null, loadReminderTime()));
+
 // The card used last for each kind (features/payments/payChoice.ts): the old account's card ids.
 const LAST_CARDS = ['money-log.card.c', 'money-log.card.d'];
 
 /** Erase on this device (and so Switch account): forget what belongs to the account (its groups, people, cards, net worth and UPI ids).
  *  How the app looks and sounds stays, as it belongs to the phone. */
 export function clearAccountPrefs(): void {
-  for (const p of [shareSwitches, sharesFrom, sharesKept, leftKept, worthAuto, worthKept, myUpi, theirUpi, groupSeen, recapSeen]) p.clear();
+  for (const p of [shareSwitches, sharesFrom, sharesKept, leftKept, worthAuto, worthKept, myUpi, theirUpi, groupSeen, recapSeen, reminderPrefs]) p.clear();
   for (const k of LAST_CARDS) try { localStorage.removeItem(k); } catch { /* nothing was stored */ }
 }
 

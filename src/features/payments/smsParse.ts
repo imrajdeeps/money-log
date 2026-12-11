@@ -137,14 +137,18 @@ function findRef(text: string): string | null {
   return m ? m[1]!.toUpperCase() : null;
 }
 
-// "Payment of Rs 12,400 received on your HDFC Credit Card": the card's bill was paid, so it is not a purchase. A refund or cashback
-// credited to a credit card goes back on it. A message about something spent, paid or debited is neither, whatever it promises after.
+// "Payment of Rs 12,400 received on your Credit Card", or "Rs 12,400 debited from A/c ... towards payment of your Credit Card": the
+// card's bill was paid, so it is not a purchase. A refund or cashback credited to a credit card goes back on it; one credited to a bank
+// account ("to your Savings A/c ... for Credit Card spends") does not. A message about something spent, paid or debited is neither,
+// whatever it promises after.
 const SPEND = /\b(?:spent|paid|purchased?|debited|withdrawn|used|sent)\b/i;
 const BILL_PAID = [
   /\bpayment\b.{0,80}?\b(?:received|credited)\b.{0,30}?\b(?:on|to|towards|in|for)\b.{0,40}?\bcredit\s*card\b/i,
   /\b(?:received|credited)\b.{0,60}?\bpayment\b.{0,60}?\b(?:on|to|towards|for)\b.{0,40}?\bcredit\s*card\b/i,
 ];
+const BILL_DEBITED = /\bdebited\b.{0,80}?\btowards\s+(?:the\s+)?payment\s+of\b.{0,40}?\bcredit\s*card\b/i;
 const MONEY_BACK = /\b(?:refund(?:ed)?|revers(?:al|ed)|cash ?back)\b/i;
+const TO_ACCOUNT = /\bcredited\s+(?:to|in|into)\s+(?:your\s+)?(?:(?:savings|current|salary)\s+)?(?:a\/c|ac|acct|account)\b/i;
 
 function cardMessage(text: string): 'bill' | 'refund' | undefined {
   if (!/\bcredit\s*card\b/i.test(text)) return undefined;
@@ -155,7 +159,10 @@ function cardMessage(text: string): 'bill' | 'refund' | undefined {
     const m = re.exec(text);
     if (m && first(spend) > m.index + m[0].length && first(back) > m.index) return 'bill';
   }
-  return back && first(spend) > back.index && /\b(?:credited|processed|received|refunded|reversed|posted)\b/i.test(text) ? 'refund' : undefined;
+  const debited = BILL_DEBITED.exec(text);
+  if (debited && first(back) > debited.index && first(spend) === debited.index) return 'bill'; // nothing spent before it
+  if (!back || TO_ACCOUNT.test(text)) return undefined;
+  return first(spend) > back.index && /\b(?:credited|processed|received|refunded|reversed|posted)\b/i.test(text) ? 'refund' : undefined;
 }
 
 export function parseMessage(raw: string, today: string): MessageResult {
@@ -172,7 +179,9 @@ export function parseMessage(raw: string, today: string): MessageResult {
   const kind: EntryKind = card === 'refund' || (into && (!out || into.index < out.index)) ? 'in' : 'out';
   const merchant = kind === 'in' ? (findSender(text) ?? findMerchant(text)) : findMerchant(text);
   const incomeCategory = kind === 'in' ? incomeHint(text) : null;
-  return { ok: true, payment: { kind, incomeCategory, amount, merchant, date: findDate(text, today), method: findMethod(text), ref: findRef(text), ...(card ? { card } : {}) } };
+  const found = findMethod(text);
+  const method = card === 'bill' && found === 'Card' ? null : found; // "credit card" names what was paid, not how: a card bill is never paid by card
+  return { ok: true, payment: { kind, incomeCategory, amount, merchant, date: findDate(text, today), method, ref: findRef(text), ...(card ? { card } : {}) } };
 }
 
 // ---------------------------------------------------------------- the note, and noticing the same message twice

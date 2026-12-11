@@ -19,6 +19,7 @@ interface HisaabNativePlugin {
   takeIncoming(): Promise<{ incoming?: unknown }>;
   forgetPicture(): Promise<void>;
   setShortcuts(o: { items: { id: Opening; label: string }[] }): Promise<void>;
+  openNotificationSettings(): Promise<void>;
   addListener(event: 'incoming', fn: () => void): Promise<PluginListenerHandle>;
 }
 

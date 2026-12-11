@@ -83,6 +83,16 @@ test('messages: a payment received on a credit card is its bill, a refund to it 
   for (const t of ['Rs.450.00 debited from A/c XX4321 on 24-11-26 to VPA swiggy@icici (UPI Ref 6331).', 'Rs 2,000 spent on your HDFC Credit Card XX1234 at AMAZON on 12-12-26.', 'Rs 50,000 credited to A/c XX4321 salary from ACME.']) assert.equal(read(t).card, undefined);
 });
 
+test('messages: cashback to a savings account is not money back on a card; a bill debited from the bank is the card\'s bill', () => {
+  const saved = read('Cashback of Rs 75 credited to your Savings A/c XX4321 on 05-12-26 for your Credit Card spends.');
+  assert.deepEqual([saved.card, saved.kind, saved.incomeCategory], [undefined, 'in', 'Cashback']);
+  assert.equal(read('Cashback of Rs 75 has been credited to your Credit Card XX1234.').card, 'refund');
+  for (const t of ['Rs 12,400.00 debited from A/c XX1234 on 05-12-26 towards payment of your Credit Card XX5678. Avl Bal Rs 30,000', 'INR 9,000 debited from your account XX1234 towards payment of Example Bank Credit Card ending 5678.']) {
+    const p = read(t);
+    assert.deepEqual([p.card, p.kind, p.amount > 0, p.method], ['bill', 'out', true, null], t); // paid from the bank, never by card
+  }
+});
+
 test('messages: several at once: a card bill gets its category only when a credit card is set up', () => {
   const t = 'Payment of Rs 12,400 received on your HDFC Bank Credit Card ending 1234.';
   const row = readBatch(t, '2026-12-20', [], [], BILL_CATEGORY)[0]!;

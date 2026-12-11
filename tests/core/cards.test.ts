@@ -306,6 +306,27 @@ test('cards and net worth: a debit card takes from its bank, waiting expenses fr
   assert.deepEqual([w.sbi!.value, w.bank!.value, w.cc!.value], [600, 49400, 11500]);
 });
 
+test('cards and net worth: a debit card whose bank was removed from net worth takes from the usual account', () => {
+  const cards = add(NET, { name: 'Spare debit', kind: 'd', account: 'gone' }, D);
+  const g = { ...goals(), gone: { ...item('gone', 'a', 'liquid', 1000, { pay: ['Cash'] }), x: 1 } } as unknown as Goals;
+  const debit = entry({ amount: 400, entry_date: '2026-12-05', method: 'Card' });
+  const links = setLink({}, debit.id, { card: D }, NOW);
+  const w = workAccounts(g, [debit], ME, '2026-12-31', [], { cards, view: view(cards, [debit], links) });
+  assert.equal(w.bank!.value, 49600); // as a debit card with no bank named
+  assert.equal(w.bank!.flows[0]!.kind, 'spent');
+});
+
+test('cards and net worth: the bill of a card whose line was removed is spending, not money moved to a line with no name', () => {
+  const cards = add({}, { name: 'Everyday', account: 'cc', cats: ['Everyday bill'] }, H);
+  const g = { ...goals(), cc: { ...item('cc', 'd', 'card', 999), x: 1 } } as unknown as Goals;
+  const pay = bill({ amount: 9000, entry_date: '2026-12-12', category: 'Everyday bill' });
+  const v = view(cards, [pay]);
+  const why = whyItMoved(g, [pay], ME, 0, '2026-11-30', '2026-12-31', { cards, view: v });
+  assert.deepEqual([why.saved, why.moved], [-9000, []]);
+  const w = workAccounts(g, [pay], ME, '2026-12-31', [], { cards, view: v });
+  assert.deepEqual([w.bank!.value, w.bank!.flows[0]!.kind, w.bank!.flows[0]!.with], [41000, 'spent', null]);
+});
+
 test('cards and net worth: nothing already logged moves, also when Card was on the bank', () => {
   const g = { bank: item('bank', 'a', 'liquid', 50000, { pay: ['UPI', 'Card'] }) } as unknown as Goals;
   (g.bank as unknown as { d: string }).d = '2026-11-15';

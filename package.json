@@ -1,6 +1,6 @@
 {
   "name": "money-log",
-  "version": "2.5.5",
+  "version": "2.5.6",
   "private": true,
   "type": "module",
   "description": "Money Log: log payments in seconds and see the month against your plan. Installable web app (PWA).",
@@ -24,6 +24,7 @@
   "dependencies": {
     "@capacitor/android": "8.6.3",
     "@capacitor/core": "8.6.3",
+    "@capacitor/local-notifications": "8.3.1",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-virtual": "3.14.26",
     "react": "19.3.1",
