@@ -140,13 +140,14 @@ const paidByMe = (e: Entry, me: string | null): boolean => {
   return e.owner_id === null || e.owner_id === me;
 };
 
-interface Routes { byMethod: Map<Method, string>; fallback: string | null; income: string | null; byCat: Map<string, string>; cards: CardsIn | undefined; linked: Map<string, Card> }
+interface Routes { byMethod: Map<Method, string>; fallback: string | null; income: string | null; byCat: Map<string, string>; cards: CardsIn | undefined; linked: Map<string, Card>; there: Set<string> } // there: the items still in net worth
 
 /** Which account each way of paying, money received and each category goes to. */
 function routes(items: Goals, cards?: CardsIn): Routes {
-  const r: Routes = { byMethod: new Map(), fallback: null, income: null, byCat: new Map(), cards, linked: cardItems(cards) };
+  const r: Routes = { byMethod: new Map(), fallback: null, income: null, byCat: new Map(), cards, linked: cardItems(cards), there: new Set() };
   const owned = new Set<string>();
   for (const it of all(items).sort((a, b) => a.id.localeCompare(b.id))) {
+    r.there.add(it.id);
     const s = settingsOf(it);
     if (!s) continue;
     addRoutes(r, it.id, s);
@@ -173,9 +174,12 @@ function fallbackOf(r: Routes, owned: ReadonlySet<string>): string | null {
 /** The account a payment comes from: its way of paying's, or with none (or Other, not set) the fallback. A way of paying not tracked: none. */
 function sourceOf(e: Entry, r: Routes): string | null {
   const p = r.cards?.view.paidWith(e);
-  if (p?.card) return p.card.acc ?? (p.card.y === 'd' ? r.fallback : null);
+  if (p?.card) return p.card.y === 'd' ? debitFrom(p.card, r) : p.card.acc;
   return byMethod(p && !p.asIs ? { ...e, method: p.method } : e, r);
 }
+
+// A debit card takes from its bank account; with none named, or one removed from net worth since, from the usual account.
+const debitFrom = (card: Card, r: Routes): string | null => (card.acc !== null && r.there.has(card.acc) ? card.acc : r.fallback);
 
 function byMethod(e: Entry, r: Routes): string | null {
   const mapped = e.method ? r.byMethod.get(e.method) : undefined;
@@ -199,10 +203,12 @@ export function interestOn(base: number, ratePct: number, from: string, to: stri
 type Push = (id: string, f: Omit<Flow, 'amount'>, raise: number, at: string | null) => void;
 
 // Where a spending payment's money goes: the card whose bill it pays, or the account its category moves money into. moved: how much of it
-// is money moved (a card bill of more than was owed is partly spending).
+// is money moved (a card bill of more than was owed is partly spending). The bill of a card with no line in net worth (never given one,
+// or removed since) moves nothing there: it is spending, as a payment whose category goes to a removed account is.
 function targetOf(e: Entry, r: Routes): { to: string | null; moved: number } {
   const bill = r.cards?.view.billTo.get(e.id);
-  if (bill) return { to: bill.acc, moved: round2(e.amount - (r.cards?.view.counted.get(e.id) ?? 0)) };
+  if (bill?.acc && r.there.has(bill.acc)) return { to: bill.acc, moved: round2(e.amount - (r.cards?.view.counted.get(e.id) ?? 0)) };
+  if (bill) return { to: null, moved: 0 };
   const to = r.byCat.get(catKey(e.category)) ?? null;
   const card = to ? r.linked.get(to) : undefined; // a card's item is moved by its bill alone, from its set-up on
   return card && afterSetUp(card, e.entry_date, e.created_at) ? { to: null, moved: 0 } : { to, moved: to ? e.amount : 0 };
