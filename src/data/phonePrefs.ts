@@ -44,6 +44,15 @@ export const groupSeen = localPref<Record<string, string[]>>('money-log.group-se
   return out;
 }, {});
 
+/** The net worth updates the person said are right ("It is right" on a Looks wrong? note), so the note does not come back. */
+export const worthKept = localPref<string[]>('money-log.networth-kept', (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(-200) : []), []);
+
+/** Erase on this device (and so Switch account): forget what belongs to the account (its groups, people, net worth and UPI ids).
+ *  How the app looks and sounds stays, as it belongs to the phone. */
+export function clearAccountPrefs(): void {
+  for (const p of [shareSwitches, sharesFrom, sharesKept, leftKept, worthAuto, worthKept, myUpi, theirUpi, groupSeen]) p.clear();
+}
+
 // Version 2.0: "Play soft sounds" (Settings, Appearance). On unless the person turned it off; kept on this phone only.
 export const soundsOn = localPref<boolean>('money-log.sounds', (v) => v !== false, true);
 
