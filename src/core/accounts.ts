@@ -235,7 +235,8 @@ function cardWorked(id: string, card: Card, view: CardView): Worked {
   const w: Worked = { id, value: l?.owed ?? card.o, base: card.o, since: card.f, at: card.at, inflow: 0, outflow: 0, interest: 0, flows: [], card: card.id };
   for (const row of l?.rows ?? []) {
     if (row.opening) continue;
-    const amount = row.kind === 'buy' ? row.amount : -row.amount + (view.counted.get(row.id) !== undefined ? overPaid(l!.overs, row.id) : 0);
+    const over = row.kind !== 'buy' && view.counted.get(row.id) !== undefined ? overPaid(l!.overs, row.id) : 0;
+    const amount = row.kind === 'buy' ? row.amount : -row.amount + over;
     w.flows.push({ entry: row.id, date: row.date, label: row.label, kind: row.kind === 'buy' ? 'spent' : 'moved-in', amount, with: null });
     if (amount >= 0) w.inflow = round2(w.inflow + amount); else w.outflow = round2(w.outflow - amount);
   }
@@ -286,7 +287,7 @@ export function workAccounts(items: Goals, entries: readonly Entry[], me: string
     const s = settingsOf(it)!;
     w.interest = s.ir > 0 && !s.mk ? interestOn(it.a, s.ir, it.d, todayIso) : 0;
     w.value = round2(it.a + w.inflow - w.outflow + w.interest);
-    w.flows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.label.localeCompare(b.label)));
+    w.flows.sort((a, b) => byCodeUnit(b.date, a.date) || a.label.localeCompare(b.label));
   }
   return { ...out, ...cardsWorked(items, r) };
 }

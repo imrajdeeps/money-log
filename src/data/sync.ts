@@ -100,10 +100,11 @@ export function createSync(opts: SyncOptions) {
     if (typeof access !== 'string' || typeof refresh !== 'string' || typeof uid !== 'string') {
       throw new SyncError('http', tr('The sign-in response was not what this app expects.'));
     }
+    const lifetime = typeof j.expires_in === 'number' ? j.expires_in : 3600;
     return {
       access_token: access,
       refresh_token: refresh,
-      expires_at: typeof j.expires_at === 'number' ? j.expires_at : Math.floor(now() / 1000) + (typeof j.expires_in === 'number' ? j.expires_in : 3600),
+      expires_at: typeof j.expires_at === 'number' ? j.expires_at : Math.floor(now() / 1000) + lifetime,
       user_id: uid,
       email: String(j?.user?.email ?? prev?.email ?? ''),
     };
@@ -828,7 +829,9 @@ export function createSync(opts: SyncOptions) {
   async function init(): Promise<void> {
     const s = await getSession();
     const last = await store.getMeta<number>('lastSync');
-    set({ mode: enabled ? (s ? 'idle' : 'signedout') : 'local', email: s?.email ?? null, lastSync: last ?? null });
+    let mode: SyncState['mode'] = 'local';
+    if (enabled) mode = s ? 'idle' : 'signedout';
+    set({ mode, email: s?.email ?? null, lastSync: last ?? null });
     await refreshPending();
   }
 

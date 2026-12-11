@@ -276,13 +276,16 @@ function withDays(c: Card, s: number, u: number, todayIso: string): Pick<Card, '
   return { days: [...c.days.filter((d) => d.f < f), { f, s, u }].slice(-MAX_DAYS), op: c.op };
 }
 
+// The bill categories an edit asks for: the ones chosen in place of the card's, or added to them.
+const editedCats = (had: readonly string[], asked: readonly string[], replace: boolean | undefined): readonly string[] => (replace ? asked : [...had, ...asked]);
+
 export function editCard(cards: Cards, id: string, i: CardEdit, todayIso: string, nowIso: string): CardsResult {
   const cur = cardOf(cards, id);
   if (!cur) return { ok: false, error: tr('That card is gone.') };
   const bad = checkCard(cards, { name: i.name, kind: cur.y, statementDay: i.statementDay, dueDay: i.dueDay, owed: cur.o, bill: cur.b }, id);
   if (bad) return { ok: false, error: bad };
   const days = cur.y === 'c' ? withDays(cur, i.statementDay, i.dueDay, todayIso) : {};
-  const cats = cur.y === 'c' && i.cats ? cleanCats(freeBillCats(cards, id, i.replaceCats ? i.cats : [...cur.cats, ...i.cats])) : cur.cats;
+  const cats = cur.y === 'c' && i.cats ? cleanCats(freeBillCats(cards, id, editedCats(cur.cats, i.cats, i.replaceCats))) : cur.cats;
   return { ok: true, id, cards: { ...cards, [id]: { ...cur, ...days, n: normName(i.name), acc: i.account, cats, t: laterThan(cur.t, nowIso) } } };
 }
 

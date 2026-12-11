@@ -268,7 +268,7 @@ export const activeMembers = (members: Member[], gid: string): Member[] =>
 // A shared expense's live copies for one group, newest date first.
 export const ledger = (entries: Entry[], gid: string): Entry[] =>
   entries.filter((e) => e.group_id === gid && !e.deleted_at)
-    .sort((a, b) => (a.entry_date < b.entry_date ? 1 : a.entry_date > b.entry_date ? -1 : parseTs(b.created_at) - parseTs(a.created_at)));
+    .sort((a, b) => byCodeUnit(b.entry_date, a.entry_date) || parseTs(b.created_at) - parseTs(a.created_at));
 
 // ---------------------------------------------------------------- settlements
 export interface NewSettlementInput { group_id: string; from_user: string; to_user: string; amount: number; settle_date: string }

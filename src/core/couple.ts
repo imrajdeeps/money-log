@@ -9,8 +9,14 @@ import { isPositive } from './numberChecks.ts';
 export type CoupleChoice = 'meHalf' | 'meAll' | 'themHalf' | 'themAll';
 export const COUPLE_CHOICES: CoupleChoice[] = ['meHalf', 'meAll', 'themHalf', 'themAll'];
 
-export const coupleLabel = (c: CoupleChoice, partner: string): string =>
-  c === 'meHalf' ? tr('You paid · 50/50') : c === 'meAll' ? tr('You paid · {0} owes all', partner) : c === 'themHalf' ? tr('{0} paid · 50/50', partner) : tr('{0} paid · you owe all', partner);
+const COUPLE_LABELS: Record<CoupleChoice, (partner: string) => string> = {
+  meHalf: () => tr('You paid · 50/50'),
+  meAll: (partner) => tr('You paid · {0} owes all', partner),
+  themHalf: (partner) => tr('{0} paid · 50/50', partner),
+  themAll: (partner) => tr('{0} paid · you owe all', partner),
+};
+
+export const coupleLabel = (c: CoupleChoice, partner: string): string => COUPLE_LABELS[c](partner);
 
 // The split state (who paid, who shares in it) a choice stands for. Equal split among the people included.
 export function coupleSetting(c: CoupleChoice, me: string, partner: string): { paidBy: string; included: string[] } {

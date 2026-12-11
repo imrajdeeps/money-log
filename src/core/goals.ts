@@ -8,6 +8,7 @@ import { FEATURES, isFeature } from './featureKinds.ts';
 import { MAX_AMOUNT, UUID_RE, asText, catKey, daysInMonth, isValidDate, laterThan, newId, normName, parseTs, round2, shiftMonth, uuidFromKey } from './logic.ts';
 import type { Entry } from './logic.ts';
 import { tr } from './i18n.ts';
+import { byCodeUnit } from './textOrder.ts';
 
 // What one account may keep of each kind: live items only. Removed ones are kept for REMOVED_KEEP_DAYS (so every phone sees the removal) and
 // then cleared; on top of the live ones up to REMOVED_ROOM times the cap of removed ones is allowed, far more than 180 days of use removes.
@@ -209,7 +210,7 @@ export function restoreNetUpdate(items: Goals, id: string, nowIso: string): Goal
 
 /** The updates still kept, newest day first (on one day, the one entered last first). */
 export const netUpdates = (items: Goals): NetUpdate[] =>
-  Object.values(items).filter((x): x is NetUpdate => x.k === 'n' && !x.x).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : parseTs(b.t) - parseTs(a.t)));
+  Object.values(items).filter((x): x is NetUpdate => x.k === 'n' && !x.x).sort((a, b) => byCodeUnit(b.d, a.d) || parseTs(b.t) - parseTs(a.t));
 
 export interface NetNow { value: number; date: string; previous: { value: number; date: string } | null; change: number | null }
 
@@ -222,10 +223,10 @@ export function netNow(items: Goals): NetNow | null {
 }
 
 export const activeGoals = (items: Goals): Goal[] =>
-  Object.values(items).filter((x): x is Goal => x.k === 'g' && !x.x).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.n.localeCompare(b.n)));
+  Object.values(items).filter((x): x is Goal => x.k === 'g' && !x.x).sort((a, b) => byCodeUnit(a.d, b.d) || a.n.localeCompare(b.n));
 
 export const topUpsOf = (items: Goals, goalId: string): TopUp[] =>
-  Object.values(items).filter((x): x is TopUp => x.k === 't' && x.g === goalId && !x.x).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
+  Object.values(items).filter((x): x is TopUp => x.k === 't' && x.g === goalId && !x.x).sort((a, b) => byCodeUnit(b.d, a.d));
 
 // ---------------------------------------------------------------- short and long term
 // The same day some months on (a 31st lands on the last day of a shorter month).
@@ -499,7 +500,7 @@ export function goalPlan(goals: { goal: Goal; line: GoalLine }[], savingBudget: 
     else if (line.state === 'passed') passed++;
     else rows.push({ goal, monthly: line.monthly, months: line.months });
   }
-  rows.sort((a, b) => (a.goal.d < b.goal.d ? -1 : a.goal.d > b.goal.d ? 1 : a.goal.n.localeCompare(b.goal.n)));
+  rows.sort((a, b) => byCodeUnit(a.goal.d, b.goal.d) || a.goal.n.localeCompare(b.goal.n));
   const total = rows.reduce((n, r) => n + r.monthly, 0);
   const gap = savingBudget === null ? null : total - savingBudget;
   return { rows, total, budget: savingBudget, gap, covers: gap === null ? null : gap <= 0, reached, passed };

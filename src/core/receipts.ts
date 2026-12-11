@@ -87,7 +87,13 @@ export function usedBytes(all: Receipt[]): number {
 export type Quota = { level: 'ok' | 'warn' | 'full'; used: number; pct: number };
 export function quota(used: number): Quota {
   const pct = Math.min(100, (used / FREE_STORAGE_BYTES) * 100);
-  return { level: used >= FREE_STORAGE_BYTES ? 'full' : used >= FREE_STORAGE_BYTES * WARN_AT ? 'warn' : 'ok', used, pct };
+  return { level: quotaLevel(used), used, pct };
+}
+
+// Full at the free allowance, a warning from WARN_AT of it, fine below that.
+function quotaLevel(used: number): Quota['level'] {
+  if (used >= FREE_STORAGE_BYTES) return 'full';
+  return used >= FREE_STORAGE_BYTES * WARN_AT ? 'warn' : 'ok';
 }
 
 export function sizeText(bytes: number): string {

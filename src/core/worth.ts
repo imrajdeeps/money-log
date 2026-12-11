@@ -41,6 +41,9 @@ export type WorthResult = { ok: true; items: Goals } | { ok: false; error: strin
 
 const RATE = /^\d{1,2}(\.\d{1,2})?$/;
 
+// A typed yearly rate as a number, or NaN when it is not one (up to two digits, and at most two decimals).
+const rateOf = (text: string): number => (RATE.test(text) ? Number(text) : NaN);
+
 type LoanTerms = { ok: true; emi: number; rate: number } | { ok: false; error: string };
 
 /** The EMI and the yearly rate, which only a loan has: for any other kind what was typed is ignored. Empty means none (zero). */
@@ -50,7 +53,7 @@ function checkLoanTerms(i: WorthInput): LoanTerms {
   const rateText = i.rate.trim();
   const emi = emiText === '' ? 0 : parseNetAmount(emiText);
   if (emi === null || emi < 0) return { ok: false, error: tr('The EMI must be an amount of zero or more, with at most two decimals.') };
-  const rate = rateText === '' ? 0 : (RATE.test(rateText) ? Number(rateText) : NaN);
+  const rate = rateText === '' ? 0 : rateOf(rateText);
   if (!Number.isFinite(rate) || rate > 60) return { ok: false, error: tr('The yearly interest rate must be between 0 and 60, with at most two decimals.') };
   return { ok: true, emi, rate };
 }

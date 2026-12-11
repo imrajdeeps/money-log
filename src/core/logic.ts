@@ -1,5 +1,6 @@
 // Pure helpers for Hisaab: no DOM, no storage, no network.
 // Kept separate so the same file runs in the browser and in the Node test runner.
+import { byCodeUnit } from './textOrder.ts';
 
 export const GROUPS = ['Spending', 'EMI', 'Family', 'Saving'] as const;
 export const METHODS = ['UPI', 'Card', 'Cash', 'Other'] as const;
@@ -345,7 +346,7 @@ export const incomeEntries = (entries: readonly Entry[], me: string | null): Ent
   entries.filter((e) => !e.deleted_at && isIncome(e) && isMine(e, me));
 
 export const byDate = (a: Entry, b: Entry): number =>
-  a.entry_date < b.entry_date ? -1 : a.entry_date > b.entry_date ? 1 : parseTs(a.created_at) - parseTs(b.created_at);
+  byCodeUnit(a.entry_date, b.entry_date) || parseTs(a.created_at) - parseTs(b.created_at);
 
 export function frequentCategories(entries: Entry[], nowMs: number, n = 6, days = 90, kind: EntryKind = 'out'): string[] {
   const since = nowMs - days * 86400000;

@@ -3,6 +3,7 @@
 import { MAX_AMOUNT, METHODS, UUID_RE, daysInMonth, monthOf, newId, normName, parseTs, round2 } from './logic.ts';
 import type { Method } from './logic.ts';
 import { tr } from './i18n.ts';
+import { byCodeUnit } from './textOrder.ts';
 
 export const MAX_RECURRING = 100; // what one account may keep, removed ones included
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -69,7 +70,7 @@ export function recurringThisMonth(items: Recurring, today: string): RecurDue[] 
   return Object.values(items)
     .filter((it) => !it.x && it.l < month)
     .map((item) => { const date = scheduledDate(item, month); return { item, date, state: date <= today ? 'due' as const : 'upcoming' as const }; })
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.item.c.localeCompare(b.item.c)));
+    .sort((a, b) => byCodeUnit(a.date, b.date) || a.item.c.localeCompare(b.item.c));
 }
 
 /** Where a repeat stands this month: to log, done, or first due in a later month (set up with an expense for a later month, 2.3.1). */
