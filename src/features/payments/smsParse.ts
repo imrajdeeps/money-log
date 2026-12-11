@@ -48,11 +48,17 @@ export function findDate(text: string, today: string): string | null {
 // The words that make the amount after them a balance or a limit, not what was paid. A word only has to end with one ("AvlBal").
 const NOT_PAID = ['bal', 'balance', 'available', 'avl', 'limit', 'outstanding', 'due'];
 
-/** Whether the text before an amount ends with a balance word: "Avl Bal: ", "balance is ". Only signs may stand between. */
+/** Whether the text before an amount ends with a balance word: "Avl Bal: ", "limit - ", "balance is ", "Bal is: ". Only signs may stand
+ *  between the word and the amount, and after an "is" only spaces or a colon. */
 export function afterBalanceWord(before: string): boolean {
   const words = before.match(/\w+/g) ?? [];
-  const last = words.at(-1) === 'is' ? words.at(-2) : words.at(-1);
-  return last !== undefined && NOT_PAID.some((w) => last.endsWith(w));
+  const last = words.at(-1);
+  if (last === undefined) return false;
+  const balance = (w: string | undefined): boolean => w !== undefined && NOT_PAID.some((k) => w.endsWith(k));
+  if (balance(last)) return true;
+  const rest = before.slice(before.lastIndexOf(last) + last.length).trim();
+  if (!last.endsWith('is') || (rest !== '' && rest !== ':')) return false;
+  return balance(last === 'is' ? words.at(-2) : last.slice(0, -2));
 }
 
 // The first amount that is not a balance or a limit.

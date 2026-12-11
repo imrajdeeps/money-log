@@ -1,7 +1,8 @@
-import { trimTrailing } from './trimEnd.ts';
 // Where the app lives on its host, found from where its own script was loaded. The same build runs at
 // https://name.github.io/money-log/ (a folder) and at a custom domain (the root), so the folder is not written down.
 // The script sits one folder below the app (assets/index-xxxx.js; src/paths.ts in development).
+import { trimTrailing } from './trimEnd.ts';
+
 export function appBasepath(scriptUrl: string): string {
   const folder = trimTrailing(new URL('../', scriptUrl).pathname, '/');
   return folder === '' ? '/' : folder;
