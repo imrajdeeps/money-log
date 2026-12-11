@@ -61,7 +61,7 @@ export function WhyMoved({ view, onDone }: Readonly<{ view: WorthView; onDone: (
           </ul>
         </div>
       )}
-      {w.kept !== null && <p className="m-0 text-[14px]">{w.saved >= 0 ? tr('You kept {0}% of what came in this month.', Math.round(w.kept * 100)) : tr('You spent {0} more than came in this month.', fmtINR(-w.saved))}</p>}
+      {w.kept !== null && <p className="m-0 text-[14px]">{w.saved >= 0 ? tr('You kept {0}% of what came in since {1}.', Math.round(w.kept * 100), shortDate(start)) : tr('You spent {0} more than came in since {1}.', fmtINR(-w.saved), shortDate(start))}</p>}
     </PageDialog>
   );
 }
